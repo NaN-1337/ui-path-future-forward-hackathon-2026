@@ -47,6 +47,7 @@ const { createApp } = await import('../server.js');
 
 const brief = (id, extra = {}) => ({
   run_id: id,
+  shop_id: 'poteca', // a test stand-in for Poteca: unknown URLs are external (analysis only) since lib/shops.js treats them so
   shop_url: 'http://localhost:4799',
   country: 'RO',
   language: 'ro',
@@ -423,7 +424,7 @@ const variantRecord = (vid, extra = {}) => ({
 
 test('variant code: resolves the run shop (Poteca env dir, packs shops/<id>/variants) and reads only that folder', async () => {
   // where variant code lives, per shop
-  assert.equal(variantsDirFor({ shop_url: 'http://localhost:4799' }), process.env.SHOP_VARIANTS_DIR, 'Poteca honours SHOP_VARIANTS_DIR like the runner');
+  assert.equal(variantsDirFor({ shop_id: 'poteca', shop_url: 'http://localhost:4799' }), process.env.SHOP_VARIANTS_DIR, 'Poteca honours SHOP_VARIANTS_DIR like the runner');
   assert.equal(variantsDirFor({ shop_id: 'lumina' }), path.join(ROOT, 'shops/lumina/variants'), 'packs ignore the env and use their own folder');
   assert.equal(variantsDirFor({ shop_url: 'https://lumina.bdycot.com' }), path.join(ROOT, 'shops/lumina/variants'), 'pack found by public URL');
   assert.equal(variantsDirFor({ shop_url: 'http://localhost:3002' }), path.join(ROOT, 'shops/volt/variants'), 'pack found by local port');
@@ -887,7 +888,7 @@ test('run state carries research.json and whether the shop is on this server', (
   assert.equal(s.research.findings[0].id, 'r1');
   assert.deepEqual([s.shop.registry_id, s.shop.capability], ['lumina', 'full']);
   const ext = 'ext-state';
-  writeJson(ensureDir(runDir(ext)), 'brief.json', brief(ext, { shop_url: 'https://someone.vercel.app' }));
+  writeJson(ensureDir(runDir(ext)), 'brief.json', brief(ext, { shop_id: undefined, shop_url: 'https://someone.vercel.app' }));
   assert.equal(getRunState(ext, { fresh: true }).shop.capability, 'analysis');
   assert.equal(getRunSummary(id).lucky, true);
 });

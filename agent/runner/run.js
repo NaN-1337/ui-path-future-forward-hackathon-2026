@@ -17,7 +17,14 @@ try {
   const brief = JSON.parse(fs.readFileSync(path.join(dir, 'brief.json'), 'utf8'));
   const shop = shopForBrief(brief);
   const p = shopPaths(shop);
-  const set = (k, v) => { if (p.pack || process.env[k] === undefined) process.env[k] = v; };
+  if (p.external) {
+    // Analysis only: no facts we can vouch for, and nothing of ours (variants, live split) may be touched.
+    const facts = path.join(dir, 'external-facts.json');
+    if (!fs.existsSync(facts)) fs.writeFileSync(facts, '{}\n');
+    Object.assign(process.env, { FACTS_FILE: facts, SHOP_VARIANTS_DIR: path.join(dir, 'external-variants'), EXPERIMENT_FILE: path.join(dir, 'external-experiment.json'), SHOP_EXTERNAL: '1' });
+    delete process.env.SHOP_PACK;
+  }
+  const set = (k, v) => { if (!p.external && (p.pack || process.env[k] === undefined)) process.env[k] = v; };
   if (p.pack) process.env.SHOP_PACK = p.pack;
   set('FACTS_FILE', p.factsFile);
   set('SHOP_VARIANTS_DIR', p.variantsDir);

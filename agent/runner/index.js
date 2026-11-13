@@ -86,6 +86,11 @@ async function advanceLocked(runDir, opts) {
   const pats = readJson(runDir, 'patterns.json').patterns;
   once('patterns', { step: 'patterns', decision: 'ranked_gaps', reason: `Ranked ${pats.length} possible improvements for your shop.`, input: { patterns: pats.map((p) => p.id) } });
   hist('patterns_proposed', { event: 'patterns_proposed', data: { patterns: pats.map((p) => ({ key: patternKey(p), id: p.id, title: p.title, rank: p.rank, score: p.score, origin: p.origin ?? 'niche', needs_facts: p.needs_facts })) } });
+  if (shopForBrief(brief).external) {
+    // A site that is not on this server: we can analyse it, but never build into or go live on one of our shops for it.
+    once('analysis_only', { step: 'done', decision: 'analysis_only', reason: `Analysis complete. ${new URL(brief.shop_url).hostname} isn't running on Splitpath, so building variants and live tests need the Splitpath snippet on that site; the ranked ideas above are your result.`, input: { patterns: pats.length } });
+    return { state: 'done', analysis_only: true };
+  }
   const a2 = approvals().patterns;
   if (a2?.approved) hist('patterns_selected', { event: 'patterns_selected', data: { keys: pats.filter((p) => a2.items.includes(p.id)).map(patternKey) } });
   if (!a2) return wait('patterns', 'Waiting for you to choose the patterns to build.');

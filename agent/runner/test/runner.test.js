@@ -20,7 +20,7 @@ let seq = 0;
 test.beforeEach(() => fs.rmSync(process.env.EXPERIMENT_FILE, { force: true }));
 function setup(config = {}) {
   const id = `test-${++seq}`, dir = path.join(tmp, id);
-  writeJson(dir, 'brief.json', { run_id: id, shop_url: 'http://127.0.0.1:4999', country: 'RO', language: 'ro', category: 'gifts', price_positioning: 'mid', known_competitors: [], created_at: now() });
+  writeJson(dir, 'brief.json', { run_id: id, shop_id: 'poteca', shop_url: 'http://127.0.0.1:4999', country: 'RO', language: 'ro', category: 'gifts', price_positioning: 'mid', known_competitors: [], created_at: now() });
   writeJson(dir, 'test-config.json', config);
   return dir;
 }

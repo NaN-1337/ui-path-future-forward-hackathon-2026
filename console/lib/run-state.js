@@ -71,6 +71,7 @@ export function runShop(runId) {
   try { brief = runId ? JSON.parse(fs.readFileSync(path.join(runDir(runId), 'brief.json'), 'utf8')) : null; } catch {}
   const shop = shopForBrief(brief || {});
   const p = shopPaths(shop);
+  if (p.external) return { id: shop.id, name: shop.name, url: p.publicUrl, publicUrl: p.publicUrl, experimentFile: null, external: true };
   return p.pack
     ? { id: shop.id, name: shop.name, url: p.localUrl, publicUrl: p.publicUrl, experimentFile: p.experimentFile, variantsDir: p.variantsDir, db: p.db }
     : {
@@ -94,6 +95,7 @@ export function variantsDirFor(brief) {
 
 /** A path for people to read: relative to the repo when it lives inside it. */
 export const displayPath = (abs) => {
+  if (!abs) return null; // external shops have no variants dir, events DB or experiment file of ours
   const r = path.relative(ROOT, abs);
   return r && !r.startsWith('..') && !path.isAbsolute(r) ? r.split(path.sep).join('/') : abs;
 };
@@ -214,7 +216,8 @@ export function readVariantCode(runId, vid) {
 
 export function readExperiment(runId) {
   const off = { run_id: null, status: 'off', arms: [], winner: null, updated_at: null };
-  return readJsonCached(runShop(runId).experimentFile, off) || off;
+  const f = runShop(runId).experimentFile;
+  return f ? readJsonCached(f, off) || off : off;
 }
 
 // ---------- runner process ----------
