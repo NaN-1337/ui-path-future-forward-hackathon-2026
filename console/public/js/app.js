@@ -6,6 +6,9 @@ import { renderSidebar, renderTopbar, renderRunPage, defaultView, RUN_VIEWS } fr
 import { renderPanel, defaultForm } from './views/approvals.js';
 import { feedEntries } from './views/feed.js';
 import { wantedVotes } from './views/lab.js';
+import { renderHow } from './views/how.js';
+import { setExplain, renderXpCard, xpBar } from './explain.js';
+import { galleryFrom, renderLightbox, afterRender as galleryAfterRender, installGallery } from './gallery.js';
 
 const store = (() => {
   try {
@@ -41,7 +44,16 @@ const S = {
   personas: null,
   votes: {},
   results: null,
+  code: {},
+  lastRunId: remembered('splitpath.lastRun', '') || null,
+  fastUntil: 0,
   ui: {
+    explain: remembered('splitpath.explain', '') === 'on',
+    xp: null,
+    xpPos: null,
+    variantTab: 'overview',
+    codeFile: {},
+    refreshing: false,
     by: remembered('splitpath.by', 'owner'),
     newRun: { shop_url: '', category: '', country: 'RO', language: 'ro', price_positioning: 'mid', persona_count: 20, known_competitors: '', run_id: '', offline: false },
     newRunError: '',
@@ -75,6 +87,10 @@ const toastEl = document.getElementById('toast-root');
 function parseRoute() {
   const p = location.pathname.replace(/\/+$/, '') || '/';
   if (p === '/runs') return { name: 'runs' };
+  if (p === '/how') {
+    const run = new URLSearchParams(location.search).get('run');
+    return { name: 'how', runId: run && /^[a-z0-9][a-z0-9-]{0,63}$/.test(run) ? run : S.lastRunId || null };
+  }
   const m = p.match(/^\/runs\/([^/]+)(?:\/([a-z]+))?$/);
   if (m) return { name: 'run', runId: decodeURIComponent(m[1]), view: m[2] || null };
   return { name: 'overview' };
@@ -86,13 +102,30 @@ function navigate(url, { replace = false } = {}) {
   onRoute();
 }
 
+/** The run the current page is about: the run page's, or the one "How it works" shows. */
+const currentRunId = () => (S.route.name === 'run' || S.route.name === 'how' ? S.route.runId || null : null);
+
 function onRoute() {
   const prev = S.route;
   S.route = parseRoute();
   S.ui.navOpen = false;
+  S.ui.xp = null;
+  S.ui.lightbox = null;
   const q = new URLSearchParams(location.search);
-  if (S.route.name === 'run') {
-    if (prev.runId !== S.route.runId) {
+  if (S.route.name === 'how') {
+    if (S.route.runId && S.run?.run_id !== S.route.runId) {
+      S.run = null;
+      S.runRaw = '';
+      S.results = null;
+    }
+    S.ui.panel = null;
+    loadRun();
+  } else if (S.route.name === 'run') {
+    if (S.lastRunId !== S.route.runId) {
+      S.lastRunId = S.route.runId;
+      remember('splitpath.lastRun', S.route.runId);
+    }
+    if (S.run?.run_id !== S.route.runId || prev.runId !== S.route.runId) {
       S.run = null;
       S.runRaw = '';
       S.runMissing = false;
@@ -100,6 +133,7 @@ function onRoute() {
       S.ui.panel = null;
       S.ui.forms = {};
       S.ui.variantSel = null;
+      S.ui.variantTab = 'overview';
       S.ui.labVariant = null;
       S.ui.labPersona = null;
     }
@@ -134,19 +168,34 @@ async function loadRuns() {
 }
 
 let runBusy = false;
-async function loadRun() {
-  if (S.route.name !== 'run' || runBusy) return;
-  const id = S.route.runId;
+let runSeq = 0; // every state read gets a number; an older answer never overwrites a newer one
+let runSeqShown = 0;
+async function loadRun({ fresh = false } = {}) {
+  const id = currentRunId();
+  if (!id || (runBusy && !fresh)) return;
+  const seq = ++runSeq;
   runBusy = true;
   try {
-    const res = await fetch(`/api/runs/${encodeURIComponent(id)}/state`, { cache: 'no-store' });
-    if (S.route.runId !== id) return;
+    const res = await fetch(`/api/runs/${encodeURIComponent(id)}/state${fresh ? '?fresh=1' : ''}`, { cache: 'no-store' });
+    if (currentRunId() !== id) return;
     if (res.status === 404) {
       S.runMissing = true;
       render();
       return;
     }
-    const text = await res.text();
+    ingestRun(id, await res.text(), seq);
+  } catch {
+    // network blip: try again on the next tick
+  } finally {
+    runBusy = false;
+  }
+}
+
+/** Take a state answer (from polling, a refresh or an approval POST) and redraw if it changed. */
+function ingestRun(id, text, seq) {
+  if (seq < runSeqShown) return;
+  runSeqShown = seq;
+  try {
     if (text === S.runRaw) return;
     const first = !S.run || S.run.run_id !== id;
     S.runRaw = text;
@@ -167,18 +216,22 @@ async function loadRun() {
     if (S.ui.panel && !S.run.pendingGate && !S.ui.submitting && !S.run.approvals[S.ui.panel]) S.ui.panel = null;
     render();
     ensureLabData();
+    ensureCode();
     if (needsResults()) loadResults();
   } catch {
-    // network blip: try again on the next tick
-  } finally {
-    runBusy = false;
+    // a malformed answer: keep the last good state
   }
+}
+
+/** Poll fast (every 250 ms) for a while, so the runner's reaction to an approval shows within about a second. */
+function burst(ms = 10000) {
+  S.fastUntil = Date.now() + ms;
 }
 
 function needsResults() {
   const run = S.run;
-  if (!run || S.route.name !== 'run' || !run.approvals.golive?.approved) return false;
-  return S.view === 'live' || S.ui.panel === 'winner' || run.stages.find((s) => s.key === 'live')?.state === 'running';
+  if (!run || !['run', 'how'].includes(S.route.name) || !run.approvals.golive?.approved) return false;
+  return S.route.name === 'how' || S.view === 'live' || S.ui.panel === 'winner' || run.stages.find((s) => s.key === 'live')?.state === 'running';
 }
 let resultsBusy = false;
 async function loadResults() {
@@ -240,6 +293,30 @@ async function ensureLabData() {
   }
 }
 
+/** Code of the selected variant, for the Code tab (read through the console's safe route). */
+async function ensureCode({ force = false } = {}) {
+  const run = S.run;
+  if (!run || S.route.name !== 'run' || S.view !== 'variants' || S.ui.variantTab !== 'code') return;
+  const ph = Object.values(run.phases);
+  const vid = S.ui.variantSel && run.phases[S.ui.variantSel] ? S.ui.variantSel : ph[0]?.variant_id;
+  const v = run.variants[vid];
+  if (!vid || !v) return;
+  const key = `${run.run_id}/${vid}`;
+  const sig = `${v.revision}:${v.updated_at}:${JSON.stringify(run.publish?.variants || {}).length}`;
+  const cur = S.code[key];
+  if (!force && cur && (cur.loading || cur.sig === sig)) return;
+  S.code[key] = { ...(cur || {}), loading: true, sig };
+  render();
+  try {
+    const res = await fetch(`/api/runs/${encodeURIComponent(run.run_id)}/variants/${encodeURIComponent(vid)}/code`, { cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    S.code[key] = { sig, loading: false, data, error: res.ok ? null : data.error || `HTTP ${res.status}` };
+  } catch (err) {
+    S.code[key] = { sig, loading: false, data: null, error: err.message };
+  }
+  render();
+}
+
 // ---------- rendering ----------
 let raf = 0;
 function render() {
@@ -252,18 +329,29 @@ function render() {
 
 function draw() {
   if (S.route.name === 'run' && S.run && !S.view) S.view = defaultView(S.run);
+  setExplain(S.ui.explain && S.route.name === 'run');
+  const sidebar = renderSidebar(S);
+  const topbar = renderTopbar(S);
   const page =
     S.route.name === 'run'
       ? renderRunPage(S)
-      : `<div class="workspace"><main class="main" id="main">${S.route.name === 'runs' ? renderRunsPage(S) : renderOverview(S)}</main></div>`;
+      : `<div class="workspace"><main class="main" id="main">${S.route.name === 'runs' ? renderRunsPage(S) : S.route.name === 'how' ? renderHow(S) : renderOverview(S)}</main></div>`;
   const feed = document.getElementById('feed');
   const feedCount = feed ? feed.children.length : -1;
+  document.body.classList.toggle('is-explaining', S.ui.explain);
   morphInto(
     appEl,
-    `${renderSidebar(S)}<div class="frame${S.ui.navOpen ? ' nav-open' : ''}">${renderTopbar(S)}${page}</div>${S.ui.navOpen ? '<div class="scrim scrim--nav" data-action="toggle-nav"></div>' : ''}`,
+    `${sidebar}<div class="frame${S.ui.navOpen ? ' nav-open' : ''}">${topbar}${S.ui.explain ? xpBar(S) : ''}${page}</div>${S.ui.navOpen ? '<div class="scrim scrim--nav" data-action="toggle-nav"></div>' : ''}`,
   );
-  morphInto(overlayEl, overlays());
-  document.title = S.route.name === 'run' && S.run ? `${S.run.pendingGate ? '(1) ' : ''}${S.run.run_id} | ${S.config.product}` : S.config.product;
+  // An open explain card follows its marker; if the marker is gone (other view), the card closes.
+  const markers = [...appEl.querySelectorAll('.xp[data-xp]')];
+  if (S.ui.xp && !markers.some((m) => m.dataset.xp === S.ui.xp)) S.ui.xp = null;
+  for (const m of markers) m.setAttribute('aria-expanded', String(m.dataset.xp === S.ui.xp));
+  const xpIndex = S.ui.xp ? markers.findIndex((m) => m.dataset.xp === S.ui.xp) + 1 : 0;
+  morphInto(overlayEl, overlays({ n: xpIndex, total: markers.length }));
+  placeXp();
+  galleryAfterRender(S.ui.lightbox);
+  document.title = S.route.name === 'run' && S.run ? `${S.run.pendingGate ? '(1) ' : ''}${S.run.run_id} | ${S.config.product}` : S.route.name === 'how' ? `How it works | ${S.config.product}` : S.config.product;
   document.body.classList.toggle('has-overlay', Boolean(S.ui.panel || S.ui.lightbox || S.ui.file));
   // Keep the newest event in view.
   const f2 = document.getElementById('feed');
@@ -276,18 +364,63 @@ function draw() {
   tickElapsed();
 }
 
-function overlays() {
+function overlays(xpInfo) {
   let out = '';
   if (S.ui.panel && S.run) out += renderPanel(S.run, S);
+  if (S.ui.xp && S.run) out += renderXpCard(S.run, S, xpInfo);
   if (S.ui.file) out += fileViewer(S.ui.file);
-  if (S.ui.lightbox) {
-    out += `<div class="lightbox" role="dialog" aria-modal="true" aria-label="${esc(S.ui.lightbox.caption)}" data-action="close-lightbox">
-      <button type="button" class="icon-btn icon-btn--light" data-action="close-lightbox" aria-label="Close">${ICONS.close}</button>
-      <figure><img src="${esc(S.ui.lightbox.src)}" alt="${esc(S.ui.lightbox.caption)}"><figcaption>${esc(S.ui.lightbox.caption)}</figcaption></figure>
-    </div>`;
-  }
+  if (S.ui.lightbox) out += renderLightbox(S.ui.lightbox);
   return out;
 }
+
+/**
+ * Keep the open explain card next to what it explains, without covering it: below the region, else above it,
+ * else just under the marker. Right after opening, the page scrolls (once) to make room below the region.
+ */
+function placeXp() {
+  const card = overlayEl.querySelector('.xp-card');
+  if (!card || !S.ui.xp) return;
+  const marker = appEl.querySelector(`.xp[data-xp="${S.ui.xp}"]`);
+  if (!marker) return;
+  const host = marker.classList.contains('xp--corner') ? marker.parentElement : marker.closest('h2, h3, .card__head, .subtabs, .lab-verdict__num, .live-summary__cta') || marker;
+  const w = card.offsetWidth;
+  const h = card.offsetHeight;
+  const pad = 12;
+  const top0 = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+  let hr = host.getBoundingClientRect();
+  if (S.ui.xpScroll) {
+    S.ui.xpScroll = false;
+    const pageFlow = !marker.closest('.rail, .panel');
+    const room = innerHeight - top0 - pad * 2;
+    if (pageFlow && (hr.top < top0 + pad || hr.bottom + 8 + h > innerHeight - pad)) {
+      const anchor = hr.height + 8 + h <= room ? hr.top : marker.getBoundingClientRect().top;
+      window.scrollBy(0, anchor - top0 - 16);
+      hr = host.getBoundingClientRect();
+    }
+  }
+  const mr = marker.getBoundingClientRect();
+  let left = Math.min(Math.max(pad, Math.min(hr.left, mr.left - 4)), innerWidth - w - pad);
+  let top;
+  if (hr.bottom + 8 + h <= innerHeight - pad) top = hr.bottom + 8;
+  else if (hr.top - 8 - h >= top0 + pad) top = hr.top - 8 - h;
+  else top = mr.bottom + 8;
+  top = Math.max(Math.min(top, innerHeight - h - pad), top0 + pad);
+  left = Math.round(left);
+  top = Math.round(top);
+  S.ui.xpPos = { left, top };
+  card.style.left = `${left}px`;
+  card.style.top = `${top}px`;
+}
+let placeRaf = 0;
+const placeSoon = () => {
+  if (placeRaf || !S.ui.xp) return;
+  placeRaf = requestAnimationFrame(() => {
+    placeRaf = 0;
+    placeXp();
+  });
+};
+window.addEventListener('resize', placeSoon);
+document.addEventListener('scroll', placeSoon, true);
 
 function fileViewer(f) {
   const raw = `/runs/${encodeURIComponent(S.run?.run_id || '')}/files/${f.path.split('/').map(encodeURIComponent).join('/')}`;
@@ -354,11 +487,15 @@ async function submitGate(gate, approved) {
   S.ui.panelError = '';
   render();
   try {
-    await post(`/api/runs/${encodeURIComponent(run.run_id)}/approve/${gate}`, body);
+    const seq = ++runSeq;
+    const data = await post(`/api/runs/${encodeURIComponent(run.run_id)}/approve/${gate}`, body);
     S.ui.panel = null;
     toast(approved ? `${approvedText(gate, form)} The agent picks it up in a moment.` : 'Run stopped. Nothing more will be built or sent live.', approved ? 'done' : 'stopped');
+    // The answer carries the fresh state: draw it now, then poll fast while the runner reacts.
     S.runRaw = '';
-    await loadRun();
+    if (data.state) ingestRun(run.run_id, JSON.stringify(data.state), seq);
+    burst();
+    loadRun();
     loadRuns();
   } catch (err) {
     S.ui.panelError = err.message;
@@ -465,6 +602,7 @@ const ACTIONS = {
   'select-variant': (el) => {
     S.ui.variantSel = el.dataset.variant;
     render();
+    ensureCode();
   },
   'lab-variant': (el) => {
     S.ui.labVariant = el.dataset.variant;
@@ -492,14 +630,45 @@ const ACTIONS = {
     render();
   },
   lightbox: (el) => {
-    S.ui.lightbox = { src: el.dataset.src, caption: el.dataset.caption || '' };
+    S.ui.lightbox = galleryFrom(el);
+    S.ui.xp = null;
     render();
   },
   'close-lightbox': () => {
+    if (gallery.suppressed()) return;
     S.ui.lightbox = null;
     render();
   },
-  'open-file': (el) => openFile(el.dataset.filePath),
+  'lb-step': (el) => gallery.step(Number(el.dataset.dir)),
+  'lb-zoom': () => gallery.zoom(null),
+  'lb-img': (el, ev) => gallery.onImageClick(ev),
+  'toggle-explain': () => toggleExplain(),
+  'xp-open': (el) => {
+    S.ui.xp = S.ui.xp === el.dataset.xp ? null : el.dataset.xp;
+    S.ui.xpScroll = Boolean(S.ui.xp);
+    render();
+  },
+  'xp-close': () => {
+    S.ui.xp = null;
+    render();
+  },
+  'xp-step': (el) => stepXp(Number(el.dataset.dir)),
+  'xp-tour': () => stepXp(0),
+  refresh: () => refreshNow(),
+  'variant-tab': (el) => {
+    S.ui.variantTab = el.dataset.tab;
+    render();
+    ensureCode();
+  },
+  'code-file': (el) => {
+    S.ui.codeFile[el.dataset.variant] = el.dataset.file;
+    render();
+  },
+  'code-reload': () => ensureCode({ force: true }),
+  'open-file': (el) => {
+    S.ui.xp = null;
+    openFile(el.dataset.filePath);
+  },
   'close-file': () => {
     S.ui.file = null;
     render();
@@ -538,6 +707,11 @@ const ACTIONS = {
 
 document.addEventListener('click', (ev) => {
   if (ev.defaultPrevented || ev.button !== 0) return;
+  // A click anywhere outside the open explain card (and its marker) closes it.
+  if (S.ui.xp && !ev.target.closest('.xp-card, .xp[data-xp]')) {
+    S.ui.xp = null;
+    render();
+  }
   const a = ev.target.closest('a[data-nav]');
   if (a && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
     ev.preventDefault();
@@ -547,8 +721,6 @@ document.addEventListener('click', (ev) => {
   }
   const el = ev.target.closest('[data-action]');
   if (el && ACTIONS[el.dataset.action]) {
-    // Clicks inside the lightbox image or the panel itself must not close them.
-    if (el.classList.contains('lightbox') && ev.target.closest('img')) return;
     if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'DETAILS') return;
     if (el.tagName === 'A') ev.preventDefault();
     ACTIONS[el.dataset.action](el, ev);
@@ -606,7 +778,8 @@ function onInput(ev) {
     return;
   }
   if (el.dataset.action === 'switch-run' && ev.type === 'change') {
-    if (el.value) navigate(`/runs/${encodeURIComponent(el.value)}`);
+    if (S.route.name === 'how') navigate(el.value ? `/how?run=${encodeURIComponent(el.value)}` : '/how');
+    else if (el.value) navigate(`/runs/${encodeURIComponent(el.value)}`);
     else navigate('/');
   }
 }
@@ -638,9 +811,27 @@ document.addEventListener(
   true,
 );
 
+const typing = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 document.addEventListener('keydown', (ev) => {
+  if (S.ui.lightbox && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+      ev.preventDefault();
+      gallery.step(ev.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
+    if (ev.key === 'z' || ev.key === 'Z') {
+      gallery.zoom(null);
+      return;
+    }
+  }
+  if (ev.key === '?' && !typing(ev.target) && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+    ev.preventDefault();
+    toggleExplain();
+    return;
+  }
   if (ev.key === 'Escape') {
     if (S.ui.lightbox) S.ui.lightbox = null;
+    else if (S.ui.xp) S.ui.xp = null;
     else if (S.ui.file) S.ui.file = null;
     else if (S.ui.panel) S.ui.panel = null;
     else if (S.ui.navOpen) S.ui.navOpen = false;
@@ -655,10 +846,67 @@ document.addEventListener('keydown', (ev) => {
 
 window.addEventListener('popstate', onRoute);
 
+// ---------- explain mode ----------
+function toggleExplain() {
+  S.ui.explain = !S.ui.explain;
+  S.ui.xp = null;
+  remember('splitpath.explain', S.ui.explain ? 'on' : '');
+  render();
+}
+/** Walk the markers in screen order: dir -1 / +1 from the open one, 0 = start at the first. */
+function stepXp(dir) {
+  const markers = [...appEl.querySelectorAll('.xp[data-xp]')];
+  if (!markers.length) return;
+  const i = markers.findIndex((m) => m.dataset.xp === S.ui.xp);
+  const next = markers[dir === 0 || i < 0 ? 0 : Math.min(markers.length - 1, Math.max(0, i + dir))];
+  S.ui.xp = next.dataset.xp;
+  S.ui.xpScroll = true;
+  render();
+}
+
+// ---------- manual refresh: skip every cache, on the server and in the browser ----------
+async function refreshNow() {
+  if (S.ui.refreshing) return;
+  S.ui.refreshing = true;
+  render();
+  try {
+    S.runRaw = '';
+    await Promise.all([currentRunId() ? loadRun({ fresh: true }) : null, loadRuns(), S.run?.approvals?.golive?.approved ? loadResults() : null]);
+    if (S.route.name === 'run' && S.view === 'variants' && S.ui.variantTab === 'code') ensureCode({ force: true });
+    toast('Up to date. Read straight from the run files.', 'done');
+  } finally {
+    S.ui.refreshing = false;
+    render();
+  }
+}
+
+// ---------- gallery ----------
+const gallery = installGallery({
+  get: () => S.ui.lightbox,
+  step(dir) {
+    const lb = S.ui.lightbox;
+    if (!lb || lb.items.length < 2) return;
+    lb.index = (lb.index + dir + lb.items.length) % lb.items.length;
+    lb.zoom = false;
+    render();
+  },
+  zoom(focus) {
+    const lb = S.ui.lightbox;
+    if (!lb) return;
+    lb.zoom = !lb.zoom;
+    lb.focus = focus;
+    render();
+  },
+});
+
 // ---------- start ----------
 onRoute();
 setInterval(loadRuns, 3000);
 setInterval(loadRun, 1500);
+// After an approval: poll every 250 ms for a while, so the runner's reaction shows within about a second.
+setInterval(() => {
+  if (Date.now() < S.fastUntil) loadRun();
+}, 250);
 setInterval(() => {
   if (needsResults()) loadResults();
 }, 3000);

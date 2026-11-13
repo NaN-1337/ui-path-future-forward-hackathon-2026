@@ -17,8 +17,18 @@ const variantIdFor = (p) => `v-${p.id}-${p.type.replace(/_/g, '-')}`;
 
 // ---------- cached JSON reads (polling reads the same files every 1.5 s) ----------
 const jsonCache = new Map();
-/** Parse a JSON file, re-reading only when its mtime or size changes. A half-written file keeps the last good value. */
-export function readJsonCached(abs, fallback = null, transform = (x) => x) {
+/**
+ * A file changed within this window of being read is "racy": file timestamps are coarse (a few ms on Linux,
+ * up to 2 s elsewhere), so a second same-size write in the same tick would keep the old mtime. Racy entries
+ * are never trusted; they are re-read until the file has been quiet for longer than the window (git's
+ * "racily clean" rule).
+ */
+export const RACY_MS = 1500;
+/**
+ * Parse a JSON file, re-reading it when its inode, mtime, ctime or size changes, or when it changed too
+ * recently to trust the timestamps. A half-written file keeps the last good value. `fresh` skips the cache.
+ */
+export function readJsonCached(abs, fallback = null, transform = (x) => x, { fresh = false } = {}) {
   let st;
   try {
     st = fs.statSync(abs);
@@ -27,14 +37,30 @@ export function readJsonCached(abs, fallback = null, transform = (x) => x) {
     return fallback;
   }
   const hit = jsonCache.get(abs);
-  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.value;
+  if (
+    !fresh &&
+    hit &&
+    hit.ino === st.ino &&
+    hit.mtimeMs === st.mtimeMs &&
+    hit.ctimeMs === st.ctimeMs &&
+    hit.size === st.size &&
+    Math.max(st.mtimeMs, st.ctimeMs) < hit.readAt - RACY_MS
+  ) {
+    return hit.value;
+  }
   try {
+    const readAt = Date.now();
     const value = transform(JSON.parse(fs.readFileSync(abs, 'utf8')));
-    jsonCache.set(abs, { mtimeMs: st.mtimeMs, size: st.size, value });
+    jsonCache.set(abs, { ino: st.ino, mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, readAt, value });
     return value;
   } catch {
     return hit ? hit.value : fallback;
   }
+}
+/** Forget every cached file under `prefix` (a run dir), so the next read comes from disk. */
+export function dropCache(prefix) {
+  if (!prefix) return jsonCache.clear();
+  for (const k of jsonCache.keys()) if (k === prefix || k.startsWith(prefix + path.sep)) jsonCache.delete(k);
 }
 const readRunJson = (dir, relPath, fallback = null, transform) => readJsonCached(path.join(dir, relPath), fallback, transform);
 
@@ -45,10 +71,145 @@ export function runShop(runId) {
   const shop = shopForBrief(brief || {});
   const p = shopPaths(shop);
   return p.pack
-    ? { id: shop.id, name: shop.name, url: p.localUrl, publicUrl: p.publicUrl, experimentFile: p.experimentFile }
-    : { id: shop.id, name: shop.name, url: SHOP_URL, publicUrl: PUBLIC_SHOP_URL, experimentFile: EXPERIMENT_FILE };
+    ? { id: shop.id, name: shop.name, url: p.localUrl, publicUrl: p.publicUrl, experimentFile: p.experimentFile, variantsDir: p.variantsDir, db: p.db }
+    : {
+        id: shop.id,
+        name: shop.name,
+        url: SHOP_URL,
+        publicUrl: PUBLIC_SHOP_URL,
+        experimentFile: EXPERIMENT_FILE,
+        // Poteca: explicit env wins, exactly like the runner (agent/runner/run.js) and the shop engine.
+        variantsDir: process.env.SHOP_VARIANTS_DIR || p.variantsDir,
+        db: process.env.SHOP_DB || p.db,
+      };
 }
 export { listShops };
+
+/** Folder that holds a brief's variant code: Poteca shop/variants (or SHOP_VARIANTS_DIR), packs shops/<id>/variants. */
+export function variantsDirFor(brief) {
+  const p = shopPaths(shopForBrief(brief || {}));
+  return p.pack ? p.variantsDir : process.env.SHOP_VARIANTS_DIR || p.variantsDir;
+}
+
+/** A path for people to read: relative to the repo when it lives inside it. */
+export const displayPath = (abs) => {
+  const r = path.relative(ROOT, abs);
+  return r && !r.startsWith('..') && !path.isAbsolute(r) ? r.split(path.sep).join('/') : abs;
+};
+
+/** Where a run's things live, for the "How it works" page and the explain cards. */
+export function runWhere(runId) {
+  const s = runShop(runId);
+  return {
+    runDir: displayPath(runDir(runId)),
+    variantsDir: displayPath(s.variantsDir),
+    eventsDb: displayPath(s.db),
+    experimentFile: displayPath(s.experimentFile),
+    branch: `variants/${runId}`,
+  };
+}
+
+// ---------- variant code (read-only, confined to one variant folder of the run's shop) ----------
+const VARIANT_ID = /^v-[a-z0-9-]{1,40}$/;
+const CODE_LANG = { '.json': 'json', '.html': 'html', '.htm': 'html', '.css': 'css', '.js': 'js', '.mjs': 'js', '.md': 'text', '.txt': 'text', '.svg': 'html' };
+const CODE_MAX_BYTES = 256 * 1024;
+const codeOrder = (name) => (name === 'variant.json' ? 0 : /\.html?$/.test(name) ? 1 : /\.css$/.test(name) ? 2 : /\.m?js$/.test(name) ? 3 : 4);
+
+/** The variant's entries in runs/<id>/publish.json ("<variant_id>@r<revision>" keys), newest revision first. */
+export function publishFor(publish, vid) {
+  const out = [];
+  for (const [key, v] of Object.entries(publish?.variants || {})) {
+    const m = key.match(/^(.+)@r(\d+)$/);
+    if (!m || m[1] !== vid || !v || typeof v !== 'object') continue;
+    out.push({
+      key,
+      revision: Number.isInteger(v.revision) ? v.revision : Number(m[2]),
+      ok: v.ok === true,
+      url: typeof v.url === 'string' && /^https:\/\//.test(v.url) ? v.url : null,
+      commit_url: typeof v.commit_url === 'string' && /^https:\/\//.test(v.commit_url) ? v.commit_url : null,
+      commit: typeof v.commit === 'string' ? v.commit : null,
+      branch: v.branch || publish.branch || null,
+      error: v.error ? String(v.error) : null,
+      at: v.at || null,
+    });
+  }
+  return out.sort((a, b) => b.revision - a.revision);
+}
+
+/**
+ * Files of one variant folder, for the Code tab. Only variants this run built; the folder is resolved from the
+ * run's shop (lib/shops.js), symlinks and dot-files are skipped and nothing outside the folder is ever read.
+ * Returns { status, body } for the HTTP route.
+ */
+export function readVariantCode(runId, vid) {
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(String(runId))) return { status: 404, body: { error: 'Run not found' } };
+  if (!VARIANT_ID.test(String(vid))) return { status: 400, body: { error: 'Not a variant id' } };
+  const dir = runDir(runId);
+  let brief;
+  try {
+    brief = JSON.parse(fs.readFileSync(path.join(dir, 'brief.json'), 'utf8'));
+  } catch {
+    return { status: 404, body: { error: 'Run not found' } };
+  }
+  let record = null;
+  try {
+    record = JSON.parse(fs.readFileSync(path.join(dir, 'variants', `${vid}.json`), 'utf8'));
+  } catch {
+    return { status: 404, body: { error: `This run did not build ${vid}.` } };
+  }
+  const shop = shopForBrief(brief);
+  const base = variantsDirFor(brief);
+  const folder = path.join(base, vid);
+  let publish = null;
+  try {
+    publish = JSON.parse(fs.readFileSync(path.join(dir, 'publish.json'), 'utf8'));
+  } catch {
+    // not published (PUBLISH_VARIANTS off) or not yet
+  }
+  const head = {
+    variant_id: vid,
+    revision: record?.revision ?? 0,
+    shop: { id: shop.id, name: shop.name },
+    dir: `${displayPath(folder)}/`,
+    branch: publish?.branch || null,
+    publish: publishFor(publish, vid),
+  };
+  let realBase;
+  let realFolder;
+  try {
+    realBase = fs.realpathSync(base);
+    realFolder = fs.realpathSync(folder);
+  } catch {
+    return { status: 404, body: { ...head, files: [], error: `No code folder at ${head.dir} on this server.` } };
+  }
+  if (realFolder !== path.join(realBase, vid) || !fs.statSync(realFolder).isDirectory()) {
+    return { status: 403, body: { error: 'Forbidden' } };
+  }
+  const files = [];
+  let newest = 0;
+  for (const ent of fs.readdirSync(realFolder, { withFileTypes: true })) {
+    if (ent.name.startsWith('.') || !ent.isFile()) continue; // no dot-files, folders or symlinks
+    const abs = path.join(realFolder, ent.name);
+    const st = fs.lstatSync(abs);
+    if (!st.isFile()) continue;
+    newest = Math.max(newest, st.mtimeMs);
+    const lang = CODE_LANG[path.extname(ent.name).toLowerCase()] || null;
+    const tooBig = st.size > CODE_MAX_BYTES;
+    files.push({
+      name: ent.name,
+      lang: lang || 'binary',
+      size: st.size,
+      mtime: st.mtime.toISOString(),
+      text: lang && !tooBig ? fs.readFileSync(abs, 'utf8') : null,
+      note: !lang ? 'Not a text file, so it is not shown here.' : tooBig ? 'Too large to show here.' : null,
+    });
+  }
+  files.sort((a, b) => codeOrder(a.name) - codeOrder(b.name) || a.name.localeCompare(b.name));
+  // The folder holds the code of the latest build of this id; a later run with the same pattern id overwrites it.
+  const builtAt = Date.parse(record?.updated_at || '');
+  const changedLater = Number.isFinite(builtAt) && newest > builtAt + 2 * 60 * 1000;
+  return { status: 200, body: { ...head, files, changed_after_build: changedLater } };
+}
 
 export function readExperiment(runId) {
   const off = { run_id: null, status: 'off', arms: [], winner: null, updated_at: null };
@@ -303,7 +464,7 @@ function classifyFileGroup(relPath) {
   if (relPath === 'competitors.json') return 'Competitors';
   if (relPath.startsWith('captures/')) return 'Captures';
   if (relPath === 'patterns.json' || relPath.startsWith('patterns/')) return 'Patterns';
-  if (relPath.startsWith('variants/')) return 'Variants';
+  if (relPath.startsWith('variants/') || relPath === 'publish.json') return 'Variants';
   if (relPath.startsWith('lab/')) return 'Lab';
   if (relPath === 'approvals.json') return 'Approvals';
   if (relPath === 'log.jsonl' || relPath === 'runner.out' || relPath.startsWith('runner/')) return 'Agent log';
@@ -555,8 +716,14 @@ export function computeStages(ctx) {
 }
 
 /** Everything the console UI shows for one run, as one JSON object. */
-export function getRunState(runId, { withFiles = true } = {}) {
+export function getRunState(runId, { withFiles = true, fresh = false } = {}) {
   const dir = runDir(runId);
+  if (fresh) {
+    // After an approval (or a manual refresh) never trust a cached read: drop this run's entries and its shop's
+    // experiment file, so the answer reflects the disk as it is now.
+    dropCache(dir);
+    dropCache(runShop(runId).experimentFile);
+  }
   const brief = readRunJson(dir, 'brief.json', null);
   if (!brief) return null;
 
@@ -584,6 +751,7 @@ export function getRunState(runId, { withFiles = true } = {}) {
   const files = withFiles ? listRunFiles(dir) : [];
   const shotsDir = path.join(dir, 'lab/shots');
   const labShots = fs.existsSync(shotsDir) ? fs.readdirSync(shotsDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `lab/shots/${f}`) : [];
+  const shop = runShop(runId);
 
   return {
     run_id: runId,
@@ -607,9 +775,11 @@ export function getRunState(runId, { withFiles = true } = {}) {
     endedAt: ['done', 'stopped', 'error'].includes(status) ? last?.ts ?? null : null,
     experiment: experiment.run_id === runId ? experiment : null,
     files,
-    shopUrl: runShop(runId).url,
-    publicShopUrl: runShop(runId).publicUrl,
-    shop: { id: runShop(runId).id, name: runShop(runId).name },
+    publish: readRunJson(dir, 'publish.json', null),
+    where: runWhere(runId),
+    shopUrl: shop.url,
+    publicShopUrl: shop.publicUrl,
+    shop: { id: shop.id, name: shop.name },
   };
 }
 /** Older name kept for callers outside the console. */

@@ -1,0 +1,251 @@
+// "How it works": the agent loop as a diagram with the four approvals, a sentence per step, where things live
+// and a short glossary. With a run selected, every step shows that run's real numbers, models and costs.
+import { esc } from '../dom.js';
+import { headline, statusIcon, ICONS, modelName, money, num, prob, host, variantName, fileUrl } from '../ui.js';
+import { runModels, runCounts, DEFAULT_MODELS } from '../explain.js';
+
+const LOOP_SVG = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3M12.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>`;
+
+// The loop, left to right. `gate` = the human approval that comes right after the step.
+const STEPS = [
+  { key: 'discover', label: 'Discover', tool: 'Exa search', kind: 'agent', gate: { n: 1, label: 'You pick the shops' } },
+  { key: 'capture', label: 'Capture', tool: 'Firecrawl · Playwright', kind: 'agent' },
+  { key: 'patterns', label: 'Patterns', tool: 'Gemini vision', kind: 'agent', gate: { n: 2, label: 'You pick the ideas' } },
+  { key: 'build', label: 'Build', tool: 'OpenCode · Claude', kind: 'agent', loop: 'Checks fail? Retry, stronger model' },
+  { key: 'lab', label: 'Lab', tool: 'GPT-6 Luna shoppers', kind: 'test', gate: { n: 3, label: 'You approve go-live' } },
+  { key: 'live', label: 'Live', tool: 'Your shop · SQLite', kind: 'test', gate: { n: 4, label: 'You pick the winner' } },
+  { key: 'winner', label: 'Winner', tool: 'Everyone sees it', kind: 'people' },
+];
+
+function diagram(run) {
+  const state = (k) => run?.stages?.find((s) => s.key === k);
+  const cells = [];
+  let col = 1;
+  const cols = [];
+  for (const s of STEPS) {
+    const st = state(s.key);
+    cols.push('minmax(0, 1fr)');
+    cells.push(`<div class="loop__node loop__node--${s.kind}${st ? ` is-${st.state}` : ''}" role="listitem" style="grid-column:${col};grid-row:2" data-step="${s.key}">
+      <span class="loop__name">${st ? statusIcon(st.state, { size: 'xs' }) : ''}${esc(s.label)}</span>
+      <span class="loop__tool">${esc(s.tool)}</span>
+      ${st?.count ? `<span class="loop__count">${esc(s.key === 'winner' && run.approvals?.winner?.approved ? variantName(run, run.approvals.winner.items[0]) : st.count)}</span>` : ''}
+      ${s.loop ? `<span class="loop__inline">${LOOP_SVG}${esc(s.loop)}</span>` : ''}
+      ${s.key === 'lab' ? `<span class="loop__inline">${LOOP_SVG}Shoppers split? Revise</span>` : ''}
+    </div>`);
+    if (s.key === 'build') cells.push(`<div class="loop__retry" aria-hidden="true" style="grid-column:${col};grid-row:1"><span class="loop__loop-label">${esc(s.loop)}</span><i class="loop__arc"></i></div>`);
+    if (s.key === 'build') cells.push(`<div class="loop__revise" aria-hidden="true" style="grid-column:${col} / span 2;grid-row:3"><i class="loop__arc"></i><span class="loop__loop-label">Shoppers split? Revise with their objections</span></div>`);
+    col++;
+    if (s.gate) {
+      const a = run?.approvals?.[['competitors', 'patterns', 'golive', 'winner'][s.gate.n - 1]];
+      const waiting = run?.pendingGate === ['competitors', 'patterns', 'golive', 'winner'][s.gate.n - 1];
+      cols.push('44px');
+      cells.push(`<div class="loop__gate${a?.approved ? ' is-done' : waiting ? ' is-waiting' : ''}" role="listitem" style="grid-column:${col};grid-row:2">
+        <span class="loop__gate-mark" title="Your approval ${s.gate.n} of 4">${ICONS.person}</span>
+        <span class="loop__gate-label"><b>${s.gate.n}</b> ${esc(s.gate.label)}</span>
+      </div>`);
+      col++;
+    }
+  }
+  return `<div class="loop" style="--cols:${cols.join(' ')}">
+    <div class="loop__grid" role="list" aria-label="The agent loop: Discover, Capture, Patterns, Build with retries, Lab with revise rounds, Live, Winner. You approve four times.">${cells.join('')}</div>
+    <div class="loop__legend">
+      <span><i class="loop__key loop__key--agent"></i>The agent works</span>
+      <span><i class="loop__key loop__key--test"></i>Testing with shoppers</span>
+      <span><i class="loop__key loop__key--people"></i>You decide</span>
+    </div>
+  </div>`;
+}
+
+// ---------- step by step ----------
+const spend = (x) => (x > 0 ? money(x) : null);
+function itemName(run, gate, id) {
+  if (gate === 'competitors') return run.competitors?.sites?.find((s) => s.id === id)?.name || id;
+  if (gate === 'patterns') return run.patterns?.patterns?.find((p) => p.id === id)?.title || id;
+  return variantName(run, id);
+}
+function stepRows(run, S) {
+  const m = run ? runModels(run) : { build: [] };
+  const k = run ? runCounts(run) : null;
+  const cost = run?.cost;
+  const st = (key) => run?.stages?.find((s) => s.key === key);
+  const sites = run?.competitors?.sites || [];
+  const pats = run?.patterns?.patterns || [];
+  const ph = Object.values(run?.phases || {});
+  const results = Object.values(run?.lab?.results || {});
+  const visitors = (S.results?.arms || []).reduce((s, a) => s + (a.visitors || 0), 0);
+  const winner = run?.approvals?.winner?.approved ? run.approvals.winner.items[0] : null;
+  const filtered = run ? run.log.filter((e) => ['filter_candidates', 'reject_candidates', 'cap_candidates'].includes(e.decision)).length : 0;
+  const capStage = st('capture');
+  const rows = [
+    {
+      key: 'discover',
+      name: 'Discover',
+      text: 'Searches the web for shops that sell what you sell, in your country and language, and has a judge model score each one.',
+      tools: ['Exa search', 'Exa find-similar', `Judge: ${modelName(m.judge || DEFAULT_MODELS.judge)}`],
+      nums: run && sites.length ? [k.searches + k.similar ? `${k.searches + k.similar} Exa calls` : null, `${sites.length} shops proposed`, filtered ? 'filtered list kept in the log' : null, spend(cost.discovery)] : null,
+      files: ['competitors.json'],
+    },
+    { gate: 'competitors', n: 1, text: 'You pick which shops it learns from.' },
+    {
+      key: 'capture',
+      name: 'Capture',
+      text: 'Opens the home, category, product and cart pages of your shop and each approved competitor, and saves a full-page screenshot plus the page structure. Blocked sites are skipped.',
+      tools: ['Firecrawl', 'Playwright (headless Chrome)'],
+      nums: run && capStage?.count ? [capStage.count, capStage.note || null, Object.entries(k.methods).map(([a, b]) => `${a} ${b}`).join(', ') || null] : null,
+      files: ['captures/<site>/<page>.png', 'captures/<site>/<page>.json'],
+    },
+    {
+      key: 'patterns',
+      name: 'Patterns',
+      text: 'A vision model looks at every screenshot, marks conversion patterns from a fixed list (banners, popups, social proof, offer framing and more) and ranks the ones your shop doesn’t have.',
+      tools: [`Vision: ${modelName(m.vision || DEFAULT_MODELS.vision)}`],
+      nums: run && pats.length ? [`${pats.length} ideas`, `${pats.filter((p) => p.needs_facts).length} need facts`, spend(cost.patterns)] : null,
+      files: ['patterns.json', 'patterns/evidence/*.png'],
+    },
+    { gate: 'patterns', n: 2, text: 'You pick 3–4 ideas to build.' },
+    {
+      key: 'build',
+      name: 'Build',
+      loop: 'retry',
+      text: 'A coding agent writes each idea as a small add-on to your shop behind a feature flag. Four checks must pass: build, shopping, visible and phone. A failure goes back to the coding agent as feedback, on a stronger model when needed.',
+      tools: ['OpenCode', ...(m.build.length ? m.build.map(modelName) : [modelName(DEFAULT_MODELS.build), `${modelName(DEFAULT_MODELS.escalate)} on escalation`]), 'Playwright checks'],
+      nums: run && ph.length ? [`${ph.filter((p) => ['voting', 'scored'].includes(p.phase)).length} of ${ph.length} verified`, `${k.attempts} attempts`, `${k.retries} retries`, `${k.escalations} escalations`, spend(cost.build)] : null,
+      files: ['variants/<variant>.json', `${run?.where?.variantsDir || 'shop/variants'}/<variant>/`],
+    },
+    {
+      key: 'lab',
+      name: 'Lab',
+      loop: 'revise',
+      text: 'Synthetic shoppers compare a screenshot of your current page with the variant and say where they’d rather buy. First comes a fairness check with two identical pages. A split vote sends the variant back to Build with the shoppers’ objections.',
+      tools: [`Shoppers: ${modelName(m.lab || DEFAULT_MODELS.lab)}`, `${run?.brief?.options?.persona_count || 20} personas`],
+      nums: run && (run.lab?.aa || results.length) ? [run.lab.aa ? `A/A ${prob(run.lab.aa.probability)}` : null, `${results.length} scored`, `${results.filter((r) => r.decision === 'promote').length} promoted`, `${k.revises} revise ${k.revises === 1 ? 'round' : 'rounds'}`, `${num(k.votes)} votes`, spend(cost.lab)] : null,
+      files: ['lab/aa.json', 'lab/<variant>.json', 'lab/votes/*.jsonl'],
+    },
+    { gate: 'golive', n: 3, text: 'You choose what goes live and how to split the traffic.' },
+    {
+      key: 'live',
+      name: 'Live',
+      text: 'Real visitors are split across the versions you approved; a cookie keeps each one on the same version. The shop logs every page view and add to cart.',
+      tools: ['Your shop', 'SQLite events', 'Kill switch'],
+      nums: run?.approvals?.golive?.approved ? [`${Object.keys(run.approvals.golive.split || {}).length} versions`, S.results ? `${num(visitors)} visitors` : null] : null,
+      files: [run?.where?.eventsDb || 'shop/data/events.sqlite', run?.where?.experimentFile || 'shop/data/experiment.json'],
+    },
+    { gate: 'winner', n: 4, text: 'You pick the winner and end the test.' },
+    {
+      key: 'winner',
+      name: 'Winner',
+      text: 'Every visitor now sees the version you picked. The run’s files stay, so you can replay it later with the network off.',
+      tools: [],
+      nums: winner ? [`${variantName(run, winner)} won`, cost.total > 0 ? `total LLM spend ${money(cost.total)}` : null] : null,
+      files: ['approvals.json', 'log.jsonl'],
+    },
+  ];
+  return `<ol class="howsteps">${rows
+    .map((r) => {
+      if (r.gate) {
+        const a = run?.approvals?.[r.gate];
+        return `<li class="howstep howstep--gate"><span class="howstep__mark">${ICONS.person}</span><div><p class="howstep__name">Your approval ${r.n} of 4</p><p>${esc(r.text)}${
+          a ? ` <span class="muted">${a.approved ? `Done by ${esc(a.by)}${a.items?.length ? `: ${esc(a.items.map((id) => itemName(run, r.gate, id)).join(', '))}` : ''}.` : `Stopped by ${esc(a.by)}.`}</span>` : run?.pendingGate === r.gate ? ' <b class="howstep__now">Waiting for you now.</b>' : ''
+        }</p></div></li>`;
+      }
+      const s = st(r.key);
+      return `<li class="howstep" data-step="${r.key}">
+        <span class="howstep__mark howstep__mark--${r.key === 'winner' ? 'people' : ['lab', 'live'].includes(r.key) ? 'test' : 'agent'}">${s ? statusIcon(s.state, { size: 'sm', label: false }) : ''}</span>
+        <div>
+          <p class="howstep__name">${esc(r.name)}${r.loop ? `<span class="tag tag--agent">${LOOP_SVG}${r.loop === 'retry' ? 'retries itself' : 'revise loop'}</span>` : ''}</p>
+          <p>${esc(r.text)}</p>
+          ${r.tools.length ? `<p class="howstep__tools">${r.tools.map((t) => `<span class="chip chip--neutral">${esc(t)}</span>`).join('')}</p>` : ''}
+          ${r.nums ? `<p class="howstep__nums"><span class="howstep__k">This run</span>${r.nums.filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
+          <p class="howstep__files">${r.files.map((f) => `<code>${esc(f)}</code>`).join(' ')}</p>
+        </div>
+      </li>`;
+    })
+    .join('')}</ol>`;
+}
+
+// ---------- where things live ----------
+function branchUrl(run) {
+  const u = Object.values(run?.publish?.variants || {}).find((v) => v?.ok && typeof v.url === 'string')?.url;
+  const m = u && u.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+\/tree\/)(.+?)\/(?:shop|shops)\//);
+  return m ? m[1] + m[2] : null;
+}
+function where(run) {
+  const w = run?.where;
+  const runDir = w?.runDir || 'runs/<run_id>';
+  const tree = branchUrl(run);
+  const published = Object.values(run?.publish?.variants || {}).filter((v) => v?.ok).length;
+  return `<div class="where">
+    <div class="where__col">
+      <h3 class="h4">${ICONS.file}Run files</h3>
+      <p><code>${esc(runDir)}/</code> on the server.</p>
+      <p class="muted small">Every step reads and writes here: brief, competitors, captures, patterns, variants, lab results, your approvals and the log. That is why any step can be rerun, and a whole run replayed offline.</p>
+      ${run ? `<a class="link" href="/runs/${encodeURIComponent(run.run_id)}/log" data-nav>Browse ${num(run.files.length)} files</a>` : ''}
+    </div>
+    <div class="where__col">
+      <h3 class="h4">${ICONS.agent}Variant code</h3>
+      <p><code>${esc(w?.variantsDir || 'shop/variants')}/&lt;variant&gt;/</code> in the shop, which reads it on every page view.</p>
+      <p class="muted small">Each verified build is also pushed to GitHub on branch <code>${esc(w?.branch || 'variants/<run_id>')}</code>, one commit per variant and round.</p>
+      ${tree ? `<a class="link" href="${esc(tree)}" target="_blank" rel="noopener noreferrer">Open the branch on GitHub${ICONS.external}</a><span class="muted small"> ${published} ${published === 1 ? 'commit' : 'commits'}</span>` : run ? '<p class="muted small">Nothing from this run is on GitHub yet.</p>' : ''}
+    </div>
+    <div class="where__col">
+      <h3 class="h4">${ICONS.activity}Live events</h3>
+      <p><code>${esc(w?.eventsDb || 'shop/data/events.sqlite')}</code>, the shop’s SQLite database.</p>
+      <p class="muted small">One row per page view, add to cart and checkout, tagged with the visitor and the version they saw. The live split itself is <code>${esc(w?.experimentFile || 'shop/data/experiment.json')}</code>.</p>
+      ${run ? `<a class="link" href="${esc((run.publicShopUrl || '').replace(/\/$/, ''))}/dashboard" target="_blank" rel="noopener noreferrer">Shop dashboard${ICONS.external}</a>` : ''}
+    </div>
+  </div>`;
+}
+
+const GLOSSARY = [
+  ['Control', 'Your shop as it is today. Every test compares against it, so you always know what “better” means.'],
+  ['Variant', 'Your shop with one change, built from one idea. It lives behind a feature flag, so control is never touched.'],
+  ['Arm', 'One version in the live test, control included. Each visitor is put in one arm and stays there.'],
+  ['A/A check', 'A fairness test: shoppers compare two identical pages. A fair lab lands near 0.50.'],
+  ['P(better)', 'The lab’s estimate of the chance a variant beats control, from 0 to 1. 0.80 or more means promote, 0.20 or less means drop.'],
+  ['Confidence interval', 'The range the true rate likely sits in (95% sure). With few visitors it is wide; it narrows as visitors arrive.'],
+  ['Add-to-cart rate', 'Visitors who put at least one item in the cart, divided by all visitors of that version. The number the live test compares.'],
+  ['Revise', 'When shoppers are split, the agent rebuilds the variant with their objections as the brief and tests it again, once.'],
+  ['Needs facts', 'An idea that would need numbers your shop hasn’t given us, like reviews or stock. We don’t build it with made-up data.'],
+];
+
+export function renderHow(S) {
+  const run = S.run && (!S.route.runId || S.run.run_id === S.route.runId) ? S.run : null;
+  const runs = S.runs || [];
+  return `<section class="page page--how">
+    <header class="page__head page__head--row">
+      <div>
+        ${headline('How it works.')}
+        <p class="lede">Splitpath is an agent that runs an A/B test for your shop. It does the research, the building and the testing, and checks with you at the four points that matter.</p>
+      </div>
+      ${
+        run
+          ? `<p class="how__run">${statusIcon(run.status === 'error' ? 'failed' : run.status === 'waiting' ? 'waiting' : run.status, { size: 'sm' })}<span>Showing real numbers from <a class="link" href="/runs/${encodeURIComponent(run.run_id)}" data-nav>${esc(host(run.brief.shop_url))} · ${esc(run.run_id)}</a></span></p>`
+          : runs.length
+            ? `<p class="how__run muted">Pick a run in the top bar to fill this page with its numbers.</p>`
+            : ''
+      }
+    </header>
+    <section class="card how-loop" aria-labelledby="how-loop-title">
+      <div class="card__head"><h2 class="h3" id="how-loop-title">The loop</h2><span class="muted small">Teal loops are the agent changing its plan from a result.</span></div>
+      ${diagram(run)}
+    </section>
+    <div class="how-cols block">
+      <section aria-labelledby="how-steps-title">
+        <h2 class="h2" id="how-steps-title">Step by step</h2>
+        ${stepRows(run, S)}
+      </section>
+      <aside class="how-side">
+        <section class="card" aria-labelledby="how-where-title">
+          <div class="card__head"><h2 class="h3" id="how-where-title">Where things live</h2></div>
+          ${where(run)}
+        </section>
+        <section class="card" aria-labelledby="how-gloss-title">
+          <div class="card__head"><h2 class="h3" id="how-gloss-title">Words we use</h2></div>
+          <dl class="gloss">${GLOSSARY.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
+        </section>
+      </aside>
+    </div>
+  </section>`;
+}
+
+export { fileUrl };

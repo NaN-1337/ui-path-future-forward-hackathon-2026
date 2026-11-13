@@ -20,6 +20,7 @@ import {
   readExperiment,
   readPersonas,
   suggestRunId,
+  readVariantCode,
 } from './lib/run-state.js';
 import { renderShell } from './lib/shell.js';
 
@@ -74,12 +75,14 @@ export function createApp() {
   };
   app.get('/', page);
   app.get('/runs', page);
+  app.get('/how', page);
   app.get('/runs/:id', page);
   app.get(`/runs/:id/:view(${VIEWS.join('|')})`, page);
 
   // ---------- JSON API ----------
   app.get('/api/runs', (req, res) => {
     const runs = listAllRuns();
+    res.set('Cache-Control', 'no-store');
     res.json({
       runs,
       actionRequired: runs.filter((r) => r.pendingGate).map((r) => ({ run_id: r.run_id, gate: r.pendingGate })),
@@ -96,8 +99,9 @@ export function createApp() {
     }
   });
 
+  // ?fresh=1 skips every server-side cache (the manual refresh button and the first read after an approval).
   app.get('/api/runs/:id/state', (req, res) => {
-    const state = getRunState(req.params.id);
+    const state = runExists(req.params.id) ? getRunState(req.params.id, { fresh: req.query.fresh === '1' }) : null;
     if (!state) return res.status(404).json({ error: 'Run not found' });
     res.set('Cache-Control', 'no-store');
     res.json(state);
@@ -107,7 +111,9 @@ export function createApp() {
     const { id, gate } = req.params;
     try {
       const approvals = saveApproval(id, gate, req.body || {});
-      res.json({ ok: true, approvals });
+      // Answer with the state as it is on disk right now, so the UI can redraw without waiting for its next poll.
+      res.set('Cache-Control', 'no-store');
+      res.json({ ok: true, approvals, state: getRunState(id, { fresh: true }) });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -135,6 +141,14 @@ export function createApp() {
   });
 
   app.get('/api/personas', (req, res) => res.json(readPersonas()));
+
+  // Code of one variant this run built, read from the run's shop variants folder (never outside it).
+  app.get('/api/runs/:id/variants/:vid/code', (req, res) => {
+    const { status, body } = readVariantCode(req.params.id, req.params.vid);
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.status(status).json(body);
+  });
 
   // QR code for the public shop, generated locally.
   app.get('/api/qr.svg', async (req, res) => {

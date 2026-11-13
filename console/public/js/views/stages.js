@@ -1,16 +1,22 @@
 // Stage detail views: competitors, captures, patterns, variants.
 import { esc, attr } from '../dom.js';
-import { statusIcon, chip, host, pct, money, prob, fileUrl, PAGE_NAMES, TYPE_NAMES, ICONS, modelName, DECISION_COPY, GATE_COPY, clock } from '../ui.js';
+import { statusIcon, chip, host, pct, money, prob, fileUrl, PAGE_NAMES, TYPE_NAMES, ICONS, modelName, DECISION_COPY, GATE_COPY, clock, num, dateTime } from '../ui.js';
+import { xp } from '../explain.js';
+import { codeBlock, LANG_NAMES } from '../code.js';
 
 const PAGES = ['home', 'category', 'product', 'cart'];
 export const hasFile = (run, p) => run.files.some((f) => f.path === p) || run.lab?.shots?.includes(p);
 
-/** Clickable screenshot (opens the lightbox). */
-export function shot(run, p, caption, cls = '', { lazy = true } = {}) {
+/**
+ * Clickable screenshot. Opens the gallery with every screenshot of its group (closest [data-gallery]).
+ * `title` is the gallery caption (what it is: site · page, or variant · round · desktop/phone).
+ */
+export function shot(run, p, caption, cls = '', { lazy = true, title = '' } = {}) {
   if (!p) return `<figure class="shot shot--empty ${cls}"><div class="shot__frame"><span class="muted">No screenshot</span></div>${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`;
   const src = fileUrl(run.run_id, p);
+  const name = title || stripTags(caption || '') || p;
   return `<figure class="shot ${cls}">
-    <button type="button" class="shot__frame" data-action="lightbox" data-src="${esc(src)}" data-caption="${esc(stripTags(caption || p))}" aria-label="Open ${esc(stripTags(caption || p))} larger">
+    <button type="button" class="shot__frame" data-action="lightbox" data-src="${esc(src)}" data-caption="${esc(name)}" data-file="${esc(p)}" aria-label="Open ${esc(name)} larger">
       <img src="${esc(src)}" alt=""${lazy ? ' loading="lazy"' : ''} decoding="async">
     </button>
     ${caption ? `<figcaption>${caption}</figcaption>` : ''}
@@ -18,8 +24,8 @@ export function shot(run, p, caption, cls = '', { lazy = true } = {}) {
 }
 const stripTags = (s) => String(s).replace(/<[^>]*>/g, '');
 
-export function viewHead(title, lede, action = '') {
-  return `<header class="view__head"><div><h2 class="h2">${esc(title)}</h2>${lede ? `<p class="lede">${lede}</p>` : ''}</div>${action}</header>`;
+export function viewHead(title, lede, action = '', topic = '') {
+  return `<header class="view__head"><div><h2 class="h2">${esc(title)}${topic ? xp(topic) : ''}</h2>${lede ? `<p class="lede">${lede}</p>` : ''}</div>${action}</header>`;
 }
 
 function emptyStage(run, stageKey, text) {
@@ -55,7 +61,7 @@ export function renderCompetitors(run) {
     return ok === PAGES.length ? ['done', `${ok}/4 pages captured`] : ok ? ['warn', `${ok}/4 pages captured`] : ['failed', `Blocked: ${pages.find((p) => p.error)?.error || 'could not read the pages'}`];
   };
   return `<section class="view">
-    ${viewHead('Competitors', `The agent searched for shops like yours and kept the ${sites.length} closest matches.${a ? '' : ' You pick which ones it learns from.'}`)}
+    ${viewHead('Competitors', `The agent searched for shops like yours and kept the ${sites.length} closest matches.${a ? '' : ' You pick which ones it learns from.'}`, '', 'competitors')}
     <div class="cards cards--3">
       ${sites
         .map((s) => {
@@ -79,7 +85,7 @@ export function renderCompetitors(run) {
     </div>
     <div class="grid-2 block">
       <div class="card">
-        <div class="card__head"><h3 class="h3">Filtered out by the agent</h3><span class="muted">${out.length + refs.length}</span></div>
+        <div class="card__head"><h3 class="h3">Filtered out by the agent${xp('filtered')}</h3><span class="muted">${out.length + refs.length}</span></div>
         ${
           out.length || refs.length
             ? `<ul class="list">${refs.map((e) => `<li><span class="tag tag--agent">Reference</span><span>${esc(e.reason)}</span></li>`).join('')}${out
@@ -89,7 +95,7 @@ export function renderCompetitors(run) {
         }
       </div>
       <div class="card">
-        <div class="card__head"><h3 class="h3">How the agent searched</h3><span class="muted">${searches.length}</span></div>
+        <div class="card__head"><h3 class="h3">How the agent searched${xp('searches')}</h3><span class="muted">${searches.length}</span></div>
         ${searches.length ? `<ul class="list">${searches.map((e) => `<li><span class="tag tag--agent">${e.decision === 'exa_search' ? 'Search' : 'Similar to'}</span><span>${esc(e.input?.query ? `“${e.input.query}”` : host(e.input?.url || ''))} <span class="muted">${esc(e.reason.replace(/^.*returned/, 'returned'))}</span></span></li>`).join('')}</ul>` : `<p class="muted">${run.competitors?.source === 'user' || run.competitors?.source === 'stub' ? 'The list came from the competitors you gave us.' : 'No search details in the log.'}</p>`}
       </div>
     </div>
@@ -106,9 +112,9 @@ export function renderCapture(run) {
   if (!a) return viewHead('Captures', 'Full-page screenshots of each shop.') + `<div class="card empty-card"><p class="muted">Captures start after you pick the shops to learn from.</p></div>`;
   const skipped = run.log.filter((e) => e.decision === 'skip_blocked_site');
   return `<section class="view">
-    ${viewHead('Captures', 'Full-page screenshots of your shop and each competitor: home, category, product and cart. The agent learns from these, never copies them.')}
+    ${viewHead('Captures', 'Full-page screenshots of your shop and each competitor: home, category, product and cart. The agent learns from these, never copies them. Click one to browse them all.', '', 'captures')}
     ${skipped.length ? `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>${skipped.map((e) => esc(e.reason)).join(' ')}</span></div>` : ''}
-    <div class="card table-card capture-grid">
+    <div class="card table-card capture-grid" data-gallery="captures">
       <table class="table">
         <thead><tr><th>Shop</th>${PAGES.map((p) => `<th>${PAGE_NAMES[p]}</th>`).join('')}</tr></thead>
         <tbody>
@@ -124,7 +130,8 @@ export function renderCapture(run) {
                 const c = pages[p];
                 if (!c) return `<td><div class="cap cap--pending">${stage === 'running' ? statusIcon('running', { size: 'sm' }) : ''}<span class="muted small">${stage === 'running' ? 'Capturing…' : 'Not captured'}</span></div></td>`;
                 if (c.status !== 'ok' || !c.screenshot) return `<td><div class="cap cap--bad">${statusIcon('failed', { size: 'sm' })}<span class="small">${esc(c.error || c.status)}</span></div></td>`;
-                return `<td><div class="cap">${shot(run, c.screenshot, '', 'shot--cell')}<span class="cap__ok">${statusIcon('done', { size: 'xs', label: false })}</span></div></td>`;
+                const where = id === 'self' ? `Your shop (${host(run.brief.shop_url)})` : `${name} (${host(byId[id]?.url || c.url || '')})`;
+                return `<td><div class="cap">${shot(run, c.screenshot, '', 'shot--cell', { title: `${where} · ${PAGE_NAMES[p] || p} page` })}<span class="cap__ok">${statusIcon('done', { size: 'xs', label: false })}</span></div></td>`;
               }).join('')}
             </tr>`;
           })
@@ -138,7 +145,8 @@ export function renderCapture(run) {
 // ---------- Patterns ----------
 const LEVEL = { 1: 'Low', 2: 'Medium', 3: 'High' };
 const EFFORT = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
-export function patternRow(run, p, { selectable = false, checked = false, compact = false } = {}) {
+export function patternRow(run, p, { selectable = false, checked = false, compact = false, explain = false } = {}) {
+  const metricsXp = explain ? xp('pattern-metrics') : '';
   const picked = run.approvals.patterns?.approved && run.approvals.patterns.items.includes(p.id);
   const ev = p.evidence.slice(0, compact ? 2 : 3);
   const blocked = p.needs_facts;
@@ -157,9 +165,14 @@ export function patternRow(run, p, { selectable = false, checked = false, compac
       <p class="pattern__desc">${esc(p.description)}</p>
       ${blocked ? `<p class="pattern__facts">${statusIcon('warn', { size: 'xs', label: false })}<span><b>${/review|rating/i.test(`${p.title} ${p.facts_note}`) ? 'Needs real reviews.' : 'Needs real shop facts.'}</b> We won’t invent them. ${esc(p.facts_note || '')}</span></p>` : ''}
       <div class="pattern__ev">
-        ${ev.map((x) => shot(run, x.crop, `${esc(host((run.competitors?.sites || []).find((s) => s.id === x.site)?.url || x.site))}`, 'shot--ev')).join('')}
+        ${ev
+          .map((x) => {
+            const h = host((run.competitors?.sites || []).find((s) => s.id === x.site)?.url || x.site);
+            return shot(run, x.crop, esc(h), 'shot--ev', { title: `${h} · ${PAGE_NAMES[x.page] || x.page} page · evidence for “${p.title}”` });
+          })
+          .join('')}
       </div>
-      <div class="pattern__metrics">
+      <div class="pattern__metrics">${metricsXp}
         <span class="metric"><span class="metric__label">How common</span><span class="meter"><span class="meter__bar"><i style="width:${Math.round(p.frequency * 100)}%"></i></span><span>${pct(p.frequency)} of shops</span></span></span>
         <span class="metric"><span class="metric__label">Visibility</span><span>${p.visibility === 3 ? 'Above the fold' : LEVEL[p.visibility]}</span></span>
         <span class="metric"><span class="metric__label">Build effort</span><span>${EFFORT[p.build_cost]}</span></span>
@@ -175,9 +188,9 @@ export function renderPatterns(run, ui) {
   const shown = ui.patternsAll ? sorted : sorted.slice(0, 8);
   const present = run.patterns.self_audit?.present_types || [];
   return `<section class="view">
-    ${viewHead('Patterns', `The agent found ${pats.length} things competitors do that your shop doesn’t, ranked by how common, how visible and how easy they are to build.`)}
+    ${viewHead('Patterns', `The agent found ${pats.length} things competitors do that your shop doesn’t, ranked by how common, how visible and how easy they are to build.`, '', 'patterns')}
     ${present.length ? `<div class="note">${statusIcon('done', { size: 'sm' })}<span>Your shop already has: ${present.map((t) => esc(TYPE_NAMES[t] || t)).join(', ')}. ${esc(run.patterns.self_audit.notes || '')}</span></div>` : ''}
-    <div class="card patterns">${shown.map((p) => patternRow(run, p)).join('')}</div>
+    <div class="card patterns" data-gallery="patterns">${shown.map((p, i) => patternRow(run, p, { explain: i === 0 })).join('')}</div>
     ${sorted.length > 8 ? `<button type="button" class="btn btn--ghost block-btn" data-action="toggle-patterns">${ui.patternsAll ? 'Show top 8' : `Show all ${sorted.length} ideas`}</button>` : ''}
   </section>`;
 }
@@ -188,9 +201,11 @@ const CHECKS = [
   ['smoke', 'Shopping'],
   ['visibility', 'Visible'],
   ['mobile', 'Phone'],
+  ['design', 'Design'],
 ];
+const OPTIONAL_CHECKS = ['mobile', 'design'];
 export function checkChips(checks, { detail = false } = {}) {
-  return `<div class="checks">${CHECKS.filter(([k]) => k !== 'mobile' || checks?.mobile !== undefined)
+  return `<div class="checks">${CHECKS.filter(([k]) => !OPTIONAL_CHECKS.includes(k) || checks?.[k] !== undefined)
     .map(([k, label]) => {
       const c = checks?.[k];
       const st = c == null ? 'pending' : c.pass ? 'done' : 'failed';
@@ -251,7 +266,7 @@ function rounds(run, vid) {
   const all = [...(r.history || []), r].sort((a, b) => a.revision - b.revision);
   if (all.length < 2 && !(v?.revise_feedback || []).length) return '';
   return `<div class="card">
-    <div class="card__head"><h3 class="h3">Revision rounds</h3><span class="muted">${all.length} ${all.length === 1 ? 'round' : 'rounds'}</span></div>
+    <div class="card__head"><h3 class="h3">Revision rounds${xp('rounds')}</h3><span class="muted">${all.length} ${all.length === 1 ? 'round' : 'rounds'}</span></div>
     <ol class="rounds">${all
       .map((x, i) => {
         const next = all[i + 1];
@@ -263,18 +278,19 @@ function rounds(run, vid) {
   </div>`;
 }
 
-export function renderVariants(run, ui) {
+export function renderVariants(run, ui, S = { code: {} }) {
   const ph = Object.values(run.phases);
   if (!ph.length) return viewHead('Variants', 'One variant per idea you picked.') + `<div class="card empty-card"><p class="muted">Variants are built after you pick the ideas.</p></div>`;
   const sel = ui.variantSel && run.phases[ui.variantSel] ? ui.variantSel : ph[0].variant_id;
   const p = run.phases[sel];
   const v = run.variants[sel];
-  const lab = run.lab.results[sel];
   const pattern = run.patterns.patterns.find((x) => x.id === p.pattern_id);
   const page = pattern?.page || 'home';
   const rev = v?.revision ?? 0;
+  const tab = ui.variantTab === 'code' && v ? 'code' : 'overview';
+  const pub = publishFor(run, sel)[0];
   return `<section class="view">
-    ${viewHead('Variants', 'Each idea is built into your shop behind a feature flag, then checked: does it build, can shoppers still add to cart, is it visible, does it work on a phone. A failed check makes the builder try again.')}
+    ${viewHead('Variants', 'Each idea is built into your shop behind a feature flag, then checked: does it build, can shoppers still add to cart, is it visible, does it work on a phone. A failed check makes the builder try again.', '', 'variants')}
     <div class="card table-card">
       <table class="table variants-table">
         <thead><tr><th>Variant</th><th>Checks</th><th>Attempts</th><th>Lab</th><th class="num">Cost</th></tr></thead>
@@ -295,28 +311,126 @@ export function renderVariants(run, ui) {
           .join('')}</tbody>
       </table>
     </div>
-    <div class="variant-detail block" data-key="detail-${esc(sel)}">
+    <div class="variant-detail block" data-key="detail-${esc(sel)}" data-gallery="variant">
       <div class="card">
         <div class="card__head card__head--wrap">
           <div><h3 class="h3">${esc(p.title)}</h3><p class="muted small">Flag ${esc(sel)} on the ${esc((PAGE_NAMES[page] || page).toLowerCase())} page${v ? `, round ${rev + 1}` : ''}</p></div>
-          <div class="row-gap">${v?.preview_url ? `<a class="btn btn--ghost btn--sm" href="${esc(v.preview_url)}" target="_blank" rel="noopener noreferrer">Preview${ICONS.external}</a>` : ''}<button type="button" class="btn btn--quiet btn--sm" data-action="goto" data-view="lab" data-variant="${esc(sel)}">See lab result</button></div>
+          <div class="row-gap">${v?.preview_url ? `<a class="btn btn--ghost btn--sm" href="${esc(v.preview_url)}" target="_blank" rel="noopener noreferrer">Preview${ICONS.external}</a>` : ''}${pub?.ok && pub.url ? `<a class="btn btn--ghost btn--sm" href="${esc(pub.url)}" target="_blank" rel="noopener noreferrer">${GH}GitHub${ICONS.external}</a>` : ''}<button type="button" class="btn btn--quiet btn--sm" data-action="goto" data-view="lab" data-variant="${esc(sel)}">See lab result</button></div>
         </div>
-        ${pattern ? `<p class="body-copy">${esc(pattern.description)}</p>` : ''}
-        ${p.phase === 'blocked' ? `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>${esc(pattern?.facts_note || 'This idea needs real shop facts, so the agent did not build it.')}</span></div>` : ''}
-        ${v?.failure_reason ? `<div class="note note--fail">${statusIcon('failed', { size: 'sm' })}<span>${esc(v.failure_reason)}</span></div>` : ''}
         ${
-          v && v.status !== 'blocked_needs_facts'
-            ? `<div class="compare">
-                ${shot(run, controlShot(run, page), `${ICONS.desktop}<span>Before</span>`, '', { lazy: false })}
-                ${shot(run, variantShot(run, sel, rev, page), `${ICONS.desktop}<span>After</span>`, '', { lazy: false })}
-                ${v.screenshots?.[`${page}-mobile`] ? shot(run, v.screenshots[`${page}-mobile`], `${ICONS.phone}<span>On a phone</span>`, 'shot--phone', { lazy: false }) : ''}
+          v
+            ? `<div class="subtabs" role="tablist" aria-label="Variant detail">
+                <button type="button" role="tab" class="subtab${tab === 'overview' ? ' is-active' : ''}" aria-selected="${tab === 'overview'}" data-action="variant-tab" data-tab="overview">Overview</button>
+                <button type="button" role="tab" class="subtab${tab === 'code' ? ' is-active' : ''}" aria-selected="${tab === 'code'}" data-action="variant-tab" data-tab="code" id="variant-code-tab">Code</button>${xp('code')}
               </div>`
             : ''
         }
+        ${tab === 'code' ? codePanel(run, sel, v, S) : variantOverview(run, sel, p, v, pattern, page, rev)}
       </div>
-      ${v?.attempts?.length ? `<div class="card"><div class="card__head"><h3 class="h3">Build attempts</h3><span class="muted">${v.attempts.length} for round ${rev + 1}</span></div>${attemptsTimeline(run, v)}</div>` : ''}
-      ${rounds(run, sel)}
-      ${lab ? '' : ''}
+      ${tab === 'overview' && v?.attempts?.length ? `<div class="card"><div class="card__head"><h3 class="h3">Build attempts${xp('attempts')}</h3><span class="muted">${v.attempts.length} for round ${rev + 1}</span></div>${attemptsTimeline(run, v)}</div>` : ''}
+      ${tab === 'overview' ? rounds(run, sel) : ''}
     </div>
   </section>`;
+}
+
+function variantOverview(run, sel, p, v, pattern, page, rev) {
+  const name = p.title;
+  const pg = PAGE_NAMES[page] || page;
+  return `${pattern ? `<p class="body-copy">${esc(pattern.description)}</p>` : ''}
+    ${p.phase === 'blocked' ? `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>${esc(pattern?.facts_note || 'This idea needs real shop facts, so the agent did not build it.')}</span></div>` : ''}
+    ${v?.failure_reason ? `<div class="note note--fail">${statusIcon('failed', { size: 'sm' })}<span>${esc(v.failure_reason)}</span></div>` : ''}
+    ${
+      v && v.status !== 'blocked_needs_facts'
+        ? `<div class="compare">
+            ${shot(run, controlShot(run, page), `${ICONS.desktop}<span>Before</span>`, '', { lazy: false, title: `Current shop · ${pg} page · desktop` })}
+            ${shot(run, variantShot(run, sel, rev, page), `${ICONS.desktop}<span>After</span>`, '', { lazy: false, title: `${name} · round ${rev + 1} · ${pg} page · desktop` })}
+            ${v.screenshots?.[`${page}-mobile`] ? shot(run, v.screenshots[`${page}-mobile`], `${ICONS.phone}<span>On a phone</span>`, 'shot--phone', { lazy: false, title: `${name} · round ${rev + 1} · ${pg} page · phone` }) : ''}
+          </div>`
+        : ''
+    }`;
+}
+
+// ---------- variant code (Code tab) ----------
+const GH = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>`;
+const bytes = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : b >= 1000 ? `${(b / 1000).toFixed(1)} KB` : `${b} B`);
+const httpsOnly = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : null);
+
+/** This variant's GitHub pushes from publish.json ("<variant_id>@r<revision>"), newest round first. */
+export function publishFor(run, vid) {
+  return Object.entries(run.publish?.variants || {})
+    .map(([key, x]) => [key.match(/^(.+)@r(\d+)$/), x])
+    .filter(([m, x]) => m && m[1] === vid && x && typeof x === 'object')
+    .map(([m, x]) => ({ revision: Number.isInteger(x.revision) ? x.revision : Number(m[2]), ok: x.ok === true, url: httpsOnly(x.url), commit_url: httpsOnly(x.commit_url), commit: x.commit || null, branch: x.branch || run.publish.branch || null, error: x.error || null, at: x.at || null }))
+    .sort((a, b) => b.revision - a.revision);
+}
+
+function fileRole(f, vid, slotsByFile, manifest) {
+  if (f.name === 'variant.json') return ['Manifest', 'Says which snippet goes into which slot of the page, and which CSS and JS files belong to this variant.'];
+  if (f.lang === 'html') return ['Snippet', slotsByFile[f.name] ? `HTML dropped into the ${slotsByFile[f.name]} slot on every page that has it.` : 'HTML snippet the shop drops into a slot.'];
+  if (f.lang === 'css') return ['Styles', `Every rule starts with html[data-variant="${vid}"], so it only touches this variant.`];
+  if (f.lang === 'js') return ['Script', manifest?.js === f.name ? 'Plain JavaScript that runs only for this variant, with no outside network calls.' : 'JavaScript file in the variant folder.'];
+  return ['File', ''];
+}
+
+function codePanel(run, vid, v, S) {
+  const st = S.code?.[`${run.run_id}/${vid}`];
+  const data = st?.data;
+  const pubs = publishFor(run, vid);
+  const cur = pubs.find((x) => x.revision === v.revision) || pubs[0];
+  const logFail = [...run.log].reverse().find((e) => e.variant_id === vid && e.decision === 'publish_failed');
+  const branch = run.publish?.branch || run.where?.branch || `variants/${run.run_id}`;
+  let gh;
+  if (cur?.ok && cur.url) {
+    gh = `<div class="codehead__gh">
+      <p>${statusIcon('done', { size: 'xs', label: false })}<span>Saved to GitHub on <code>${esc(cur.branch || branch)}</code>${cur.commit ? `, commit <code>${esc(cur.commit.slice(0, 7))}</code>` : ''}${cur.revision !== v.revision ? ` (round ${cur.revision + 1}; round ${v.revision + 1} is not pushed yet)` : ` (round ${cur.revision + 1})`}${cur.at ? `, ${esc(dateTime(cur.at))}` : ''}.</span></p>
+      <span class="row-gap"><a class="btn btn--sm" href="${esc(cur.url)}" target="_blank" rel="noopener noreferrer" id="code-gh-link">View on GitHub${ICONS.external}</a>${cur.commit_url ? `<a class="btn btn--ghost btn--sm" href="${esc(cur.commit_url)}" target="_blank" rel="noopener noreferrer" id="code-commit-link">View commit${ICONS.external}</a>` : ''}</span>
+    </div>`;
+  } else if (cur && !cur.ok) {
+    gh = `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>Couldn’t save this variant to GitHub${cur.error ? `: ${esc(cur.error)}` : ''}. The test carries on without it.</span></div>`;
+  } else if (logFail) {
+    gh = `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>${esc(logFail.reason)}</span></div>`;
+  } else {
+    gh = `<p class="muted small codehead__none">${v.status === 'verified' ? `Not on GitHub: this run didn’t push its code (publishing is off). Verified builds go to branch <code>${esc(branch)}</code> when it’s on.` : 'Code is pushed to GitHub once the variant passes its checks.'}</p>`;
+  }
+  const head = `<div class="codehead">
+    <p class="codehead__path"><span class="muted small">Folder</span><code>${esc(data?.dir || `${run.where?.variantsDir || 'shop/variants'}/${vid}/`)}</code><span class="muted small">${data?.files ? `${data.files.length} ${data.files.length === 1 ? 'file' : 'files'} · ` : ''}read by the shop on every page view</span>
+      <button type="button" class="btn btn--quiet btn--sm" data-action="code-reload"${st?.loading ? ' disabled' : ''}>${st?.loading ? 'Loading…' : 'Reload'}</button></p>
+    ${gh}
+  </div>`;
+  if (!st || (st.loading && !data)) return `${head}<div class="loader-row pad">${statusIcon('running')}<span>Reading the variant folder…</span></div>`;
+  if (st.error && !data?.files?.length) return `${head}<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>${esc(st.error)}${cur?.ok && cur.url ? ' The GitHub copy above still has it.' : ''}</span></div>`;
+  const files = data.files || [];
+  if (!files.length) return `${head}<p class="muted">The folder is empty.</p>`;
+  let manifest = null;
+  try {
+    manifest = JSON.parse(files.find((f) => f.name === 'variant.json')?.text || 'null');
+  } catch {
+    // shown as text anyway
+  }
+  const slotsByFile = {};
+  for (const [slot, file] of Object.entries(manifest?.slots || {})) slotsByFile[file] = slot;
+  const want = S.ui?.codeFile?.[vid];
+  const f = files.find((x) => x.name === want) || files[0];
+  const [role, roleText] = fileRole(f, vid, slotsByFile, manifest);
+  const blob = cur?.ok && cur.url && cur.url.includes('/tree/') ? `${cur.url.replace('/tree/', '/blob/')}/${encodeURIComponent(f.name)}` : null;
+  const lines = f.text != null ? f.text.replace(/\n$/, '').split('\n').length : 0;
+  return `${head}
+    ${data.changed_after_build ? `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>These files changed after this run built them, probably by a later run with the same idea. ${cur?.ok ? 'GitHub has the exact code of this run.' : ''}</span></div>` : ''}
+    <div class="codebox" data-key="code-${esc(vid)}">
+      <div class="codebox__files" role="tablist" aria-label="Files in ${esc(vid)}">${files
+        .map((x) => {
+          const [r] = fileRole(x, vid, slotsByFile, manifest);
+          return `<button type="button" role="tab" class="codefile${x.name === f.name ? ' is-active' : ''}" aria-selected="${x.name === f.name}" data-action="code-file" data-variant="${esc(vid)}" data-file="${esc(x.name)}">
+            <span class="codefile__name">${esc(x.name)}</span><span class="codefile__meta">${esc(r)} · ${bytes(x.size)}</span></button>`;
+        })
+        .join('')}</div>
+      <div class="codebox__view">
+        <div class="codebox__head">
+          <div><p class="codebox__name">${esc(f.name)}</p><p class="muted small">${esc(LANG_NAMES[f.lang] || f.lang)}${lines ? ` · ${num(lines)} ${lines === 1 ? 'line' : 'lines'}` : ''} · ${bytes(f.size)}</p></div>
+          ${blob ? `<a class="link link--quiet small" href="${esc(blob)}" target="_blank" rel="noopener noreferrer">This file on GitHub${ICONS.external}</a>` : ''}
+        </div>
+        ${roleText ? `<p class="codebox__role"><b>${esc(role)}.</b> ${esc(roleText)}</p>` : ''}
+        ${f.text != null ? codeBlock(f.text, f.lang, { label: f.name }) : `<p class="muted pad">${esc(f.note || 'Not shown.')}</p>`}
+      </div>
+    </div>`;
 }

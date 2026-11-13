@@ -2,6 +2,7 @@
 import { esc } from '../dom.js';
 import { statusIcon, pct, num, variantName, ICONS, clock, chip } from '../ui.js';
 import { viewHead } from './stages.js';
+import { xp, noiseFloor } from '../explain.js';
 
 /** Arms in a stable order (control first), joined with weights and kill-switch flags. */
 export function liveArms(run, results) {
@@ -24,35 +25,54 @@ export function armCards(run, results, { selectable = false, selected = null } =
   const maxHi = Math.max(0.05, ...arms.map((a) => a.ci_high || a.rate || 0));
   const scale = Math.min(1, Math.ceil((maxHi * 1.15) / 0.05) * 0.05);
   const ctrl = arms.find((a) => a.id === 'control');
-  const best = arms.filter((a) => a.visitors).sort((a, b) => (b.rate || 0) - (a.rate || 0))[0];
+  const best = arms.filter((a) => a.visitors && !a.paused).sort((a, b) => (b.rate || 0) - (a.rate || 0))[0];
   const winner = run.approvals.winner?.approved ? run.approvals.winner.items[0] : null;
-  return `<div class="arms">${arms
+  const nf = noiseFloor(arms);
+  const early = !nf || nf.pts == null || nf.gap < nf.pts;
+  return `<div class="arms" data-key="arms-${selectable ? 'pick' : 'view'}">${selectable ? '' : xp('arms', { corner: true })}${arms
     .map((a) => {
       const diff = a.id !== 'control' && ctrl?.visitors && a.visitors ? (a.rate - ctrl.rate) * 100 : null;
       const pos = (x) => `${Math.min(100, ((x || 0) / scale) * 100).toFixed(1)}%`;
+      const leading = best && best.id === a.id && arms.length > 1 && a.visitors;
       const inner = `
         <div class="arm__head">
           <span class="arm__name">${a.id === 'control' ? '<span class="arm__swatch arm__swatch--control"></span>' : '<span class="arm__swatch"></span>'}${esc(a.name)}</span>
-          ${a.paused ? `<span class="tag tag--fail">${ICONS.pause}Paused by kill switch</span>` : winner === a.id ? `<span class="tag tag--people">${ICONS.check}Winner</span>` : best && best.id === a.id && arms.length > 1 && a.visitors ? '<span class="tag">Leading</span>' : ''}
+          ${a.paused ? `<span class="tag tag--fail">${ICONS.pause}Paused by kill switch</span>` : winner === a.id ? `<span class="tag tag--people">${ICONS.check}Winner</span>` : leading ? `<span class="tag${early ? ' tag--early' : ''}" title="${early ? 'Highest so far, but the lead is smaller than the noise. More visitors could change it.' : 'Highest so far, by more than the noise level.'}">${early ? 'Leading, too early' : 'Leading'}</span>` : ''}
         </div>
-        <div class="arm__rate"><span class="bignum">${a.visitors ? pct(a.rate, 1) : '–'}</span><span class="bignum__label">add to cart</span></div>
-        <div class="ci" role="img" aria-label="95% interval ${pct(a.ci_low, 1)} to ${pct(a.ci_high, 1)}">
+        <div class="arm__rate"><span class="bignum">${a.visitors ? pct(a.rate, 1) : '–'}</span><span class="bignum__label">add-to-cart rate</span>${a.visitors ? `<span class="bignum__sub">${num(a.add_to_cart ?? 0)} of ${num(a.visitors)} visitors added to cart</span>` : ''}</div>
+        <div class="ci" role="img" aria-label="${a.visitors ? `Likely between ${pct(a.ci_low, 1)} and ${pct(a.ci_high, 1)}` : 'No visitors yet'}">
           <div class="ci__track">${a.visitors ? `<span class="ci__band" style="left:${pos(a.ci_low)};width:calc(${pos(a.ci_high)} - ${pos(a.ci_low)})"></span><i class="ci__dot" style="left:${pos(a.rate)}"></i>` : ''}</div>
           <div class="ci__ticks"><span>0%</span><span>${pct(scale)}</span></div>
         </div>
+        <p class="arm__range">${a.visitors ? `Likely between <b>${pct(a.ci_low, 1)}</b> and <b>${pct(a.ci_high, 1)}</b>` : 'The likely range shows once visitors arrive'}<span class="muted"> (95% range)</span></p>
         <dl class="arm__stats">
-          <div><dt>Visitors</dt><dd>${num(a.visitors ?? 0)}</dd></div>
-          <div><dt>Added to cart</dt><dd>${num(a.add_to_cart ?? 0)}</dd></div>
-          <div><dt>Traffic</dt><dd>${pct(a.share)}</dd></div>
-          <div><dt>vs current</dt><dd>${diff == null ? '–' : `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} pts`}</dd></div>
-        </dl>
-        <p class="muted small">95% interval ${a.visitors ? `${pct(a.ci_low, 1)} to ${pct(a.ci_high, 1)}` : 'once visitors arrive'}</p>`;
+          <div title="People who saw this version, each counted once"><dt>Visitors</dt><dd>${num(a.visitors ?? 0)}</dd></div>
+          <div title="Pages those visitors opened; one visitor can make many views"><dt>Page views</dt><dd>${num(a.views ?? 0)}</dd></div>
+          <div title="Visitors who put at least one item in the cart"><dt>Added to cart</dt><dd>${num(a.add_to_cart ?? 0)}</dd></div>
+          <div title="Share of new visitors sent to this version"><dt>Traffic</dt><dd>${pct(a.share)}</dd></div>
+          <div class="arm__vs" title="Difference in add-to-cart rate from your current shop, in percentage points"><dt>vs current shop</dt><dd>${a.id === 'control' ? 'Baseline' : diff == null ? '–' : `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} points`}</dd></div>
+        </dl>`;
       const cls = `arm${a.id === 'control' ? ' arm--control' : ''}${a.paused ? ' is-paused' : ''}${selected === a.id ? ' is-checked' : ''}`;
       return selectable
         ? `<label class="${cls} arm--pick" data-key="${esc(a.id)}"><input type="radio" name="winner" value="${esc(a.id)}" data-gate-item="winner"${selected === a.id ? ' checked' : ''}><span class="pick-mark" aria-hidden="true"></span>${inner}</label>`
         : `<article class="${cls}" data-key="${esc(a.id)}">${inner}</article>`;
     })
-    .join('')}</div>`;
+    .join('')}</div>
+  <p class="arms__key"><b>How to read the cards.</b> Visitors are people, each counted once; page views are the pages they opened. Added to cart counts visitors who put at least one item in the cart. The rate is added to cart ÷ visitors, and the bar shows where the true rate likely is.</p>`;
+}
+
+/** Plain-words warning about noise: how big a difference has to be before it means anything. */
+export function noiseNote(run, results) {
+  const arms = liveArms(run, results);
+  const nf = noiseFloor(arms);
+  if (!results?.reachable || !nf) return '';
+  if (nf.pts == null) return `<div class="note note--warn noise">${statusIcon('warn', { size: 'sm' })}<span><b>Too early to call.</b> No visitor has added to cart yet, so there is nothing to compare.</span></div>`;
+  const leader = variantName(run, nf.leader);
+  const pts = nf.pts.toFixed(1);
+  if (nf.gap < nf.pts) {
+    return `<div class="note note--warn noise">${statusIcon('warn', { size: 'sm' })}<span><b>Too early to call a winner.</b> With ${num(nf.n)} visitors per version, differences under ${pts} points are noise. ${esc(leader)} leads by ${nf.gap.toFixed(1)} points, which more visitors could still flip.</span></div>`;
+  }
+  return `<div class="note noise">${statusIcon('done', { size: 'sm' })}<span><b>A real lead is showing.</b> With ${num(nf.n)} visitors per version, differences under ${pts} points are noise. ${esc(leader)} leads by ${nf.gap.toFixed(1)} points, more than that.</span></div>`;
 }
 
 export function resultsNote(results, ended = false) {
@@ -80,13 +100,15 @@ export function renderLive(run, S) {
     ${head}
     <div class="live-top">
       <div class="card live-summary">
+        ${xp('golive', { corner: true })}
         <div class="live-summary__row">
           ${status === 'live' ? `<span class="pill pill--test">${statusIcon('running', { size: 'sm', label: false })}<span>Live</span></span>` : status === 'paused' ? `<span class="pill pill--failed">${statusIcon('paused', { size: 'sm', label: false })}<span>Paused</span></span>` : `<span class="pill pill--done">${statusIcon('done', { size: 'sm', label: false })}<span>Ended</span></span>`}
           <span class="live-summary__total"><b>${num(total)}</b> visitors so far</span>
           ${Object.keys(go.overrides || {}).length ? chip(`You overrode the lab on ${Object.keys(go.overrides).length}`, 'people') : ''}
         </div>
         ${resultsNote(results, status === 'ended')}
-        ${run.pendingGate === 'winner' ? `<div class="live-summary__cta"><p>Seen enough? End the test and keep the version that works best.</p><button type="button" class="uip-cta btn-cta" data-action="open-gate" data-gate="winner">Pick winner</button></div>` : ''}
+        ${noiseNote(run, results)}
+        ${run.pendingGate === 'winner' ? `<div class="live-summary__cta"><p>Seen enough? End the test and keep the version that works best.${xp('winner')}</p><button type="button" class="uip-cta btn-cta" data-action="open-gate" data-gate="winner">Pick winner</button></div>` : ''}
       </div>
       <div class="card qr-card">
         <img src="/api/qr.svg?run=${encodeURIComponent(run.run_id || run.brief?.run_id || "")}" width="132" height="132" alt="QR code for ${esc(pub)}">

@@ -1,6 +1,7 @@
 // Agent activity: every log.jsonl entry plus the user's approvals, as a live event stream (rail) and as a full log page.
 import { esc, attr } from '../dom.js';
 import { STEP_NAMES, GATE_COPY, clock, chip, statusIcon, variantName, modelName, prob, money, ICONS, fileUrl, num } from '../ui.js';
+import { xp } from '../explain.js';
 
 const DECISION_NAMES = {
   exa_search: 'Searched',
@@ -34,6 +35,8 @@ const DECISION_NAMES = {
   kill_switch_pause: 'Kill switch',
   results_updated: 'Results',
   winner: 'Winner',
+  published_code: 'Saved to GitHub',
+  publish_failed: 'GitHub failed',
   done: 'Done',
   rejected: 'Stopped',
   error: 'Error',
@@ -95,7 +98,17 @@ function facts(e, run) {
   if (Array.isArray(i.usable)) f.push(`${i.usable.length} usable`);
   if (Array.isArray(i.skipped) && i.skipped.length) f.push(`${i.skipped.length} skipped`);
   if (e.approval?.comment) f.push(`“${e.approval.comment}”`);
+  if (e.decision === 'published_code' && i.commit) f.push(`commit ${i.commit}`);
   return f;
+}
+
+/** GitHub links on "published_code" entries (only https URLs from the runner). */
+function codeLinks(e) {
+  if (e.decision !== 'published_code') return '';
+  const d = e.data || {};
+  const ok = (u) => typeof u === 'string' && /^https:\/\//.test(u);
+  const links = [ok(d.url) && `<a class="link small" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">View on GitHub${ICONS.external}</a>`, ok(d.commit_url) && `<a class="link link--quiet small" href="${esc(d.commit_url)}" target="_blank" rel="noopener noreferrer">View commit${ICONS.external}</a>`].filter(Boolean);
+  return links.length ? `<div class="ev__links">${links.join('')}</div>` : '';
 }
 
 /** Retry entries: did the builder switch model for the next attempt? (an agent decision worth showing) */
@@ -151,6 +164,7 @@ export function renderEvent(e, run, { isNew = false, wide = false } = {}) {
         ${vname ? `<span class="vbadge" title="${esc(e.variant_id)}">${esc(vname)}</span>` : ''}
       </div>
       <p class="ev__text">${esc(e.reason)}</p>
+      ${codeLinks(e)}
       ${f.length || esc2 ? `<div class="ev__facts">${f.map((x) => `<span>${esc(x)}</span>`).join('')}${esc2 ? `<span class="tag tag--agent">${ICONS.agent}Switched to ${esc(modelName(esc2))}</span>` : ''}</div>` : ''}
       ${details(e)}
     </div>
@@ -165,7 +179,7 @@ export function renderRail(run, ui) {
   return `<aside class="rail-col" aria-label="Agent activity"><div class="rail">
     <div class="rail__head">
       <div class="rail__title">
-        <h2 class="h3">Agent activity</h2>
+        <h2 class="h3">Agent activity${xp('feed')}</h2>
         <span class="live-dot${live ? ' is-on' : ''}">${live ? 'Live' : run.status === 'waiting' ? 'Waiting for you' : run.status === 'done' ? 'Finished' : 'Idle'}</span>
       </div>
       <label class="switch" title="Keep the newest event in view">
@@ -210,7 +224,7 @@ export function renderLogView(run, ui) {
   return `<section class="view">
     <header class="view__head">
       <div>
-        <h2 class="h2">Agent log</h2>
+        <h2 class="h2">Agent log${xp('log')}</h2>
         <p class="lede">Every decision the agent made, with its reason, and every file it left behind.</p>
       </div>
     </header>
@@ -235,7 +249,7 @@ export function renderArtifacts(run) {
   const groups = {};
   for (const f of run.files) (groups[f.group] ||= []).push(f);
   return `<div class="card artifacts" id="artifacts">
-    <div class="card__head"><h3 class="h3">Run files</h3><span class="muted">${num(run.files.length)} files in runs/${esc(run.run_id)}/</span></div>
+    <div class="card__head"><h3 class="h3">Run files${xp('files')}</h3><span class="muted">${num(run.files.length)} files in runs/${esc(run.run_id)}/</span></div>
     ${ORDER.filter((g) => groups[g])
       .map(
         (g) => `<details class="art-group"${attr('open', ['Brief', 'Approvals', 'Agent log', 'Competitors'].includes(g))}>

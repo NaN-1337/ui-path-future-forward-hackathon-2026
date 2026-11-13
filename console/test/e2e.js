@@ -6,6 +6,11 @@
 //   4. if a real sample run is available (SAMPLE_RUN_DIR, default runs/int-1 in this or the main checkout),
 //      copies it into the temp RUNS_DIR (read-only source) and screenshots its competitors, captures, patterns,
 //      variant detail, lab and go-live approval. That copy is never approved and its runner is never started.
+//   5. explain mode (toggle, numbered callouts, a card whose run file opens), How it works, live-number wording,
+//      Done within 2 s of approving the winner, the manual no-cache refresh;
+//   6. on a copy of the deployed run prod-e2e-202611132215 (PROD_RUN_DIR) with its variant folders copied into a
+//      temp SHOP_VARIANTS_DIR: the variant Code tab and its GitHub links, and the screenshot gallery
+//      (← / →, arrow buttons, click halves, zoom, Esc, swipe on a touch screen).
 // Usage: node console/test/e2e.js        (never uses ports 3000/3100; stops everything it starts)
 import '../../lib/env.js';
 import assert from 'node:assert/strict';
@@ -36,6 +41,15 @@ function mainCheckoutRoot() {
 }
 const SAMPLE_RUN_DIR = [process.env.SAMPLE_RUN_DIR, path.join(ROOT, 'runs/int-1'), mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'runs/int-1')].find(
   (d) => d && fs.existsSync(path.join(d, 'brief.json')),
+);
+// A deployed run whose verified variants were pushed to GitHub (publish.json), plus the shop folder holding its
+// variant code. Both are copied (read-only sources); the copy is never approved and its runner never started.
+const PROD_ID = 'prod-e2e-202611132215';
+const PROD_RUN_DIR = [process.env.PROD_RUN_DIR, path.join(ROOT, 'runs', PROD_ID), mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'runs', PROD_ID)].find(
+  (d) => d && fs.existsSync(path.join(d, 'publish.json')),
+);
+const PROD_VARIANTS_DIR = [process.env.PROD_VARIANTS_DIR, mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'shop/variants'), path.join(ROOT, 'shop/variants')].find(
+  (d) => d && PROD_RUN_DIR && fs.readdirSync(path.join(PROD_RUN_DIR, 'variants')).some((f) => f.endsWith('.json') && fs.existsSync(path.join(d, f.replace(/\.json$/, ''), 'variant.json'))),
 );
 
 // ---------- mock shop: /api/results computed from the experiment file the runner writes ----------
@@ -127,6 +141,19 @@ async function main() {
   const expFile = path.join(tmpRoot, 'experiment.json');
   fs.mkdirSync(runsDir, { recursive: true });
   const sampleId = SAMPLE_RUN_DIR ? path.basename(SAMPLE_RUN_DIR) : null;
+  const variantsDir = path.join(tmpRoot, 'shop-variants');
+  fs.mkdirSync(variantsDir, { recursive: true });
+  const prodId = PROD_RUN_DIR ? path.basename(PROD_RUN_DIR) : null;
+  if (PROD_RUN_DIR) {
+    fs.cpSync(PROD_RUN_DIR, path.join(runsDir, prodId), { recursive: true, preserveTimestamps: true, filter: (src) => !/runner\.(lock|pid)$/.test(src) });
+    for (const f of fs.readdirSync(path.join(PROD_RUN_DIR, 'variants')).filter((x) => x.endsWith('.json'))) {
+      const src = PROD_VARIANTS_DIR && path.join(PROD_VARIANTS_DIR, f.replace(/\.json$/, ''));
+      if (src && fs.existsSync(src)) fs.cpSync(src, path.join(variantsDir, path.basename(src)), { recursive: true, preserveTimestamps: true });
+    }
+    console.log(`Deployed run copied (read-only source): ${PROD_RUN_DIR}; variant code from ${PROD_VARIANTS_DIR || '(none found)'}`);
+  } else {
+    console.log(`No ${PROD_ID} run found; skipping the Code tab and gallery checks on real data.`);
+  }
   if (SAMPLE_RUN_DIR) {
     fs.cpSync(SAMPLE_RUN_DIR, path.join(runsDir, sampleId), {
       recursive: true,
@@ -149,6 +176,7 @@ async function main() {
       EXPERIMENT_FILE: expFile,
       SHOP_URL: `http://127.0.0.1:${SHOP_PORT}`,
       PUBLIC_SHOP_URL,
+      SHOP_VARIANTS_DIR: variantsDir,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -221,6 +249,40 @@ async function main() {
     assert.ok(n2 > n1, `Activity should grow after the patterns approval (${n1} -> ${n2})`);
     const feedText = await page.locator('#feed').innerText();
     for (const s of ['A/A check', 'Retry', 'Revise', 'Promote']) assert.ok(feedText.includes(s), `Activity should include "${s}"`);
+
+    // 4a. Explain mode: toggle, numbered callouts, a card with run files that open in the artifact viewer
+    assert.equal(await page.locator('.xp[data-xp]').count(), 0, 'No callouts while explain mode is off');
+    await page.click('.xp-toggle');
+    await page.waitForSelector('.xp[data-xp="pipeline"]');
+    const markers = await page.locator('#app .xp[data-xp]').count();
+    assert.ok(markers >= 6, `Explain mode should mark the main regions, got ${markers}`);
+    assert.equal(await page.getAttribute('.xp-toggle', 'aria-pressed'), 'true');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(page, '19-explain-run-page');
+    await page.click('.xp[data-xp="pipeline"]');
+    await page.waitForSelector('.xp-card[data-xp-card="pipeline"]');
+    const pipelineN = (await page.$$eval('#app .xp[data-xp]', (els) => els.map((e) => e.dataset.xp))).indexOf('pipeline') + 1;
+    assert.equal(await page.locator('.xp-card__n').innerText(), String(pipelineN), 'The card number matches the callout (screen order)');
+    assert.ok((await page.locator('.xp-card__foot').innerText()).includes(`${pipelineN} of ${markers}`));
+    const card = await page.locator('.xp-card').innerText();
+    for (const t of ['The pipeline', 'How the agent made it', 'How to read it', 'log.jsonl']) assert.ok(card.includes(t), `Callout card should say "${t}"`);
+    const cardBox = await page.locator('.xp-card').boundingBox();
+    assert.ok(cardBox.x >= 0 && cardBox.y >= 0 && cardBox.x + cardBox.width <= VIEWPORT.width && cardBox.y + cardBox.height <= VIEWPORT.height, 'Callout card stays inside the window');
+    await shot(page, '20-explain-callout-card');
+    await page.click('.xp-card [data-action="xp-step"][data-dir="1"]');
+    await page.waitForFunction(() => document.querySelector('.xp-card')?.dataset.xpCard !== 'pipeline', null, { timeout: 3000 });
+    await page.click('.xp-card [data-action="xp-step"][data-dir="-1"]');
+    await page.waitForSelector('.xp-card[data-xp-card="pipeline"]');
+    await page.click('.xp-card .xp-file[data-file-path="log.jsonl"]');
+    await page.waitForFunction(() => document.getElementById('artifact-modal-body')?.innerText.includes('wait_approval'), null, { timeout: 5000 });
+    assert.equal(await page.locator('.xp-card').count(), 0, 'The card closes when its file opens');
+    await page.click('#artifact-modal-close');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.xp[data-xp="pipeline"]');
+    assert.equal(await page.getAttribute('.xp-toggle', 'aria-pressed'), 'true', 'Explain mode is remembered');
+    await page.keyboard.press('?');
+    await page.waitForSelector('.xp[data-xp]', { state: 'detached' });
+
     await page.click('.turn [data-gate="golive"]');
     await page.waitForSelector('[data-panel="golive"]');
     await page.fill('[data-weight="control"]', '2');
@@ -245,21 +307,51 @@ async function main() {
     await page.waitForFunction(() => document.querySelectorAll('.arm.is-paused').length >= 1, null, { timeout: 8000 });
     await page.waitForFunction(() => !document.querySelector('.view--live')?.innerText.includes('Loading live results'), null, { timeout: 8000 });
     await shot(page, '07-live-test');
+    await page.waitForSelector('.view--live .noise');
+    const liveText = await page.locator('.view--live').innerText();
+    assert.match(liveText, /Likely between \d+\.\d% and \d+\.\d%/, 'Each live card states its range in plain words');
+    assert.match(liveText, /With \d+ visitors per version, differences under \d+\.\d points are noise/, 'The live view warns about noise');
+    for (const t of ['Visitors', 'Page views', 'Added to cart', 'How to read the cards']) assert.ok(liveText.includes(t), `Live view should explain "${t}"`);
+    await scrollTo(page, '.arms');
+    await shot(page, '07b-live-cards');
 
     await page.click('.turn [data-gate="winner"]');
     await page.waitForSelector('[data-panel="winner"] .arm--pick');
     await page.click('[data-panel="winner"] .arm--pick[data-key="v-p1-banner"]');
     await shot(page, '06-approval-winner');
+    // 6. Done must show almost instantly: the POST answers with fresh state, then the page polls every 250 ms.
+    const t0 = Date.now();
     await page.click('[data-panel="winner"] [data-action="approve"]');
+    await page.waitForSelector('#run-status-badge[data-status="done"]', { timeout: 2000 });
+    const doneMs = Date.now() - t0;
+    console.log(`  winner approved -> Done shown in ${doneMs} ms`);
+    assert.ok(doneMs < 2000, `Done should appear within 2 s of approving the winner, took ${doneMs} ms`);
     await page.waitForSelector('[data-panel]', { state: 'detached' });
-
-    // 6. Done
-    await page.waitForSelector('#run-status-badge[data-status="done"]', { timeout: 20000 });
     const n3 = await feedCount(page);
     assert.ok(n3 > n2, `Activity should grow to done (${n2} -> ${n3})`);
     assert.equal(await page.locator('.pnode--done').count(), 7, 'Every pipeline node is green when done');
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, '08-run-done');
+
+    // Manual refresh: a no-cache reload of the state
+    const fresh = page.waitForResponse((r) => r.url().includes(`/api/runs/${runId}/state?fresh=1`));
+    await page.click('.topbar__refresh');
+    assert.equal((await fresh).headers()['cache-control'], 'no-store');
+
+    // 6b. How it works, filled with this run's numbers
+    await page.click('.sidebar a[href^="/how"]');
+    await page.waitForSelector('.loop__grid');
+    await page.waitForSelector('.how__run');
+    const how = await page.locator('.page--how').innerText();
+    for (const t of ['Discover', 'Capture', 'Patterns', 'Build', 'Lab', 'Live', 'Winner', 'Your approval 4 of 4', 'Where things live', 'variants/' + runId, 'P(better)', 'Confidence interval', 'Needs facts', 'This run']) {
+      assert.ok(how.includes(t), `How it works should mention "${t}"`);
+    }
+    assert.equal(await page.locator('.loop__gate').count(), 4, 'The four approvals are marked on the loop');
+    await shot(page, '21-how-it-works');
+    await scrollTo(page, '.how-cols');
+    await shot(page, '21b-how-it-works-steps');
+    await page.goto(`${BASE_URL}/runs/${runId}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#run-status-badge[data-status="done"]');
 
     // 7. Agent log with artifacts; file viewer; traversal blocked
     await page.click('.nav--run a[href$="/log"]');
@@ -335,6 +427,63 @@ async function main() {
       assert.deepEqual(Object.keys(after), Object.keys(before), 'The sample run copy was not approved by the test');
     }
 
+    // 9b. The deployed run: variant Code tab with GitHub links, and the screenshot gallery
+    if (prodId) {
+      const publish = JSON.parse(fs.readFileSync(path.join(PROD_RUN_DIR, 'publish.json'), 'utf8'));
+      await page.goto(`${BASE_URL}/runs/${prodId}/variants`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.variants-table');
+      const vid = await page.evaluate(() => Object.keys(window.__STATE__.run.phases)[0]);
+      await page.click('#variant-code-tab');
+      await page.waitForSelector('.codeview__lines li', { timeout: 8000 });
+      const names = await page.$$eval('.codefile__name', (els) => els.map((e) => e.textContent));
+      assert.equal(names[0], 'variant.json', `variant.json comes first, got ${names.join(', ')}`);
+      assert.ok(names.some((n) => n.endsWith('.html')) && names.includes('style.css'), `Code tab lists the variant files: ${names.join(', ')}`);
+      const entry = Object.entries(publish.variants).find(([k]) => k.startsWith(`${vid}@`))?.[1];
+      assert.equal(await page.getAttribute('#code-gh-link', 'href'), entry.url, 'View on GitHub points at the published folder');
+      assert.equal(await page.getAttribute('#code-commit-link', 'href'), entry.commit_url, 'View commit points at the commit');
+      await page.click('.codefile[data-file="style.css"]');
+      await page.waitForFunction(() => document.querySelector('.codebox__name')?.textContent === 'style.css');
+      assert.ok((await page.locator('.codeview .t-prop').count()) > 3, 'CSS is coloured locally');
+      await scrollTo(page, '.variant-detail');
+      await shot(page, '22-variant-code-tab');
+
+      // Gallery over the capture grid (reading order: site by site, page by page)
+      await page.goto(`${BASE_URL}/runs/${prodId}/capture`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.capture-grid .shot__frame');
+      const thumbs = await page.locator('.capture-grid [data-action="lightbox"]').count();
+      await page.locator('.capture-grid [data-action="lightbox"]').first().click();
+      await page.waitForSelector('.lightbox #lb-img');
+      const count = () => page.locator('#lb-count').innerText();
+      const caption = () => page.locator('#lb-caption').innerText();
+      assert.equal(await count(), `1 / ${thumbs}`);
+      const cap1 = await caption();
+      assert.match(cap1, / · Home page$/, `Caption says site and page: ${cap1}`);
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction((n) => document.getElementById('lb-count')?.innerText === `3 / ${n}`, thumbs, { timeout: 3000 });
+      const cap3 = await caption();
+      assert.notEqual(cap3, cap1, 'Caption follows the image');
+      assert.match(cap3, / · Product page$/, `Third image is the product page of the same site: ${cap3}`);
+      assert.match(await page.getAttribute('.lb__tool[target="_blank"]', 'href'), /\/files\/captures\/.+\.png$/, 'Open original links the file');
+      await page.waitForFunction(() => document.getElementById('lb-img')?.complete);
+      await shot(page, '23-gallery-open');
+      await page.click('.lb__nav--next');
+      await page.waitForFunction((n) => document.getElementById('lb-count')?.innerText === `4 / ${n}`, thumbs);
+      const img = await page.locator('#lb-img').boundingBox();
+      await page.mouse.click(img.x + img.width * 0.2, img.y + Math.min(img.height, 600) / 2);
+      await page.waitForFunction((n) => document.getElementById('lb-count')?.innerText === `3 / ${n}`, thumbs);
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForFunction((n) => document.getElementById('lb-count')?.innerText === `${n} / ${n}`, thumbs);
+      await page.keyboard.press('z');
+      await page.waitForSelector('.lightbox.is-zoomed');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.lightbox', { state: 'detached' });
+      const after = fs.readdirSync(path.join(runsDir, prodId)).sort();
+      assert.ok(!after.includes('runner.pid') && !after.includes('runner.lock'), 'The deployed run copy was never started');
+    }
+
     // 10. Phone width sanity: no horizontal page scroll on the run page
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await phone.goto(`${BASE_URL}/runs/${runId}/live`, { waitUntil: 'networkidle' });
@@ -344,6 +493,31 @@ async function main() {
     assert.ok(overflow <= 1, `Phone layout scrolls sideways by ${overflow}px`);
     await phone.screenshot({ path: path.join(SHOTS_DIR, '18-phone-live-test.png') });
     await phone.close();
+
+    // 10b. Swipe through the gallery on a touch screen
+    if (prodId) {
+      const touchCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+      const tp = await touchCtx.newPage();
+      tp.on('pageerror', (e) => problems.push(`page error (touch): ${e.message}`));
+      await tp.goto(`${BASE_URL}/runs/${prodId}/capture`, { waitUntil: 'networkidle' });
+      await tp.locator('.capture-grid [data-action="lightbox"]').first().tap();
+      await tp.waitForSelector('.lightbox #lb-img');
+      const cdp = await touchCtx.newCDPSession(tp);
+      const swipe = async (x0, x1) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: 420 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: (x0 + x1) / 2, y: 424 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1, y: 428 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      await swipe(320, 80);
+      await tp.waitForFunction(() => document.getElementById('lb-count')?.innerText.startsWith('2 / '), null, { timeout: 3000 });
+      await swipe(80, 320);
+      await tp.waitForFunction(() => document.getElementById('lb-count')?.innerText.startsWith('1 / '), null, { timeout: 3000 });
+      await tp.waitForTimeout(400);
+      await tp.screenshot({ path: path.join(SHOTS_DIR, '24-phone-gallery.png') });
+      console.log('  shot 24-phone-gallery.png (swiped next and back)');
+      await touchCtx.close();
+    }
 
     assert.deepEqual(problems, [], `Browser problems:\n${problems.join('\n')}`);
     console.log(`E2E PASS: run=${runId}, activity entries=${n3}, shots in ${SHOTS_DIR}`);

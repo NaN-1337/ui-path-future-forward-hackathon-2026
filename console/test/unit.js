@@ -10,6 +10,7 @@ process.env.RUNS_DIR = path.join(tmp, 'runs');
 process.env.CACHE_DIR = path.join(tmp, 'cache');
 process.env.EXPERIMENT_FILE = path.join(tmp, 'experiment.json');
 process.env.STAGES = 'stub';
+process.env.SHOP_VARIANTS_DIR = path.join(tmp, 'shop-variants');
 
 const { writeJson, readJson, now } = await import('../../lib/contracts.js');
 const { runDir, ensureDir } = await import('../../lib/paths.js');
@@ -26,7 +27,13 @@ const {
   computeCost,
   readPersonas,
   listAllRuns,
+  readJsonCached,
+  RACY_MS,
+  readVariantCode,
+  variantsDirFor,
+  runWhere,
 } = await import('../lib/run-state.js');
+const { ROOT } = await import('../../lib/env.js');
 const { createApp } = await import('../server.js');
 
 const brief = (id, extra = {}) => ({
@@ -323,4 +330,174 @@ test('fetchShopResults reports an unreachable shop instead of throwing', async (
   assert.equal(down.reachable, false);
   assert.ok(typeof down.error === 'string' && down.error.length > 0);
   assert.deepEqual(down.arms, []);
+});
+
+// ---------- cache invalidation ----------
+test('readJsonCached never serves stale data: same-size rewrites, same mtime, renames; still caches quiet files', async () => {
+  const f = path.join(tmp, 'cache-test.json');
+  const put = (v) => {
+    // atomic write like lib/contracts.js writeJson (new inode each time)
+    fs.writeFileSync(`${f}.tmp`, JSON.stringify(v));
+    fs.renameSync(`${f}.tmp`, f);
+  };
+  put({ gate: 'aaaa' });
+  assert.deepEqual(readJsonCached(f), { gate: 'aaaa' });
+  // same size, written immediately (same coarse timestamp tick): must not return the old value
+  put({ gate: 'bbbb' });
+  assert.deepEqual(readJsonCached(f), { gate: 'bbbb' });
+  // in-place rewrite with the same size, then the old mtime put back: ctime/racy check catches it
+  const st = fs.statSync(f);
+  fs.writeFileSync(f, JSON.stringify({ gate: 'cccc' }));
+  fs.utimesSync(f, st.atime, st.mtime);
+  assert.equal(fs.statSync(f).size, st.size);
+  assert.deepEqual(readJsonCached(f), { gate: 'cccc' });
+  // a file quiet for longer than the racy window is served from the cache (same object, no re-parse)
+  await new Promise((r) => setTimeout(r, RACY_MS + 150));
+  const a = readJsonCached(f);
+  const b = readJsonCached(f);
+  assert.equal(a, b, 'cached object reused');
+  // ...and a change after that is still seen at once
+  put({ gate: 'dddd' });
+  assert.deepEqual(readJsonCached(f), { gate: 'dddd' });
+  // fresh: true always re-reads
+  assert.notEqual(readJsonCached(f, null, (x) => x, { fresh: true }), readJsonCached(f, null, (x) => x, { fresh: true }));
+  // deleted file -> fallback, half-written file -> last good value
+  fs.writeFileSync(f, '{"gate": "eee');
+  assert.deepEqual(readJsonCached(f), { gate: 'dddd' });
+  fs.unlinkSync(f);
+  assert.equal(readJsonCached(f, 'gone'), 'gone');
+});
+
+test('approval POST answers with the fresh state; ?fresh=1 and /api/runs are no-store', async () => {
+  const id = 'fresh-test';
+  const dir = ensureDir(runDir(id));
+  writeJson(dir, 'brief.json', brief(id));
+  log(dir, [
+    { step: 'start', decision: 'start', reason: 'Run started.' },
+    { step: 'approval', decision: 'wait_approval', reason: 'Pick the winner.', data: { gate: 'winner' } },
+  ]);
+  writeJson(dir, 'approvals.json', { golive: { approved: true, by: 'owner', at: now(), items: ['v-p1-banner'], split: { control: 1, 'v-p1-banner': 1 } } });
+  // warm the cache, then approve: the answer must already contain the new approval
+  assert.equal(getRunState(id).pendingGate, 'winner');
+  const app = createApp();
+  const srv = await new Promise((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const res = await fetch(`${base}/api/runs/${id}/approve/winner`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ approved: true, items: ['control'], by: 'unit' }) });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    const body = await res.json();
+    assert.equal(body.state.approvals.winner.items[0], 'control', 'state in the answer has the approval');
+    assert.equal(body.state.pendingGate, null);
+    const st = await fetch(`${base}/api/runs/${id}/state?fresh=1`);
+    assert.equal(st.headers.get('cache-control'), 'no-store');
+    assert.equal((await st.json()).approvals.winner.by, 'unit');
+    assert.equal((await fetch(`${base}/api/runs`)).headers.get('cache-control'), 'no-store');
+    assert.equal((await fetch(`${base}/how`)).status, 200);
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
+});
+
+// ---------- variant code route ----------
+const variantRecord = (vid, extra = {}) => ({
+  variant_id: vid,
+  pattern_id: 'p1',
+  flag: vid,
+  status: 'verified',
+  revision: 0,
+  failure_reason: null,
+  preview_url: null,
+  updated_at: now(),
+  checks: { build: { pass: true, detail: 'ok' }, smoke: { pass: true, detail: 'ok' }, visibility: { pass: true, detail: 'ok' } },
+  attempts: [],
+  ...extra,
+});
+
+test('variant code: resolves the run shop (Poteca env dir, packs shops/<id>/variants) and reads only that folder', async () => {
+  // where variant code lives, per shop
+  assert.equal(variantsDirFor({ shop_url: 'http://localhost:4799' }), process.env.SHOP_VARIANTS_DIR, 'Poteca honours SHOP_VARIANTS_DIR like the runner');
+  assert.equal(variantsDirFor({ shop_id: 'lumina' }), path.join(ROOT, 'shops/lumina/variants'), 'packs ignore the env and use their own folder');
+  assert.equal(variantsDirFor({ shop_url: 'https://lumina.bdycot.com' }), path.join(ROOT, 'shops/lumina/variants'), 'pack found by public URL');
+  assert.equal(variantsDirFor({ shop_url: 'http://localhost:3002' }), path.join(ROOT, 'shops/volt/variants'), 'pack found by local port');
+
+  const id = 'code-test';
+  const dir = ensureDir(runDir(id));
+  writeJson(dir, 'brief.json', brief(id));
+  writeJson(dir, 'variants/v-p1-banner.json', variantRecord('v-p1-banner'));
+  writeJson(dir, 'variants/v-evil.json', variantRecord('v-evil'));
+  fs.writeFileSync(
+    path.join(dir, 'publish.json'),
+    JSON.stringify({ branch: `variants/${id}`, variants: { 'v-p1-banner@r0': { ok: true, url: 'https://github.com/o/r/tree/variants/code-test/shop/variants/v-p1-banner', commit_url: 'https://github.com/o/r/commit/abc1234', commit: 'abc1234def', revision: 0 }, 'v-other@r0': { ok: true, url: 'https://x' } } }),
+  );
+  const vdir = path.join(process.env.SHOP_VARIANTS_DIR, 'v-p1-banner');
+  fs.mkdirSync(path.join(vdir, 'nested'), { recursive: true });
+  fs.writeFileSync(path.join(vdir, 'variant.json'), JSON.stringify({ id: 'v-p1-banner', slots: { 'global.top': 'top.html' }, css: 'style.css', js: 'script.js' }));
+  fs.writeFileSync(path.join(vdir, 'top.html'), '<div data-pattern="p1">Free shipping over {{shop.free_shipping_threshold}}</div>\n');
+  fs.writeFileSync(path.join(vdir, 'style.css'), 'html[data-variant="v-p1-banner"] div{color:#123}\n');
+  fs.writeFileSync(path.join(vdir, 'script.js'), 'console.log(1);\n');
+  fs.writeFileSync(path.join(vdir, '.secret'), 'dotfile');
+  fs.writeFileSync(path.join(vdir, 'nested/deep.js'), 'nested');
+  fs.writeFileSync(path.join(tmp, 'outside.txt'), 'OUTSIDE SECRET');
+  fs.symlinkSync(path.join(tmp, 'outside.txt'), path.join(vdir, 'leak.css'));
+  // a variant folder that is itself a symlink out of the variants dir
+  fs.mkdirSync(path.join(tmp, 'elsewhere'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'elsewhere/variant.json'), '{"stolen":true}');
+  fs.symlinkSync(path.join(tmp, 'elsewhere'), path.join(process.env.SHOP_VARIANTS_DIR, 'v-evil'));
+
+  const ok = readVariantCode(id, 'v-p1-banner');
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.body.files.map((f) => f.name), ['variant.json', 'top.html', 'style.css', 'script.js'], 'only regular top-level files, manifest first; no dot-files, folders or symlinks');
+  assert.equal(ok.body.files[1].lang, 'html');
+  assert.match(ok.body.files[1].text, /\{\{shop\.free_shipping_threshold\}\}/);
+  assert.ok(!JSON.stringify(ok.body).includes('OUTSIDE SECRET'));
+  assert.deepEqual(ok.body.publish.map((x) => [x.revision, x.ok, x.commit_url]), [[0, true, 'https://github.com/o/r/commit/abc1234']], 'only this variant’s publish entries');
+  assert.equal(ok.body.branch, `variants/${id}`);
+  assert.equal(ok.body.changed_after_build, false);
+
+  assert.equal(readVariantCode(id, 'v-evil').status, 403, 'a variant folder that links out of the variants dir is refused');
+  assert.equal(readVariantCode(id, '../../etc').status, 400);
+  assert.equal(readVariantCode(id, 'v-p9-missing').status, 404, 'only variants this run built');
+  assert.equal(readVariantCode('../x', 'v-p1-banner').status, 404);
+
+  // a pack shop run: resolved to shops/lumina/variants (folder absent in this checkout -> 404 that names it)
+  const pid = 'code-pack';
+  const pdir = ensureDir(runDir(pid));
+  writeJson(pdir, 'brief.json', brief(pid, { shop_id: 'lumina', shop_url: 'https://lumina.bdycot.com' }));
+  writeJson(pdir, 'variants/v-p7-unit-test-missing.json', variantRecord('v-p7-unit-test-missing'));
+  const pack = readVariantCode(pid, 'v-p7-unit-test-missing');
+  assert.equal(pack.status, 404);
+  assert.equal(pack.body.dir, 'shops/lumina/variants/v-p7-unit-test-missing/');
+  assert.equal(pack.body.shop.id, 'lumina');
+  const where = runWhere(pid);
+  assert.equal(where.variantsDir, 'shops/lumina/variants');
+  assert.equal(where.eventsDb, 'shops/lumina/runtime/events.sqlite');
+  assert.equal(where.branch, `variants/${pid}`);
+
+  // over HTTP: traversal blocked, JSON answers, no caching
+  const app = createApp();
+  const srv = await new Promise((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const r = await fetch(`${base}/api/runs/${id}/variants/v-p1-banner/code`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal((await r.json()).files.length, 4);
+    for (const bad of ['..%2F..%2Fpackage.json', '..', '.%2E', 'v-p1-banner%2F..%2F..%2F..%2Fpackage.json', 'v-p1-banner%00']) {
+      const res = await fetch(`${base}/api/runs/${id}/variants/${bad}/code`);
+      assert.ok([400, 403, 404].includes(res.status), `${bad} -> ${res.status}`);
+      assert.ok(!(await res.text()).includes('"name"'), `${bad} leaks nothing`);
+    }
+    assert.equal((await fetch(`${base}/api/runs/${id}/variants/v-evil/code`)).status, 403);
+    assert.equal((await fetch(`${base}/api/runs/..%2F..%2Fetc/variants/v-p1-banner/code`)).status, 404);
+    const state = await (await fetch(`${base}/api/runs/${id}/state`)).json();
+    assert.equal(state.publish.branch, `variants/${id}`, 'publish.json reaches the UI state');
+    assert.ok(state.files.some((f) => f.path === 'publish.json' && f.group === 'Variants'));
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
 });

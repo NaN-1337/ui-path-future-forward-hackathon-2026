@@ -5,6 +5,10 @@ import { renderCompetitors, renderCapture, renderPatterns, renderVariants } from
 import { renderLab } from './lab.js';
 import { renderLive } from './live.js';
 import { renderRail, renderLogView } from './feed.js';
+import { xp } from '../explain.js';
+
+const HELP = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><rect x="7.25" y="10.8" width="1.5" height="1.5" fill="currentColor"/></svg>`;
+const REFRESH = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>`;
 
 export const RUN_VIEWS = [
   ['competitors', 'Competitors', 'discover'],
@@ -29,7 +33,7 @@ export function defaultView(run) {
 // ---------- chrome ----------
 export function renderSidebar(S) {
   const r = S.route;
-  const run = r.name === 'run' ? S.run : null;
+  const run = r.name === 'run' || (r.name === 'how' && S.run && S.run.run_id === r.runId) ? S.run : null;
   const view = r.name === 'run' ? S.view : null;
   const item = (href, label, active, icon = '') =>
     `<a class="nav__item${active ? ' is-active' : ''}" href="${href}" data-nav${active ? ' aria-current="page"' : ''}>${icon}<span>${esc(label)}</span></a>`;
@@ -42,6 +46,7 @@ export function renderSidebar(S) {
     <nav class="nav">
       ${item('/', 'Overview', r.name === 'overview')}
       ${item('/runs', 'Runs', r.name === 'runs')}
+      ${item(`/how${run ? `?run=${encodeURIComponent(run.run_id)}` : ''}`, 'How it works', r.name === 'how')}
     </nav>
     ${
       run
@@ -64,7 +69,7 @@ export function renderSidebar(S) {
 
 export function renderTopbar(S) {
   const runs = S.runs || [];
-  const cur = S.route.name === 'run' ? S.route.runId : '';
+  const cur = S.route.name === 'run' || S.route.name === 'how' ? S.route.runId || '' : '';
   const actions = S.actionRequired || [];
   const first = actions[0];
   return `<header class="topbar">
@@ -78,6 +83,8 @@ export function renderTopbar(S) {
       ${ICONS.down}
     </label>
     <div class="topbar__right">
+      <button type="button" class="xp-toggle${S.ui.explain ? ' is-on' : ''}" data-action="toggle-explain" aria-pressed="${S.ui.explain}" title="Explain what each part of the screen is (press ?)">${HELP}<span>Explain</span><kbd>?</kbd></button>
+      <button type="button" class="icon-btn topbar__refresh${S.ui.refreshing ? ' is-busy' : ''}" data-action="refresh" aria-label="Refresh now" title="Refresh now: read everything again from disk, skipping every cache"${attr('disabled', S.ui.refreshing)}>${REFRESH}</button>
       ${
         actions.length
           ? `<a class="attn" href="/runs/${encodeURIComponent(first.run_id)}?approve=${first.gate}" data-nav title="${actions.map((a) => `${a.run_id}: ${GATE_COPY[a.gate].title}`).join('\n')}">
@@ -128,6 +135,7 @@ function banner(run) {
   if (!g) return '';
   const copy = GATE_COPY[g];
   return `<div class="turn" role="status" data-key="turn-${g}">
+    ${xp('approval', { corner: true })}
     <span class="turn__icon">${ICONS.bang}</span>
     <div class="turn__text"><p class="turn__title">Your turn: ${esc(copy.banner)}.</p><p class="turn__why">${esc(run.waitEntry?.reason || '')}</p></div>
     <button type="button" class="uip-cta uip-cta--white" data-action="open-gate" data-gate="${g}">Review now</button>
@@ -136,6 +144,7 @@ function banner(run) {
 
 function pipeline(run, view) {
   return `<nav class="pipeline" aria-label="What the agent is doing">
+    ${xp('pipeline', { corner: true })}
     <ol>${run.stages
       .map(
         (s, i) => `<li class="pnode pnode--${s.state}${s.view === view && s.key !== 'winner' ? ' is-selected' : ''}${i && run.stages[i - 1].state === 'done' ? ' after-done' : ''}" data-key="${s.key}">
@@ -158,14 +167,14 @@ function runHeader(run, view, ui) {
       <h1 class="h1">${esc(host(b.shop_url))}</h1>
       ${statusPill(run.status, 'run-status-badge')}
     </div>
-    <dl class="stats">
+    <div class="stats-wrap">${xp('metrics', { corner: true })}<dl class="stats">
       <div><dt>Run</dt><dd>${esc(run.run_id)}</dd></div>
       <div><dt>Started</dt><dd>${esc(dateTime(run.startedAt))}</dd></div>
       <div><dt>Elapsed</dt><dd data-elapsed-from="${esc(run.startedAt)}"${run.endedAt ? ` data-elapsed-to="${esc(run.endedAt)}"` : ''}>${duration((run.endedAt ? new Date(run.endedAt) : new Date()) - new Date(run.startedAt))}</dd></div>
       <div title="Discovery ${money(run.cost.discovery)}, building ${money(run.cost.build)}, lab ${money(run.cost.lab)}"><dt>LLM spend</dt><dd>${money(run.cost.total)}</dd></div>
       <div><dt>Shoppers</dt><dd>${b.options?.persona_count || 20}</dd></div>
       ${b.options?.offline ? '<div><dt>Mode</dt><dd>Offline replay</dd></div>' : ''}
-    </dl>
+    </dl></div>
     <div class="runhead__actions">
       ${run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : ''}
       <button type="button" class="btn btn--ghost btn--sm" data-action="replay" data-run="${esc(run.run_id)}" title="Start a copy of this run that uses only cached pages and answers">${ICONS.replay}Replay offline</button>
@@ -190,7 +199,7 @@ export function renderRunPage(S) {
         : view === 'patterns'
           ? renderPatterns(run, S.ui)
           : view === 'variants'
-            ? renderVariants(run, S.ui)
+            ? renderVariants(run, S.ui, S)
             : view === 'lab'
               ? renderLab(run, S)
               : view === 'live'

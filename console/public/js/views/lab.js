@@ -2,6 +2,7 @@
 import { esc } from '../dom.js';
 import { statusIcon, chip, prob, pct, money, DECISION_COPY, ICONS, PAGE_NAMES, modelName } from '../ui.js';
 import { viewHead, shot, controlShot, variantShot, hasFile } from './stages.js';
+import { xp } from '../explain.js';
 
 const PICK = {
   variant: { cls: 'variant', label: 'New version' },
@@ -128,7 +129,7 @@ function aaCard(run, S) {
   if (!aa) {
     const busy = run.stages.find((s) => s.key === 'lab')?.state === 'running';
     return `<div class="card aa">
-      <div class="aa__text"><h3 class="h3">Fairness check</h3><p>We show shoppers two identical pages first. They should split 50/50.</p></div>
+      <div class="aa__text"><h3 class="h3">Fairness check${xp('aa')}</h3><p>We show shoppers two identical pages first. They should split 50/50.</p></div>
       ${busy ? votingState(n, `${n} shoppers are looking at two copies of the same page.`) : '<p class="muted">Runs right after you pick the ideas to build.</p>'}
     </div>`;
   }
@@ -137,7 +138,7 @@ function aaCard(run, S) {
   const votes = S.votes[path]?.rows;
   return `<div class="card aa${ok ? '' : ' aa--warn'}">
     <div class="aa__text">
-      <h3 class="h3">${statusIcon(ok ? 'done' : 'warn', { size: 'sm' })} Fairness check</h3>
+      <h3 class="h3">${statusIcon(ok ? 'done' : 'warn', { size: 'sm' })} Fairness check${xp('aa')}</h3>
       <p>We showed shoppers two identical pages. They should split 50/50.</p>
       <p class="aa__result"><b>Result: ${prob(aa.probability)}.</b> ${ok ? 'The lab is fair, so you can trust the scores below.' : 'The lab leans one way, so treat the scores below with caution.'}${aa.picks?.neither === aa.persona_count ? ` All ${aa.persona_count} saw no difference.` : ''}</p>
     </div>
@@ -196,14 +197,14 @@ export function renderLab(run, S) {
       ${roundsAll.length > 1 ? `<div class="seg seg--rounds" role="tablist" aria-label="Round">${roundsAll.map((x) => `<button type="button" class="seg__btn${x.revision === r.revision ? ' is-active' : ''}" data-action="lab-round" data-variant="${esc(sel)}" data-round="${x.revision}">Round ${x.revision + 1}<span class="muted">P ${prob(x.probability)}</span></button>`).join('')}</div>` : ''}
       <div class="lab-split">
         <div class="lab-split__left">
-          <h3 class="h2 lab-headline">${esc(headlineFor(r))}</h3>
+          <h3 class="h2 lab-headline">${esc(headlineFor(r))}${xp('personas')}</h3>
           ${grid(list, { selected: selTile?.id, big: list.length <= 30 })}
           ${legend(r)}
           ${!votes && S.votes[path]?.missing ? '<p class="muted small">Per-shopper votes are not in this run’s files, so tiles show totals only.</p>' : ''}
           <div class="lab-verdict">
         <div class="lab-verdict__num">
           <span class="bignum">${pct(r.probability, r.probability > 0.99 || r.probability < 0.01 ? 1 : 0)}</span>
-          <span class="bignum__label">chance it beats your current shop</span>
+          <span class="bignum__label">chance it beats your current shop${xp('verdict')}</span>
         </div>
         <div class="lab-verdict__gauge">${gauge(r, roundsAll.filter((x) => x.revision < r.revision))}</div>
         <div class="lab-verdict__words">${dc ? chip(dc.label, dc.tone) : ''}<p>${esc(dc?.words || '')}</p>
@@ -218,7 +219,7 @@ export function renderLab(run, S) {
     </div>
     <div class="card">
       <div class="card__head"><h3 class="h3">What shoppers saw</h3><span class="muted">${esc(PAGE_NAMES[page] || page)} page, desktop</span></div>
-      <div class="compare compare--2">${shot(run, ctrl, '<span>Current shop</span>', '', { lazy: false })}${shot(run, varShot, `<span>New version, round ${r.revision + 1}</span>`, '', { lazy: false })}</div>
+      <div class="compare compare--2" data-gallery="lab-compare">${shot(run, ctrl, '<span>Current shop</span>', '', { lazy: false, title: `Current shop · ${PAGE_NAMES[page] || page} page · desktop` })}${shot(run, varShot, `<span>New version, round ${r.revision + 1}</span>`, '', { lazy: false, title: `${p.title} · round ${r.revision + 1} · ${PAGE_NAMES[page] || page} page · desktop` })}</div>
     </div>
     <div class="card">${reasons(r)}</div>
     ${roundsAll.length > 1 ? roundHistory(run, sel, roundsAll) : ''}`;

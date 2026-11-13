@@ -2,7 +2,7 @@
 import { esc, attr } from '../dom.js';
 import { GATE_COPY, statusIcon, chip, host, prob, DECISION_COPY, ICONS, headline, pct } from '../ui.js';
 import { patternRow } from './stages.js';
-import { armCards, resultsNote, liveArms } from './live.js';
+import { armCards, resultsNote, liveArms, noiseNote } from './live.js';
 
 /** Default selections the first time a panel opens. */
 export function defaultForm(run, gate, results) {
@@ -53,7 +53,7 @@ function patternsBody(run, form) {
   const shown = form.showAll ? pats : pats.slice(0, 8);
   const n = form.items.length;
   return `<p class="panel__lede">Each idea you pick becomes one variant of your shop. The agent builds it, checks it and lets shoppers compare it with your current shop. Ideas that need facts you don’t have, like real reviews, can’t be picked: we won’t invent them.</p>
-  <div class="patterns patterns--pick">${shown.map((p) => patternRow(run, p, { selectable: true, checked: form.items.includes(p.id), compact: true })).join('')}</div>
+  <div class="patterns patterns--pick" data-gallery="patterns-pick">${shown.map((p) => patternRow(run, p, { selectable: true, checked: form.items.includes(p.id), compact: true })).join('')}</div>
   ${pats.length > 8 ? `<button type="button" class="btn btn--ghost block-btn" data-action="gate-show-all">${form.showAll ? 'Show top 8' : `Show all ${pats.length} ideas`}</button>` : ''}
   <p class="panel__count${n > 4 ? ' is-warn' : ''}" data-count>${n} picked. ${n > 4 ? 'More than 4 takes longer and costs more.' : n < 3 ? 'We suggest 3–4.' : 'Good choice.'}</p>`;
 }
@@ -102,6 +102,7 @@ function goliveBody(run, form) {
 function winnerBody(run, form, results) {
   return `<p class="panel__lede">Ending the test sends every visitor to the version you pick. Pick the one with the best add-to-cart rate, or keep your current shop if nothing beats it.</p>
   ${resultsNote(results)}
+  ${noiseNote(run, results)}
   ${armCards(run, results, { selectable: true, selected: form.items[0] })}`;
 }
 
