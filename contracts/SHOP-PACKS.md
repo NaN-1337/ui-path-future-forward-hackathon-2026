@@ -70,3 +70,7 @@ A builtin is rendered for **every** visitor and arm, including `control`, before
 ] }
 ```
 `lib/shops.js` resolves a run's shop from `brief.shop_id` or by matching `brief.shop_url` against `public_url` / `http://localhost:<port>`, and gives every stage the pack's facts file, variants dir and experiment file.
+
+## Popups and automated checks (cookie `ab_popups=off`)
+Builtin popups/takeover overlays must not render (or must hide themselves immediately, before first paint where possible) when the request carries the cookie `ab_popups=off`. Real visitors never have it. The builder's smoke/visibility/mobile checks and the lab's screenshots set it so a shop's own popup does not cover the page being evaluated; the discovery self-capture does NOT set it, so the self-audit still sees the popup. Variant popups (built by the builder) ignore this cookie.
+The engine should implement it server-side for any builtin whose `pattern_type` is `popup` or `takeover` and that sits in `global.body_end` (skip rendering it), so builtins don't need their own JS for this.
