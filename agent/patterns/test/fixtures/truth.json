@@ -1,0 +1,24 @@
+{
+  "_doc": "Hand-labelled reference boxes [x,y,w,h] in screenshot pixels for the model comparison. types = accepted pattern types for that element. Labelled by eye from the fixture screenshots; expect ±15 px.",
+  "pages": {
+    "sportano/home": [
+      { "name": "top promo strip", "types": ["banner"], "bbox": [0, 0, 1366, 45] },
+      { "name": "service benefits strip", "types": ["benefits"], "bbox": [60, 47, 1260, 36] },
+      { "name": "campaign hero slider", "types": ["takeover", "carousel"], "bbox": [0, 230, 1366, 540] },
+      { "name": "store rating widget", "types": ["proof"], "bbox": [20, 756, 92, 86] },
+      { "name": "category slider", "types": ["carousel"], "bbox": [66, 1036, 1236, 366] },
+      { "name": "daily deals with countdown", "types": ["offer_framing", "rewards"], "bbox": [66, 1470, 1236, 600] }
+    ],
+    "4camping/product": [
+      { "name": "top promo strip", "types": ["banner"], "bbox": [0, 0, 1366, 53] },
+      { "name": "discount badge on image", "types": ["catalogue_highlight", "offer_framing"], "bbox": [22, 355, 86, 80] },
+      { "name": "old price + discount", "types": ["offer_framing"], "bbox": [905, 768, 190, 62] },
+      { "name": "store review widget", "types": ["proof"], "bbox": [17, 858, 278, 368] },
+      { "name": "benefits under gallery", "types": ["benefits"], "bbox": [12, 1340, 830, 132] }
+    ],
+    "outdoorshop/home": [
+      { "name": "free shipping ticker", "types": ["banner"], "bbox": [0, 230, 1366, 52] },
+      { "name": "store rating line", "types": ["proof"], "bbox": [355, 1245, 655, 35] }
+    ]
+  }
+}
