@@ -57,6 +57,7 @@ ${slotList}`);
 4. Claims: state only facts listed below. Use the {{shop.*}} placeholders instead of typing those numbers. Write NO other numbers. Do not call returns or anything else "free" (gratuit) unless facts say so; only shipping over the threshold is free. Do not mention reviews, ratings, stars, stock levels, other shoppers' activity, discounts, promo codes, countdowns, deadlines, bestseller labels, guarantees or awards: the shop cannot back them.
 5. No console errors: if you write script.js, guard every querySelector result before using it.
 6. Keep it small (under 10 KB total) and on-brand with context/shop-style.css.
+7. It must also work on a phone (390x844, checked automatically): the page must not scroll sideways, the data-pattern element must fit within 390px, its text must wrap instead of being cut off or overlapping (no white-space:nowrap or fixed widths on long text; let rows wrap with flex-wrap or stack them in a @media (max-width: 600px) rule), font size at least 12px, and nothing may cover #add-to-cart.
 
 Facts the shop can back (shop/data/facts.json):
 ${factLines}
@@ -85,7 +86,7 @@ ${previousFailure}`);
 export function failureText(checks, error) {
   const out = [];
   if (error && !checks.build) out.push(`The coding run itself failed: ${error}`);
-  for (const k of ['build', 'smoke', 'visibility']) {
+  for (const k of ['build', 'smoke', 'visibility', 'mobile']) {
     const c = checks[k];
     if (!c) out.push(`[${k}] not run (an earlier check failed)`);
     else out.push(`[${k}] ${c.pass ? 'PASS' : 'FAIL'}\n${c.detail}`);

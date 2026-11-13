@@ -102,7 +102,7 @@ async function advanceLocked(runDir, opts) {
         v = await builder.build(runDir, { patternId: p.id, variantId: vid, revision, feedback, ...o }, o);
       }
       for (const at of v.attempts) if (at.error || Object.values(at.checks).some((c) => c?.pass === false)) once(`retry:${vid}:${v.revision}:${at.n}`, { step: 'build', decision: at.n < v.attempts.length ? 'retry_build' : 'failed_attempt', variant_id: vid, reason: at.n < v.attempts.length ? `Build attempt ${at.n} failed a check, so the builder tried again with that failure as feedback.` : `Build attempt ${at.n} failed a check and the builder stopped.`, input: { revision: v.revision, attempt: at.n, error: at.error } });
-      once(`built:${vid}:${v.revision}:${v.status}`, { step: 'build', decision: v.status, variant_id: vid, reason: v.status === 'verified' ? `${p.title} passed its build, shopping and visibility checks.` : `${p.title} could not be verified and will stay out of the live test.`, input: { revision: v.revision, attempts: v.attempts.length } });
+      once(`built:${vid}:${v.revision}:${v.status}`, { step: 'build', decision: v.status, variant_id: vid, reason: v.status === 'verified' ? `${p.title} passed its build, shopping, visibility and phone checks.` : `${p.title} could not be verified and will stay out of the live test.`, input: { revision: v.revision, attempts: v.attempts.length } });
       if (v.status !== 'verified') return;
       res = validFile(runDir, `lab/${vid}.json`, 'lab-result');
       if (!res || res.revision !== v.revision) {

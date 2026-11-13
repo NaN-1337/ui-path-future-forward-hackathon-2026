@@ -4,6 +4,9 @@
 //   2. p2 (review stars, needs_facts)          -> blocked_needs_facts, nothing built
 //   3. p1 again with a test hook that breaks attempt 1 (invisible overlay) -> attempt 1 fails smoke,
 //      attempt 2 gets the failure output in its prompt and passes
+//   3b. p1 with a test hook that adds a phone-only CSS rule to attempt 1 -> attempt 1 passes build/smoke/
+//      visibility but fails the 390x844 mobile check; attempt 2 gets the mobile failure in its prompt
+//   cost fields: attempts[].cost_usd/model and top-level cost_usd (= sum) on every record
 //   4. the same builds again with OFFLINE=1, no API key and no OpenCode binary -> identical result from cache
 //   5. control pages byte-identical before/after; repo shop/ untouched; scripts/validate-run.js passes
 // Paid calls happen only on a cold cache (~$0.01); reruns are free.
@@ -41,6 +44,7 @@ const JOBS = [
   { patternId: 'p1', variantId: 'v-p1-benefits' },
   { patternId: 'p2', variantId: 'v-p2-proof' },
   { patternId: 'p1', variantId: 'v-p1-forced', testHooks: { breakAttempt: 1, kind: 'overlay' } },
+  { patternId: 'p1', variantId: 'v-p1-mobile', testHooks: { breakAttempt: 1, kind: 'mobile-overflow' } },
   { patternId: 'p1', variantId: 'v-p1-benefits', revision: 1, feedback: ['The strip is so pale I barely noticed it.', 'The icons are tiny; I could not tell what they mean.'] },
 ];
 
@@ -92,7 +96,7 @@ function phase(name, env) {
   const out = execFileSync(process.execPath, [SELF, '--phase', runDir, installDir], { env: { ...process.env, RUNS_DIR: RUNS, SHOP_VARIANTS_DIR: installDir, TMPDIR: SCRATCH_TMP, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 1_500_000 });
   return { runDir, installDir, results: JSON.parse(out.trim().split('\n').at(-1)) };
 }
-const brief = (v) => `${v.variant_id}: ${v.status}; attempts: ${v.attempts.map((a) => `#${a.n}[${['build', 'smoke', 'visibility'].map((k) => `${k}=${a.checks[k] ? (a.checks[k].pass ? 'pass' : 'FAIL') : '-'}`).join(' ')}]`).join(' ') || 'none'}`;
+const brief = (v) => `${v.variant_id}: ${v.status}; attempts: ${v.attempts.map((a) => `#${a.n}[${['build', 'smoke', 'visibility', 'mobile'].map((k) => `${k}=${a.checks[k] ? (a.checks[k].pass ? 'pass' : 'FAIL') : '-'}`).join(' ')}]`).join(' ') || 'none'}`;
 
 const repoShopBefore = treeHash(path.join(ROOT, 'shop'), repoShopSkip);
 const repoVariantsBefore = fs.readdirSync(path.join(ROOT, 'shop/variants')).sort();
@@ -104,10 +108,15 @@ const on = phase('online', {});
 for (const r of on.results) console.log(`\n--- ${r.job} r${r.variant.revision} (${r.secs}s, recorded cost $${r.cost.toFixed(4)}) ---\n${JSON.stringify(r.variant, null, 2)}`);
 
 console.log('\n=== assertions ===');
-const [v1, v2, v3, v4] = on.results.map((r) => r.variant);
+const [v1, v2, v3, v5, v4] = on.results.map((r) => r.variant);
+const isPng = (f) => f && fs.existsSync(f) && fs.statSync(f).size > 10_000 && fs.readFileSync(f).subarray(1, 4).toString() === 'PNG';
+const pngWidth = (f) => fs.readFileSync(f).readUInt32BE(16);
 check(v1.status === 'verified', brief(v1));
 const shot = v1.screenshots && path.join(on.runDir, Object.values(v1.screenshots)[0] || '');
 check(shot && fs.existsSync(shot) && fs.statSync(shot).size > 10_000 && fs.readFileSync(shot).subarray(1, 4).toString() === 'PNG', `v-p1-benefits screenshot is a real PNG: ${shot && path.relative(tmp, shot)} (${shot && fs.existsSync(shot) ? fs.statSync(shot).size : 0} bytes)`);
+check(v1.checks.mobile?.pass === true, `v-p1-benefits mobile check: ${v1.checks.mobile?.detail}`);
+const mshot = v1.screenshots?.['home-mobile'] && path.join(on.runDir, v1.screenshots['home-mobile']);
+check(isPng(mshot) && pngWidth(mshot) === 780 && v1.checks.mobile.artifact === v1.screenshots['home-mobile'] && /-home-mobile\.png$/.test(mshot), `v-p1-benefits mobile screenshot under screenshots["home-mobile"]: ${mshot && path.relative(tmp, mshot)} (${isPng(mshot) ? `${pngWidth(mshot)}px wide = 390 CSS px @2x, ${fs.statSync(mshot).size} bytes` : 'missing'})`);
 check(on.results[0].installed.files >= 2, `v-p1-benefits installed into the temp SHOP_VARIANTS_DIR (${on.results[0].installed.files} files)`);
 check(v2.status === 'blocked_needs_facts' && v2.attempts.length === 0 && on.results[1].installed.files === 0, `${brief(v2)}; reason: ${v2.failure_reason}`);
 check(v3.status === 'verified' && v3.attempts.length >= 2 && v3.attempts[0].checks.smoke?.pass === false && Object.values(v3.attempts.at(-1).checks).every((c) => c?.pass), brief(v3));
@@ -116,12 +125,32 @@ const p2 = path.join(on.runDir, 'variants/logs/v-p1-forced-r0-a2.prompt.md');
 const p2txt = fs.existsSync(p2) ? fs.readFileSync(p2, 'utf8') : '';
 check(/Attempt 2: fix the previous attempt/.test(p2txt) && p2txt.includes((v3.attempts[0].checks.smoke?.detail || '\u0000').split('\n')[0]), 'attempt 2 prompt contains attempt 1\'s smoke failure output');
 if (p2txt) console.log('      fed back:\n' + p2txt.slice(p2txt.indexOf('## Attempt 2')).split('\n').slice(0, 8).map((l) => `      | ${l}`).join('\n'));
-check(v4.status === 'verified' && v4.revision === 1 && v4.revise_feedback.length === 2 && on.results[3].installed.hash !== on.results[0].installed.hash, `revise round: ${brief(v4)} (revision ${v4.revision}); installed folder changed ${on.results[0].installed.hash} -> ${on.results[3].installed.hash}`);
+// forced mobile failure: phone-only CSS added to attempt 1 by the labelled test hook
+const m1 = v5.attempts[0]?.checks || {};
+check(v5.status === 'verified' && v5.attempts.length >= 2 && m1.build?.pass && m1.smoke?.pass && m1.visibility?.pass && m1.mobile?.pass === false && Object.values(v5.attempts.at(-1).checks).every((c) => c?.pass) && v5.checks.mobile?.pass, brief(v5));
+check(/TEST HOOK: .*forced mobile failure/.test(v5.attempts[0].agent_log) && /^mobile check failed/.test(v5.attempts[0].error || ''), `attempt 1 of v-p1-mobile is marked as sabotaged; error: ${v5.attempts[0].error}`);
+console.log('      attempt 1 mobile detail:\n' + (m1.mobile?.detail || '').split('\n').map((l) => `      | ${l}`).join('\n'));
+const mp2 = path.join(on.runDir, 'variants/logs/v-p1-mobile-r0-a2.prompt.md');
+const mp2txt = fs.existsSync(mp2) ? fs.readFileSync(mp2, 'utf8') : '';
+check(/Attempt 2: fix the previous attempt/.test(mp2txt) && mp2txt.includes(`[mobile] FAIL\n${m1.mobile?.detail}`) && /\[smoke\] PASS/.test(mp2txt), 'attempt 2 prompt of v-p1-mobile contains attempt 1\'s full mobile failure output');
+const mp1 = path.join(on.runDir, 'variants/logs/v-p1-mobile-r0-a1.prompt.md');
+check(fs.existsSync(mp1) && /work on a phone \(390x844/.test(fs.readFileSync(mp1, 'utf8')), 'attempt 1 prompt states the phone (390x844) requirements');
+const m5shot = v5.screenshots?.['home-mobile'] && path.join(on.runDir, v5.screenshots['home-mobile']);
+check(isPng(m5shot) && m5shot.endsWith(`v-p1-mobile-r0-a${v5.attempts.length}-home-mobile.png`) && isPng(path.join(on.runDir, m1.mobile?.artifact || '-')), `mobile screenshots saved for the failing and the passing attempt: ${m1.mobile?.artifact}, ${v5.screenshots?.['home-mobile']}`);
+
+// cost fields
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
+for (const v of [v1, v2, v3, v5, v4]) {
+  const sum = r6(v.attempts.reduce((s, a) => s + a.cost_usd, 0));
+  const okAttempts = v.attempts.every((a) => typeof a.cost_usd === 'number' && a.cost_usd > 0 && typeof a.model === 'string' && a.model.length > 0);
+  check(okAttempts && typeof v.cost_usd === 'number' && v.cost_usd === sum && (v.attempts.length > 0 || v.cost_usd === 0), `${v.variant_id} cost_usd ${v.cost_usd} = sum of attempts [${v.attempts.map((a) => `${a.cost_usd} ${a.model}`).join(', ')}]`);
+}
+check(v4.status === 'verified' && v4.revision === 1 && v4.revise_feedback.length === 2 && on.results[4].installed.hash !== on.results[0].installed.hash, `revise round: ${brief(v4)} (revision ${v4.revision}); installed folder changed ${on.results[0].installed.hash} -> ${on.results[4].installed.hash}`);
 const r1p = path.join(on.runDir, 'variants/logs/v-p1-benefits-r1-a1.prompt.md');
 const r1txt = fs.existsSync(r1p) ? fs.readFileSync(r1p, 'utf8') : '';
 check(/## Revision 1/.test(r1txt) && r1txt.includes('barely noticed') && /holds the current version of this variant\./.test(r1txt), 'revision 1 prompt starts from the current folder and carries the persona objections');
-const r1shot = v4.screenshots && path.join(on.runDir, Object.values(v4.screenshots)[0] || '');
-check(r1shot && fs.existsSync(r1shot) && r1shot !== shot, `revision screenshot saved separately: ${r1shot && path.relative(tmp, r1shot)}`);
+const r1shot = v4.screenshots && path.join(on.runDir, v4.screenshots.home || '');
+check(r1shot && fs.existsSync(r1shot) && r1shot !== shot && isPng(path.join(on.runDir, v4.screenshots['home-mobile'] || '-')), `revision screenshots saved separately: ${r1shot && path.relative(tmp, r1shot)}, ${v4.screenshots?.['home-mobile']}`);
 const val = (() => { try { return { ok: true, out: execFileSync(process.execPath, [path.join(ROOT, 'scripts/validate-run.js'), 'online'], { env: { ...process.env, RUNS_DIR: RUNS }, encoding: 'utf8' }).trim() }; } catch (e) { return { ok: false, out: `${e.stdout}${e.stderr}` }; } })();
 check(val.ok, `node scripts/validate-run.js online -> ${val.out}`);
 
@@ -129,8 +158,9 @@ console.log('\n=== phase 2: OFFLINE=1 replay (no API key, no OpenCode binary) ==
 const off = phase('offline', { OFFLINE: '1', OPENROUTER_API_KEY: '', OPENCODE_BIN: '/bin/false' });
 for (const [i, r] of off.results.entries()) {
   const a = on.results[i];
-  const same = brief(r.variant) === brief(a.variant) && r.installed.hash === a.installed.hash && JSON.stringify(r.variant.attempts.map((x) => x.checks)) === JSON.stringify(a.variant.attempts.map((x) => x.checks));
-  check(same, `offline ${brief(r.variant)} | files ${r.installed.hash} ${same ? '==' : '!='} online ${a.installed.hash}`);
+  const sig = (v) => JSON.stringify({ a: v.attempts.map((x) => ({ checks: x.checks, cost_usd: x.cost_usd, model: x.model })), cost_usd: v.cost_usd, shots: v.screenshots });
+  const same = brief(r.variant) === brief(a.variant) && r.installed.hash === a.installed.hash && sig(r.variant) === sig(a.variant);
+  check(same, `offline ${brief(r.variant)} | files ${r.installed.hash} ${same ? '==' : '!='} online ${a.installed.hash}; checks, cost fields and screenshot keys ${same ? 'identical' : 'DIFFER'}`);
 }
 const val2 = (() => { try { return { ok: true, out: execFileSync(process.execPath, [path.join(ROOT, 'scripts/validate-run.js'), 'offline'], { env: { ...process.env, RUNS_DIR: RUNS }, encoding: 'utf8' }).trim() }; } catch (e) { return { ok: false, out: `${e.stdout}${e.stderr}` }; } })();
 check(val2.ok, `node scripts/validate-run.js offline -> ${val2.out}`);
@@ -142,7 +172,7 @@ const repoShopAfter = treeHash(path.join(ROOT, 'shop'), repoShopSkip);
 check(repoShopAfter.hash === repoShopBefore.hash, `repo shop/ tree unchanged (${repoShopBefore.files} files, ${repoShopBefore.hash} == ${repoShopAfter.hash})`);
 const repoVariantsAfter = fs.readdirSync(path.join(ROOT, 'shop/variants')).sort();
 check(JSON.stringify(repoVariantsAfter) === JSON.stringify(repoVariantsBefore), `shop/variants/ unchanged: [${repoVariantsAfter.join(', ')}]`);
-check(JSON.stringify(fs.readdirSync(on.installDir).sort()) === JSON.stringify(['v-p1-benefits', 'v-p1-forced']), `temp install target holds only the verified variants: [${fs.readdirSync(on.installDir).sort().join(', ')}]`);
+check(JSON.stringify(fs.readdirSync(on.installDir).sort()) === JSON.stringify(['v-p1-benefits', 'v-p1-forced', 'v-p1-mobile']), `temp install target holds only the verified variants: [${fs.readdirSync(on.installDir).sort().join(', ')}]`);
 const leftovers = fs.readdirSync(SCRATCH_TMP);
 check(leftovers.length === 0, `builder removed its scratch dirs (${leftovers.length} left in the test's TMPDIR)`);
 
