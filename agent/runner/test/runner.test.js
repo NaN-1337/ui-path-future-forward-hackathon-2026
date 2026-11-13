@@ -12,6 +12,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-tests-'));
 process.env.STAGES = 'stub';
 process.env.STAGES_DIR = fileURLToPath(new URL('./fakes', import.meta.url));
 process.env.EXPERIMENT_FILE = path.join(tmp, 'experiment.json');
+process.env.HISTORY_DIR = path.join(tmp, 'history');
 const { advance, readExperiment } = await import('../index.js');
 const { acquireLock } = await import('../lock.js');
 let seq = 0;

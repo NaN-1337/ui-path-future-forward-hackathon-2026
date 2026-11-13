@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-e2e-'));
-const env = { ...process.env, RUNS_DIR: path.join(tmp, 'runs'), CACHE_DIR: path.join(tmp, 'cache'), EXPERIMENT_FILE: path.join(tmp, 'experiment.json'), STAGES: 'stub' };
+const env = { ...process.env, RUNS_DIR: path.join(tmp, 'runs'), CACHE_DIR: path.join(tmp, 'cache'), EXPERIMENT_FILE: path.join(tmp, 'experiment.json'), HISTORY_DIR: path.join(tmp, 'history'), STAGES: 'stub' };
 const sh = (...a) => execFileSync('node', a, { env, encoding: 'utf8' }).trim();
 const id = 'fake-' + Date.now().toString(36);
 sh('scripts/new-run.js', id, 'http://localhost:3000', '--competitors', 'https://a.test,https://b.test,https://c.test');
