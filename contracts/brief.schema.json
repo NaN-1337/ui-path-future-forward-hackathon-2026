@@ -1,21 +1,84 @@
 {
-  "$id": "brief.schema.json", "title": "brief.json — written by console, read by discovery and runner",
-  "type": "object", "additionalProperties": false,
-  "required": ["run_id", "shop_url", "country", "language", "category", "price_positioning", "known_competitors", "created_at"],
+  "$id": "brief.schema.json",
+  "title": "brief.json \u2014 written by console, read by discovery and runner",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "shop_url",
+    "country",
+    "language",
+    "category",
+    "price_positioning",
+    "known_competitors",
+    "created_at"
+  ],
   "properties": {
-    "run_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,63}$" },
-    "shop_url": { "type": "string", "format": "uri", "description": "Our shop's public base URL" },
-    "country": { "type": "string", "description": "ISO 3166-1 alpha-2, e.g. RO" },
-    "language": { "type": "string", "description": "BCP 47, e.g. ro" },
-    "category": { "type": "string" },
-    "price_positioning": { "enum": ["budget", "mid", "premium"] },
-    "known_competitors": { "type": "array", "items": { "type": "string", "format": "uri" }, "description": "URLs the owner already knows; also the fallback when Exa is unavailable" },
-    "notes": { "type": "string" },
-    "options": { "type": "object", "additionalProperties": false, "properties": {
-      "persona_count": { "type": "integer", "minimum": 4, "maximum": 100 },
-      "offline": { "type": "boolean", "description": "Replay from cache only; any cache miss is an error" },
-      "max_revise_rounds": { "type": "integer", "minimum": 0, "maximum": 3 }
-    } },
-    "created_at": { "type": "string", "format": "date-time" }
+    "run_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+    },
+    "shop_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Our shop's public base URL"
+    },
+    "country": {
+      "type": "string",
+      "description": "ISO 3166-1 alpha-2, e.g. RO"
+    },
+    "language": {
+      "type": "string",
+      "description": "BCP 47, e.g. ro"
+    },
+    "category": {
+      "type": "string"
+    },
+    "price_positioning": {
+      "enum": [
+        "budget",
+        "mid",
+        "premium"
+      ]
+    },
+    "known_competitors": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "description": "URLs the owner already knows; also the fallback when Exa is unavailable"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "persona_count": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 100
+        },
+        "offline": {
+          "type": "boolean",
+          "description": "Replay from cache only; any cache miss is an error"
+        },
+        "max_revise_rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "shop_id": {
+      "type": "string",
+      "description": "Test shop id from shops/registry.json; if absent the shop is matched by shop_url (default poteca)"
+    }
   }
 }

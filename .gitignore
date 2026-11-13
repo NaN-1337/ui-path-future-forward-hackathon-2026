@@ -11,3 +11,5 @@ shop/data/experiment.json
 .playwright-cli/
 shop/test/tmp/
 prod-e2e-shots/
+shops/*/variants/
+shops/*/runtime/

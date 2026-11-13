@@ -1,0 +1,10 @@
+{
+  "shops": [
+    { "id": "poteca", "name": "Poteca", "vertical": "outdoor & running gear", "port": 3000, "pack": null, "public_url": "https://shop.bdycot.com" },
+    { "id": "lumina", "name": "Lumina", "vertical": "beauty & skincare", "port": 3001, "pack": "shops/lumina", "public_url": "https://lumina.bdycot.com" },
+    { "id": "volt", "name": "Volt", "vertical": "electronics & gadgets", "port": 3002, "pack": "shops/volt", "public_url": "https://volt.bdycot.com" },
+    { "id": "casa-lemn", "name": "Casa Lemn", "vertical": "furniture & home", "port": 3003, "pack": "shops/casa-lemn", "public_url": "https://casa-lemn.bdycot.com" },
+    { "id": "bunatati", "name": "Bunătăți", "vertical": "grocery delivery", "port": 3004, "pack": "shops/bunatati", "public_url": "https://bunatati.bdycot.com" },
+    { "id": "pasi-mici", "name": "Pași Mici", "vertical": "kids clothing & toys", "port": 3005, "pack": "shops/pasi-mici", "public_url": "https://pasi-mici.bdycot.com" }
+  ]
+}
