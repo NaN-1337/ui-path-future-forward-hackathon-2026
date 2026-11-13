@@ -58,6 +58,9 @@
         },
         "mobile": {
           "$ref": "#/$defs/check"
+        },
+        "design": {
+          "$ref": "#/$defs/check"
         }
       }
     }
