@@ -153,6 +153,128 @@
     "aa_ok": {
       "type": "boolean",
       "description": "A/A only: probability within 0.35\u20130.65"
+    },
+    "models": {
+      "type": "array",
+      "description": "Per model family: how its personas voted (panel diversity)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model",
+          "personas"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "personas": {
+            "type": "integer"
+          },
+          "probability": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mean_diff": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "picks": {
+            "type": "object",
+            "properties": {
+              "variant": {
+                "type": "integer"
+              },
+              "control": {
+                "type": "integer"
+              },
+              "neither": {
+                "type": "integer"
+              }
+            }
+          },
+          "invalid": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "browse": {
+      "type": "object",
+      "description": "Browsing sessions: personas use the shop with tools (private preview, never public traffic)",
+      "additionalProperties": false,
+      "required": [
+        "sessions",
+        "arms"
+      ],
+      "properties": {
+        "sessions": {
+          "type": "integer"
+        },
+        "design": {
+          "enum": [
+            "between",
+            "within"
+          ],
+          "description": "between = each persona browses one arm; within = both arms, order balanced"
+        },
+        "arms": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "sessions": {
+                "type": "integer"
+              },
+              "add_to_cart": {
+                "type": "integer"
+              },
+              "checkout": {
+                "type": "integer"
+              },
+              "bounced": {
+                "type": "integer"
+              },
+              "avg_steps": {
+                "type": "number"
+              },
+              "rate": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "probability": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "P(variant add-to-cart rate > control) from the sessions"
+        },
+        "friction": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Concrete problems personas hit while browsing"
+        },
+        "transcripts_file": {
+          "type": "string"
+        },
+        "cost_usd": {
+          "type": "number"
+        }
+      }
+    },
+    "combined_probability": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Decision input combining votes and browsing (method documented in agent/lab/README.md)"
     }
   }
 }
