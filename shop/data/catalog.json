@@ -1,0 +1,213 @@
+{
+  "categories": [
+    {
+      "slug": "alergare",
+      "name": "Alergare",
+      "description": "Pentru ture scurte în parc și kilometri pe potecă."
+    },
+    {
+      "slug": "imbracaminte",
+      "name": "Îmbrăcăminte",
+      "description": "Straturi simple, de purtat din oraș până pe creastă."
+    },
+    {
+      "slug": "echipament",
+      "name": "Echipament",
+      "description": "Lucrurile pe care le iei cu tine, oriunde duce traseul."
+    }
+  ],
+  "products": [
+    {
+      "slug": "terra-trail",
+      "name": "Terra Trail",
+      "price": 429,
+      "category": "alergare",
+      "type": "Pantofi de trail",
+      "color": "#456958",
+      "image": "/images/terra-trail.svg",
+      "description": "Terra Trail te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44"
+      ]
+    },
+    {
+      "slug": "ritm-road",
+      "name": "Ritm Road",
+      "price": 349,
+      "category": "alergare",
+      "type": "Pantofi de alergare",
+      "color": "#839eae",
+      "image": "/images/ritm-road.svg",
+      "description": "Ritm Road te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44"
+      ]
+    },
+    {
+      "slug": "pas-light",
+      "name": "Pas Light",
+      "price": 389,
+      "category": "alergare",
+      "type": "Pantofi de alergare",
+      "color": "#ba885d",
+      "image": "/images/pas-light.svg",
+      "description": "Pas Light te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44"
+      ]
+    },
+    {
+      "slug": "creasta-grip",
+      "name": "Creasta Grip",
+      "price": 479,
+      "category": "alergare",
+      "type": "Pantofi de trail",
+      "color": "#aaad79",
+      "image": "/images/creasta-grip.svg",
+      "description": "Creasta Grip te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44"
+      ]
+    },
+    {
+      "slug": "jacheta-vant",
+      "name": "Jacheta Vânt",
+      "price": 289,
+      "category": "imbracaminte",
+      "type": "Jachetă ușoară",
+      "color": "#708f9c",
+      "image": "/images/jacheta-vant.svg",
+      "description": "Jacheta Vânt te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ]
+    },
+    {
+      "slug": "tricou-ritm",
+      "name": "Tricou Ritm",
+      "price": 119,
+      "category": "imbracaminte",
+      "type": "Tricou de alergare",
+      "color": "#b7a975",
+      "image": "/images/tricou-ritm.svg",
+      "description": "Tricou Ritm te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ]
+    },
+    {
+      "slug": "strat-munte",
+      "name": "Strat Munte",
+      "price": 229,
+      "category": "imbracaminte",
+      "type": "Bluză cu mânecă lungă",
+      "color": "#57705d",
+      "image": "/images/strat-munte.svg",
+      "description": "Strat Munte te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ]
+    },
+    {
+      "slug": "sort-poteci",
+      "name": "Șort Poteci",
+      "price": 149,
+      "category": "imbracaminte",
+      "type": "Șort de alergare",
+      "color": "#3c535d",
+      "image": "/images/sort-poteci.svg",
+      "description": "Șort Poteci te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ]
+    },
+    {
+      "slug": "rucsac-zare",
+      "name": "Rucsac Zare 18",
+      "price": 249,
+      "category": "echipament",
+      "type": "Rucsac de zi, 18 L",
+      "color": "#ac7958",
+      "image": "/images/rucsac-zare.svg",
+      "description": "Rucsac Zare 18 te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "Unică"
+      ]
+    },
+    {
+      "slug": "bidon-izvor",
+      "name": "Bidon Izvor",
+      "price": 69,
+      "category": "echipament",
+      "type": "Bidon, 750 ml",
+      "color": "#7e9eaa",
+      "image": "/images/bidon-izvor.svg",
+      "description": "Bidon Izvor te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "Unică"
+      ]
+    },
+    {
+      "slug": "sapca-umbra",
+      "name": "Șapcă Umbră",
+      "price": 89,
+      "category": "echipament",
+      "type": "Șapcă de alergare",
+      "color": "#b5b090",
+      "image": "/images/sapca-umbra.svg",
+      "description": "Șapcă Umbră te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "Unică"
+      ]
+    },
+    {
+      "slug": "rucsac-drum",
+      "name": "Rucsac Drum 24",
+      "price": 319,
+      "category": "echipament",
+      "type": "Rucsac de drumeție, 24 L",
+      "color": "#527466",
+      "image": "/images/rucsac-drum.svg",
+      "description": "Rucsac Drum 24 te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.",
+      "sizes": [
+        "Unică"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Poteca",
+  "free_shipping_threshold": 350,
+  "currency": "RON",
+  "return_days": 30,
+  "delivery_days": "2–4 zile lucrătoare",
+  "shipping_cost": 19,
+  "payment_methods": ["Card bancar", "Ramburs"],
+  "contact_email": "salut@poteca.example"
+}

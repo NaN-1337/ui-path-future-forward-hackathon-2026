@@ -9,3 +9,4 @@ shop/data/experiment.json
 *.tmp
 .opencode/
 .playwright-cli/
+shop/test/tmp/
