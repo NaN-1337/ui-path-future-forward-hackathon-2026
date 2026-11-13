@@ -38,6 +38,7 @@ async function resolvePath(browser, base, page, hint) {
 
 async function capture(browser, url, file, { prep } = {}) {
   const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1, locale: 'ro-RO', reducedMotion: 'reduce' });
+  await ctx.addCookies([{ name: 'ab_popups', value: 'off', url: new URL(url).origin }]); // shop's own popups would hide the difference (SHOP-PACKS.md)
   try {
     const tab = await ctx.newPage();
     if (prep) await prep(tab);

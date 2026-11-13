@@ -91,14 +91,14 @@ export async function build(runDir, { patternId, variantId, revision = 0, feedba
   const patternsDoc = readJson(runDir, 'patterns.json');
   const pattern = patternsDoc.patterns.find((p) => p.id === patternId);
   if (!pattern) throw new Error(`unknown pattern ${patternId}`);
-  const facts = JSON.parse(fs.readFileSync(path.join(ROOT, 'shop/data/facts.json'), 'utf8'));
+  const facts = JSON.parse(fs.readFileSync(process.env.FACTS_FILE || path.join(ROOT, 'shop/data/facts.json'), 'utf8'));
   const base = { variant_id: variantId, pattern_id: patternId, flag: variantId, revision, revise_feedback: feedback, preview_url: null };
   const nullChecks = () => ({ build: null, smoke: null, visibility: null, mobile: null });
   const totalCost = (atts) => round6(atts.reduce((sum, a) => sum + Number(a.cost_usd || 0), 0));
   const save = (o) => writeJson(runDir, rel, { ...base, ...o, cost_usd: totalCost(o.attempts || []), updated_at: now() });
 
   if (pattern.needs_facts) {
-    return save({ status: 'blocked_needs_facts', attempts: [], checks: nullChecks(), failure_reason: `Not built: ${pattern.facts_note || 'it needs facts the shop cannot back'} (only facts in shop/data/facts.json may be stated).` });
+    return save({ status: 'blocked_needs_facts', attempts: [], checks: nullChecks(), failure_reason: `Not built: ${pattern.facts_note || 'it needs facts the shop cannot back'} (only facts in the shop's facts.json may be stated).` });
   }
 
   const attempts = [];

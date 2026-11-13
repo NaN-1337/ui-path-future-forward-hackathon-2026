@@ -10,7 +10,7 @@ export const VIEWPORT = { width: 1280, height: 800 };
 const SETTLE_MS = 1200;
 
 export function pagePaths() {
-  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'shop/data/catalog.json'), 'utf8'));
+  const catalog = JSON.parse(fs.readFileSync(process.env.SHOP_PACK ? path.resolve(ROOT, process.env.SHOP_PACK, 'catalog.json') : path.join(ROOT, 'shop/data/catalog.json'), 'utf8'));
   return { home: '/', category: `/c/${catalog.categories[0].slug}`, product: `/p/${catalog.products[0].slug}`, cart: '/cart' };
 }
 export const launchBrowser = () => chromium.launch({ headless: true });
@@ -25,6 +25,7 @@ function pwError(e, origin) {
 
 async function newContext(browser, origin, external) {
   const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ro-RO', reducedMotion: 'reduce' });
+  await ctx.addCookies([{ name: 'ab_popups', value: 'off', url: origin }]); // shop's own popups must not cover what we check (SHOP-PACKS.md)
   await ctx.route('**/*', (route) => {
     const u = route.request().url();
     if (u.startsWith(origin) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
@@ -211,6 +212,7 @@ function measureMobile({ sel, minFont, width }) {
 export async function mobile({ browser, origin, variantId, pattern, shotAbs }) {
   const problems = [], notes = [], external = new Set(), errors = [];
   const ctx = await browser.newContext({ viewport: MOBILE_VIEWPORT, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'ro-RO', reducedMotion: 'reduce' });
+  await ctx.addCookies([{ name: 'ab_popups', value: 'off', url: origin }]); // shop's own popups must not cover what we check (SHOP-PACKS.md)
   await ctx.route('**/*', (route) => {
     const u = route.request().url();
     if (u.startsWith(origin) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();

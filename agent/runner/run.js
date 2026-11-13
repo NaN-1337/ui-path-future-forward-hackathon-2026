@@ -1,14 +1,30 @@
 // Exit: 0 waiting/done, 1 error/rejected, 2 usage, 130 SIGINT, 143 SIGTERM.
+import fs from 'node:fs';
+import path from 'node:path';
 import '../../lib/env.js';
 import { runDir } from '../../lib/paths.js';
 import { appendLog } from '../../lib/log.js';
-import { advance } from './index.js';
+import { shopForBrief, shopPaths } from '../../lib/shops.js';
 import { acquireLock } from './lock.js';
 const [runId, ...flags] = process.argv.slice(2);
 if (!runId || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(runId) || flags.some((f) => !['--watch', '--offline'].includes(f))) {
   console.error('usage: run.js <run_id> [--watch] [--offline]'); process.exit(2);
 }
 const dir = runDir(runId);
+// Point every stage at this run's shop (contracts/SHOP-PACKS.md) before the stages are imported.
+// Pack shops always override; for Poteca, explicit env (tests) wins.
+try {
+  const brief = JSON.parse(fs.readFileSync(path.join(dir, 'brief.json'), 'utf8'));
+  const shop = shopForBrief(brief);
+  const p = shopPaths(shop);
+  const set = (k, v) => { if (p.pack || process.env[k] === undefined) process.env[k] = v; };
+  if (p.pack) process.env.SHOP_PACK = p.pack;
+  set('FACTS_FILE', p.factsFile);
+  set('SHOP_VARIANTS_DIR', p.variantsDir);
+  set('EXPERIMENT_FILE', p.experimentFile);
+  if (p.pack) { process.env.SHOP_URL = p.localUrl; process.env.LAB_SHOP_URL = p.localUrl; process.env.PUBLIC_SHOP_URL = p.publicUrl; }
+} catch { /* no brief yet: advance() reports it */ }
+const { advance } = await import('./index.js');
 let release;
 try { release = acquireLock(dir); } catch (e) { console.error(e.message); process.exit(1); }
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => { release(); process.exit(code); });

@@ -59,7 +59,7 @@ ${slotList}`);
 6. Keep it small (under 10 KB total) and on-brand with context/shop-style.css.
 7. It must also work on a phone (390x844, checked automatically): the page must not scroll sideways, the data-pattern element must fit within 390px, its text must wrap instead of being cut off or overlapping (no white-space:nowrap or fixed widths on long text; let rows wrap with flex-wrap or stack them in a @media (max-width: 600px) rule), font size at least 12px, and nothing may cover #add-to-cart.
 
-Facts the shop can back (shop/data/facts.json):
+Facts the shop can back (its facts.json):
 ${factLines}
 Placeholders available in snippets: {{shop.name}}, {{shop.free_shipping_threshold}}, {{shop.currency}}, {{shop.return_days}}; on product/category slots also {{product.name}}, {{product.price}}, {{product.slug}}.
 
