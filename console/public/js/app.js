@@ -913,3 +913,18 @@ setInterval(() => {
 setInterval(tickElapsed, 1000);
 
 export { S, RUN_VIEWS, GATE_COPY };
+
+// New deploy → reload once, keeping the URL, so open tabs never run an old console.
+(() => {
+  let seen = null;
+  const check = async () => {
+    try {
+      const { build } = await (await fetch('/api/build', { cache: 'no-store' })).json();
+      if (seen && build !== seen) location.reload();
+      seen = build;
+    } catch {}
+  };
+  check();
+  setInterval(check, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();

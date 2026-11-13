@@ -61,11 +61,14 @@ export function createApp() {
   app.disable('x-powered-by');
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
-  app.use('/public', express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
+  app.use('/public', express.static(path.join(__dirname, 'public'), { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
   // UiPath design system: tokens.css, fonts and component CSS, served locally (no CDN).
   app.use('/ds', express.static(DESIGN_DIR, { maxAge: '1h' }));
 
-  app.get('/healthz', (req, res) => res.json({ ok: true }));
+  // Build id = start time of this server process; the client reloads itself when it changes (new deploy).
+  const BUILD = String(Date.now());
+  app.get('/healthz', (req, res) => res.json({ ok: true, build: BUILD }));
+  app.get('/api/build', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ build: BUILD }); });
 
   // ---------- pages (one app shell; the client renders every view) ----------
   const page = (req, res) => {
