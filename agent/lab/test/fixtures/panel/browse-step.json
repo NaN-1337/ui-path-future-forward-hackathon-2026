@@ -1,0 +1,76 @@
+{
+  "state": {
+    "path": "/c/alergare",
+    "title": "Alergare | Poteca",
+    "h1": "Alergare",
+    "cart_count": "0",
+    "scroll_y": 0,
+    "scroll_max": 420,
+    "vh": 800,
+    "overlay": false,
+    "elements": [
+      {
+        "id": "e1",
+        "role": "link",
+        "name": "Poteca, acasă",
+        "href": "/"
+      },
+      {
+        "id": "e2",
+        "role": "link",
+        "name": "Alergare",
+        "href": "/c/alergare"
+      },
+      {
+        "id": "e3",
+        "role": "link",
+        "name": "Îmbrăcăminte",
+        "href": "/c/imbracaminte"
+      },
+      {
+        "id": "e4",
+        "role": "link",
+        "name": "Echipament",
+        "href": "/c/echipament"
+      },
+      {
+        "id": "e5",
+        "role": "link",
+        "name": "Coș 0",
+        "href": "/cart"
+      },
+      {
+        "id": "e6",
+        "role": "link",
+        "name": "Acasă",
+        "href": "/"
+      },
+      {
+        "id": "e7",
+        "role": "link",
+        "name": "Pantofi de trail Terra Trail 429 RON",
+        "href": "/p/terra-trail"
+      },
+      {
+        "id": "e8",
+        "role": "link",
+        "name": "Pantofi de alergare Ritm Road 349 RON",
+        "href": "/p/ritm-road"
+      },
+      {
+        "id": "e9",
+        "role": "link",
+        "name": "Pantofi de alergare Pas Light 389 RON",
+        "href": "/p/pas-light"
+      },
+      {
+        "id": "e10",
+        "role": "link",
+        "name": "Pantofi de trail Creasta Grip 479 RON",
+        "href": "/p/creasta-grip"
+      }
+    ],
+    "text": "poteca | Alergare | Îmbrăcăminte | Echipament | Coș | 0 | Transport gratuit | peste 350 RON | Livrare standard | în 2–4 zile lucrătoare | Retur | în 30 de zile | Plată | cu card bancar sau ramburs | Acasă | / Alergare | Alergare | Pentru ture scurte în parc și kilometri pe potecă. | 4 produse | Produse"
+  },
+  "state_hash": "b81c85459fdd015bf955605cd8f9e542"
+}

@@ -8,6 +8,7 @@ import { RUNS_DIR, runDir, ensureDir, listRuns, rel } from '../../lib/paths.js';
 import { readJson, writeJson, validate, exists, now } from '../../lib/contracts.js';
 import { readLog } from '../../lib/log.js';
 import { shopForBrief, shopPaths, listShops } from '../../lib/shops.js';
+import { registryShopIdFor } from './shop-directory.js';
 
 const EXPERIMENT_FILE = process.env.EXPERIMENT_FILE || path.join(ROOT, 'shop/data/experiment.json');
 export const PERSONAS_FILE = path.join(ROOT, 'agent/lab/personas.json');
@@ -305,6 +306,16 @@ export function suggestRunId(shopUrl, stamp = Date.now()) {
   return `${slug.length < 3 ? `${slug}-run` : slug}-${stamp.toString(36).slice(-4)}`;
 }
 
+export const PERSONA_MIN = 4;
+export const PERSONA_MAX = 100;
+/** Shoppers in the lab: a whole number from 4 to 100 (brief.schema.json); empty means the default 20. */
+export function parsePersonaCount(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return 20;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < PERSONA_MIN || n > PERSONA_MAX) throw new Error(`Shoppers in the lab must be a whole number from ${PERSONA_MIN} to ${PERSONA_MAX}.`);
+  return n;
+}
+
 /** Validate the onboarding form and turn it into a brief.json object (no side effects). */
 export function buildBrief(input) {
   const shopUrl = normalizeUrl(input.shop_url);
@@ -329,8 +340,11 @@ export function buildBrief(input) {
       throw new Error(`"${u}" is not a web address.`);
     }
   }
-  const personaCount = Number(input.persona_count) === 100 ? 100 : 20;
-  const offline = input.offline === true || input.offline === 'true' || input.offline === 'on' || input.offline === '1';
+  const personaCount = parsePersonaCount(input.persona_count);
+  const lucky = input.lucky === true || input.lucky === 'true' || input.lucky === 'on' || input.lucky === '1';
+  // A shop picked from "Shops on this server": its registry id travels with the brief (lib/shops.js reads it first).
+  const shopId = String(input.shop_id || '').trim();
+  if (shopId && !listShops().some((s) => s.id === shopId)) throw new Error(`"${shopId}" is not a shop on this server.`);
   const brief = {
     run_id: runId,
     shop_url: shopUrl,
@@ -340,8 +354,9 @@ export function buildBrief(input) {
     price_positioning: ['budget', 'mid', 'premium'].includes(input.price_positioning) ? input.price_positioning : 'mid',
     known_competitors: knownCompetitors,
     ...(String(input.notes || '').trim() ? { notes: String(input.notes).trim() } : {}),
-    options: { persona_count: personaCount, offline, max_revise_rounds: 1 },
+    options: { persona_count: personaCount, max_revise_rounds: 1, ...(lucky ? { lucky: true } : {}) },
     created_at: now(),
+    ...(shopId ? { shop_id: shopId } : {}),
   };
   validate('brief', brief);
   return brief;
@@ -356,33 +371,8 @@ export function createNewRun(input) {
   }
   ensureDir(dir);
   writeJson(dir, 'brief.json', brief);
-  const spawned = startRunner(runId, { offline: brief.options.offline });
+  const spawned = startRunner(runId);
   return { runId, brief, spawned };
-}
-
-export function replayRunOffline(sourceRunId) {
-  const srcDir = runDir(sourceRunId);
-  if (!exists(srcDir, 'brief.json')) {
-    throw new Error(`Run "${sourceRunId}" does not exist.`);
-  }
-  const srcBrief = readJson(srcDir, 'brief.json');
-  const suffix = Date.now().toString(36).slice(-5);
-  const base = `${sourceRunId}-replay-${suffix}`.slice(0, 64).replace(/-+$/, '');
-  const newDir = ensureDir(runDir(base));
-
-  const newBrief = {
-    ...srcBrief,
-    run_id: base,
-    options: {
-      ...(srcBrief.options || {}),
-      offline: true,
-    },
-    created_at: now(),
-  };
-
-  writeJson(newDir, 'brief.json', newBrief);
-  const spawned = startRunner(base, { offline: true });
-  return { runId: base, brief: newBrief, spawned };
 }
 
 // ---------- log & gates ----------
@@ -407,8 +397,15 @@ export function safeReadLog(dir) {
   }
 }
 
-/** The latest wait_approval gate in log.jsonl that approvals.json does not have yet. */
-export function getPendingGate(log, approvals) {
+export const isErrorEntry = (e) => Boolean(e && (e.level === 'error' || e.step === 'error'));
+
+/**
+ * The latest wait_approval gate in log.jsonl that approvals.json does not have yet.
+ * A run whose latest entry is an error has no pending gate: it failed, and approving would not move it. While a resumed
+ * runner is alive, a trailing error is from before the resume, so the scan looks past it.
+ */
+export function getPendingGate(log, approvals, { runnerRunning = false } = {}) {
+  if (isErrorEntry(log.at(-1)) && !runnerRunning) return null;
   for (let i = log.length - 1; i >= 0; i--) {
     const entry = log[i];
     if (entry.decision === 'done' || entry.decision === 'rejected') return null;
@@ -421,14 +418,50 @@ export function getPendingGate(log, approvals) {
   return null;
 }
 
-export function runStatus(log, runner, pendingGate) {
+/**
+ * Why the runner process died, from the tail of runner.out, when it crashed without logging (an exception outside the
+ * runner's own error handling, e.g. a module that fails to load). null when its last output was a normal state line.
+ */
+export function runnerCrash(dir) {
+  let txt = '';
+  try {
+    const fd = fs.openSync(path.join(dir, 'runner.out'), 'r');
+    try {
+      const size = fs.fstatSync(fd).size;
+      const len = Math.min(size, 8192);
+      const buf = Buffer.alloc(len);
+      fs.readSync(fd, buf, 0, len, size - len);
+      txt = buf.toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return null;
+  }
+  const lines = txt.split('\n').map((l) => l.trimEnd()).filter(Boolean);
+  const tail = [];
+  for (let i = lines.length - 1; i >= 0 && !/^\{"state":/.test(lines[i]); i--) tail.unshift(lines[i]);
+  if (!tail.length) return null;
+  const named = tail.find((l) => /^(?:[A-Z][A-Za-z]*Error\b|Error\b|Uncaught\b)/.test(l.trim()));
+  const stack = tail.some((l) => /^\s+at\s/.test(l));
+  return named ? named.trim().slice(0, 300) : stack ? tail[0].trim().slice(0, 300) : null;
+}
+
+/** done | stopped | error (Failed) | waiting (Needs you) | running | paused. A failed run is never "waiting". */
+export function runStatus(log, runner, pendingGate, crash = null) {
   const last = log.at(-1) || null;
   if (last?.decision === 'done') return 'done';
   if (last?.decision === 'rejected') return 'stopped';
-  if (last?.level === 'error' && !runner.running) return 'error';
+  if (!runner.running && (isErrorEntry(last) || crash)) return 'error';
   if (pendingGate) return 'waiting';
   if (runner.running) return 'running';
   return 'paused';
+}
+
+/** The reason a failed run shows: its last error entry, else the runner's crash line. */
+export function failureReason(log, crash) {
+  const e = [...log].reverse().find(isErrorEntry);
+  return isErrorEntry(log.at(-1)) ? e?.reason || 'The agent stopped on an error.' : crash || e?.reason || null;
 }
 
 // ---------- files ----------
@@ -733,8 +766,9 @@ export function getRunState(runId, { withFiles = true, fresh = false } = {}) {
   const patterns = readRunJson(dir, 'patterns.json', null);
   const aa = readRunJson(dir, 'lab/aa.json', null);
   const runner = getRunnerStatus(dir);
-  const pendingGate = getPendingGate(log, approvals);
-  const status = runStatus(log, runner, pendingGate);
+  const crash = runner.running ? null : runnerCrash(dir);
+  const pendingGate = crash ? null : getPendingGate(log, approvals, { runnerRunning: runner.running });
+  const status = runStatus(log, runner, pendingGate, crash);
 
   const variants = Object.fromEntries(readDirJson(dir, 'variants').filter((v) => v.variant_id).map((v) => [v.variant_id, enrichVariant(v)]));
   const labResults = Object.fromEntries(readDirJson(dir, 'lab', ['aa.json']).filter((r) => r.variant_id).map((r) => [r.variant_id, r]));
@@ -752,6 +786,7 @@ export function getRunState(runId, { withFiles = true, fresh = false } = {}) {
   const shotsDir = path.join(dir, 'lab/shots');
   const labShots = fs.existsSync(shotsDir) ? fs.readdirSync(shotsDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `lab/shots/${f}`) : [];
   const shop = runShop(runId);
+  const registryId = registryShopIdFor(brief);
 
   return {
     run_id: runId,
@@ -776,10 +811,13 @@ export function getRunState(runId, { withFiles = true, fresh = false } = {}) {
     experiment: experiment.run_id === runId ? experiment : null,
     files,
     publish: readRunJson(dir, 'publish.json', null),
+    research: readRunJson(dir, 'research.json', null),
+    error: status === 'error' ? failureReason(log, crash) : null,
     where: runWhere(runId),
     shopUrl: shop.url,
     publicShopUrl: shop.publicUrl,
-    shop: { id: shop.id, name: shop.name },
+    // capability: "full" on a shop of this server (our engine); "analysis" for any other site.
+    shop: { id: shop.id, name: shop.name, registry_id: registryId, capability: registryId ? 'full' : 'analysis' },
   };
 }
 /** Older name kept for callers outside the console. */
@@ -789,18 +827,26 @@ export function getRunSummary(runId) {
   const s = getRunState(runId, { withFiles: false });
   if (!s) return null;
   const current = s.stages.find((x) => x.state === 'waiting') || s.stages.find((x) => ['running', 'failed', 'paused'].includes(x.state)) || [...s.stages].reverse().find((x) => x.state === 'done') || s.stages[0];
+  const w = s.approvals.winner?.approved ? s.approvals.winner.items[0] : null;
+  const go = s.approvals.golive?.approved ? s.approvals.golive : null;
   return {
     run_id: runId,
     brief: s.brief,
     status: s.status,
     pendingGate: s.pendingGate,
+    error: s.error,
     runner: s.runner,
     logCount: s.log.length,
     lastLog: s.log.at(-1) || null,
     approvalsCount: Object.keys(s.approvals).length,
     stage: { key: current.key, label: current.label, state: current.state },
-    stages: s.stages.map(({ key, state }) => ({ key, state })),
+    stages: s.stages.map(({ key, label, state }) => ({ key, label, state })),
     cost: s.cost.total,
+    shop_id: s.shop.registry_id,
+    lucky: Boolean(s.brief.options?.lucky),
+    golive: go ? { arms: Object.keys(go.split || {}).length || go.items.length + 1 } : null,
+    experiment: s.experiment ? { status: s.experiment.status, arms: s.experiment.arms.length } : null,
+    winner: w ? { id: w, name: w === 'control' ? 'Current shop' : s.phases[w]?.title || w, adopt: s.approvals.winner.adopt === true } : null,
   };
 }
 
@@ -873,13 +919,14 @@ export function saveApproval(runId, gate, body) {
     if (items.length === 0) {
       throw new Error('Pick at least one variant to go live, or stop the run.');
     }
+    // The console sends percentages (they sum to 100); any non-negative weights work, the runner and shop normalise them.
     const split = {};
     const rawSplit = body.split && typeof body.split === 'object' ? body.split : {};
-    const ctrlWeight = Number(rawSplit.control ?? 1);
-    split.control = Number.isFinite(ctrlWeight) && ctrlWeight >= 0 ? ctrlWeight : 1;
-    for (const vid of items) {
-      const w = Number(rawSplit[vid] ?? 1);
-      split[vid] = Number.isFinite(w) && w >= 0 ? w : 1;
+    for (const vid of ['control', ...items]) {
+      const raw = rawSplit[vid] ?? 1;
+      const w = Number(raw);
+      if (raw === '' || !Number.isFinite(w) || w < 0) throw new Error(`Traffic for ${vid === 'control' ? 'your current shop' : vid} must be a number of 0 or more.`);
+      split[vid] = w;
     }
     if (!Object.values(split).some((w) => w > 0)) {
       throw new Error('Give at least one arm some traffic.');
@@ -916,6 +963,8 @@ export function saveApproval(runId, gate, body) {
     if (items.length !== 1) {
       throw new Error('Pick one winner: a variant or the current shop.');
     }
+    // "Make it permanent": the runner copies the winning variant into the shop's adopted builtins. Default on.
+    if (items[0] !== 'control') entry.adopt = !(body.adopt === false || body.adopt === 'false' || body.adopt === 'off' || body.adopt === '0');
   }
 
   const approvals = readJson(dir, 'approvals.json', {});

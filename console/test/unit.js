@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'console-unit-'));
 process.env.RUNS_DIR = path.join(tmp, 'runs');
@@ -11,6 +12,11 @@ process.env.CACHE_DIR = path.join(tmp, 'cache');
 process.env.EXPERIMENT_FILE = path.join(tmp, 'experiment.json');
 process.env.STAGES = 'stub';
 process.env.SHOP_VARIANTS_DIR = path.join(tmp, 'shop-variants');
+process.env.HISTORY_DIR = path.join(tmp, 'history');
+process.env.ADOPTED_DIR = path.join(tmp, 'adopted');
+process.env.SPLITPATH_CONNECTIONS_FILE = path.join(tmp, 'config', 'splitpath', 'connections.json');
+process.env.CONSOLE_CACHE_DIR = path.join(tmp, 'console-cache');
+process.env.PUBLISH_VARIANTS = '0';
 
 const { writeJson, readJson, now } = await import('../../lib/contracts.js');
 const { runDir, ensureDir } = await import('../../lib/paths.js');
@@ -18,12 +24,15 @@ const {
   resolveRunFile,
   saveApproval,
   getRunnerStatus,
-  replayRunOffline,
   fetchShopResults,
   buildBrief,
   suggestRunId,
   getPendingGate,
   getRunState,
+  getRunSummary,
+  runStatus,
+  runnerCrash,
+  parsePersonaCount,
   computeCost,
   readPersonas,
   listAllRuns,
@@ -63,6 +72,7 @@ const labResult = (vid, probability, decision, extra = {}) => ({
   created_at: now(),
   ...extra,
 });
+const safeLog = (dir) => fs.readFileSync(path.join(dir, 'log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const log = (dir, entries) =>
   fs.writeFileSync(path.join(dir, 'log.jsonl'), entries.map((e, i) => JSON.stringify({ ts: new Date(Date.UTC(2026, 10, 13, 20, 0, i)).toISOString(), level: 'info', ...e })).join('\n') + '\n');
 
@@ -144,14 +154,25 @@ test('getRunnerStatus respects runner.lock over runner.pid and detects dead pids
 });
 
 test('buildBrief normalises URLs, suggests a run name and rejects bad input', () => {
-  const b = buildBrief({ shop_url: 'www.poteca.ro', known_competitors: '4camping.ro, https://trisport.ro\nrockpoint.ro', persona_count: '100', offline: 'on', price_positioning: 'premium' });
+  const b = buildBrief({ shop_url: 'www.poteca.ro', known_competitors: '4camping.ro, https://trisport.ro\nrockpoint.ro', persona_count: '100', price_positioning: 'premium' });
   assert.equal(b.shop_url, 'https://www.poteca.ro');
   assert.deepEqual(b.known_competitors, ['https://4camping.ro', 'https://trisport.ro', 'https://rockpoint.ro']);
   assert.match(b.run_id, /^poteca-[a-z0-9]{4}$/);
   assert.equal(b.options.persona_count, 100);
-  assert.equal(b.options.offline, true);
+  assert.equal('offline' in b.options, false, 'the console never starts an offline replay');
+  assert.equal('lucky' in b.options, false);
   assert.equal(b.price_positioning, 'premium');
   assert.equal(buildBrief({ shop_url: 'http://localhost:3000' }).options.persona_count, 20);
+  // Shoppers: any whole number 4..100 (brief.schema.json), not just 20/100.
+  assert.equal(buildBrief({ shop_url: 'https://a.ro', persona_count: 12 }).options.persona_count, 12);
+  assert.equal(buildBrief({ shop_url: 'https://a.ro', persona_count: '4' }).options.persona_count, 4);
+  for (const bad of [3, 101, 12.5, 'abc', -1]) assert.throws(() => buildBrief({ shop_url: 'https://a.ro', persona_count: bad }), /whole number from 4 to 100/, String(bad));
+  assert.equal(parsePersonaCount(''), 20);
+  // I'm feeling lucky + a shop picked from the registry
+  const lucky = buildBrief({ shop_url: 'https://lumina.bdycot.com', shop_id: 'lumina', lucky: true });
+  assert.equal(lucky.options.lucky, true);
+  assert.equal(lucky.shop_id, 'lumina');
+  assert.throws(() => buildBrief({ shop_url: 'https://a.ro', shop_id: 'no-such-shop' }), /not a shop on this server/);
   assert.match(suggestRunId('http://a.b', 1), /^a-run-/);
   assert.throws(() => buildBrief({ shop_url: '' }), /shop URL/);
   assert.throws(() => buildBrief({ shop_url: 'https://ok.ro', run_id: 'Bad Name' }), /Run name/);
@@ -299,30 +320,14 @@ test('JSON API: state, approvals, files, design tokens, QR', async () => {
     const qr = await fetch(`${base}/api/qr.svg`);
     assert.match(qr.headers.get('content-type'), /svg/);
     assert.match(await qr.text(), /<svg/);
-    for (const p of ['/', '/runs', '/runs/stage-test', '/runs/stage-test/lab']) assert.equal((await fetch(base + p)).status, 200, p);
+    for (const p of ['/', '/new', '/runs', '/history', '/connections', '/runs/stage-test', '/runs/stage-test/lab', '/runs/stage-test/research']) assert.equal((await fetch(base + p)).status, 200, p);
+    assert.equal((await fetch(`${base}/api/runs/stage-test/replay`, { method: 'POST' })).status, 404, 'no replay route');
     assert.equal((await fetch(`${base}/runs/missing-run`)).status, 404);
     const shell = await (await fetch(`${base}/`)).text();
     assert.ok(!/https?:\/\/(?!localhost)[^"']*\.(css|js|woff2)/.test(shell), 'no CDN assets in the shell');
   } finally {
     await new Promise((r) => srv.close(r));
   }
-});
-
-test('replayRunOffline clones brief with offline=true and spawns runner', async () => {
-  const id = 'replay-src';
-  const dir = ensureDir(runDir(id));
-  writeJson(dir, 'brief.json', brief(id, { known_competitors: ['https://a.test'] }));
-
-  const res = replayRunOffline(id);
-  assert.ok(res.runId.startsWith('replay-src-replay-'));
-  const cloned = readJson(runDir(res.runId), 'brief.json');
-  assert.equal(cloned.options.offline, true);
-  assert.ok(res.spawned.pid > 0);
-
-  await new Promise((r) => setTimeout(r, 800));
-  try {
-    process.kill(res.spawned.pid, 'SIGTERM');
-  } catch {}
 });
 
 test('fetchShopResults reports an unreachable shop instead of throwing', async () => {
@@ -500,4 +505,389 @@ test('variant code: resolves the run shop (Poteca env dir, packs shops/<id>/vari
   } finally {
     await new Promise((r) => srv.close(r));
   }
+});
+
+// ---------- round 3: failed runs, shops, Vercel, split, history, approvals ----------
+const listen = (handler) =>
+  new Promise((r) => {
+    const s = http.createServer(handler);
+    s.listen(0, '127.0.0.1', () => r(s));
+  });
+const close = (s) => new Promise((r) => s.close(r));
+const apiServer = async () => {
+  const s = await new Promise((r) => {
+    const x = createApp().listen(0, '127.0.0.1', () => r(x));
+  });
+  return { s, base: `http://127.0.0.1:${s.address().port}` };
+};
+
+test('a run whose latest log entry is an error is Failed, never "Needs you"; Resume clears it', async () => {
+  const id = 'failed-run';
+  const dir = ensureDir(runDir(id));
+  writeJson(dir, 'brief.json', brief(id));
+  const w = { step: 'approval', decision: 'wait_approval', data: { gate: 'competitors' }, input: { gate: 'competitors' }, reason: 'Waiting for you.' };
+  const err = { step: 'error', decision: 'error', level: 'error', input: {}, reason: 'offline cache miss: openrouter/b386' };
+  // The replay case: the gate was asked, then the run errored. The gate must not count as pending.
+  log(dir, [{ step: 'start', decision: 'start', reason: 'go' }, w, err]);
+  assert.equal(getPendingGate(safeLog(dir), {}), null, 'no pending gate after a trailing error');
+  assert.equal(getPendingGate(safeLog(dir), {}, { runnerRunning: true }), 'competitors', 'a resumed runner still sees its gate');
+  let s = getRunState(id, { fresh: true });
+  assert.equal(s.status, 'error');
+  assert.equal(s.pendingGate, null);
+  assert.equal(s.error, 'offline cache miss: openrouter/b386');
+  const sum = getRunSummary(id);
+  assert.equal(sum.status, 'error');
+  assert.equal(sum.error, 'offline cache miss: openrouter/b386');
+  const { s: srv, base } = await apiServer();
+  try {
+    const runs = await (await fetch(`${base}/api/runs`)).json();
+    assert.ok(!runs.actionRequired.some((a) => a.run_id === id), 'excluded from action required');
+    assert.ok(runs.failed.some((f) => f.run_id === id && /cache miss/.test(f.error)), 'listed as failed with its reason');
+  } finally {
+    await close(srv);
+  }
+  // Resumed (runner alive): running again, and its gate is back once it waits.
+  fs.writeFileSync(path.join(dir, 'runner.lock'), JSON.stringify({ pid: process.pid }));
+  s = getRunState(id, { fresh: true });
+  assert.equal(s.status, 'waiting');
+  assert.equal(s.pendingGate, 'competitors');
+  fs.unlinkSync(path.join(dir, 'runner.lock'));
+  // An error in the middle (the run went on afterwards) does not hide a later gate.
+  log(dir, [err, { ...w, data: { gate: 'patterns' }, input: { gate: 'patterns' } }]);
+  assert.equal(getRunState(id, { fresh: true }).pendingGate, 'patterns');
+  assert.equal(runStatus([err], { running: false }, null), 'error');
+  assert.equal(runStatus([w], { running: false }, 'competitors'), 'waiting');
+});
+
+test('a runner that crashed without logging (runner.out) is Failed with its error line', () => {
+  const id = 'crashed-run';
+  const dir = ensureDir(runDir(id));
+  writeJson(dir, 'brief.json', brief(id));
+  log(dir, [{ step: 'approval', decision: 'wait_approval', data: { gate: 'patterns' }, input: { gate: 'patterns' }, reason: 'w' }]);
+  fs.writeFileSync(path.join(dir, 'runner.out'), '{"state":"waiting","waiting":"patterns"}\nfile:///x/agent/runner/index.js:12\n    throw x;\n\nTypeError: Cannot read properties of undefined (reading \'arms\')\n    at advance (file:///x/agent/runner/index.js:12:5)\n');
+  assert.match(runnerCrash(dir), /^TypeError: Cannot read properties/);
+  const s = getRunState(id, { fresh: true });
+  assert.equal(s.status, 'error');
+  assert.equal(s.pendingGate, null);
+  assert.match(s.error, /TypeError/);
+  // A clean state line last (normal stop, e.g. SIGTERM on deploy) is not a crash.
+  fs.appendFileSync(path.join(dir, 'runner.out'), '{"state":"waiting","waiting":"patterns"}\n');
+  assert.equal(runnerCrash(dir), null);
+  assert.equal(getRunState(id, { fresh: true }).status, 'waiting');
+});
+
+test('shops on this server: health, builtins, adopted, form defaults; a down shop is reported, not thrown', async () => {
+  const { detectShops, checkHealth, registryShopIdFor } = await import('../lib/shop-directory.js');
+  const up = await listen((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(req.url === '/healthz' ? JSON.stringify({ ok: true, variants: ['control'], adopted: ['v-p9-proof'] }) : '{}');
+  });
+  const down = await listen(() => {});
+  const downPort = down.address().port;
+  await close(down); // nothing listens there now
+  const registry = [
+    { id: 'lumina', name: 'Lumina', vertical: 'beauty & skincare', port: up.address().port, pack: 'shops/lumina', public_url: 'https://lumina.example' },
+    { id: 'volt', name: 'Volt', vertical: 'electronics', port: downPort, pack: 'shops/volt', public_url: 'https://volt.example' },
+  ];
+  try {
+    const shops = await detectShops({ shops: registry, fresh: true });
+    const [lu, vo] = shops;
+    assert.equal(lu.health.ok, true);
+    assert.equal(lu.capability, 'full');
+    assert.deepEqual(lu.builtins.map((b) => b.pattern_type).sort(), ['banner', 'popup', 'proof'], 'builtins from shops/lumina/builtins/*/variant.json');
+    assert.ok(lu.adopted.some((a) => a.id === 'v-p9-proof'), 'adopted ids from /healthz');
+    assert.equal(lu.defaults.category, 'cosmetice premium și îngrijirea tenului', 'brief defaults from shops/lumina/shop.json');
+    assert.ok(lu.defaults.known_competitors.length >= 1);
+    assert.equal(lu.defaults.price_positioning, 'premium');
+    assert.equal(lu.thumb, '/api/shops/lumina/thumb');
+    assert.equal(vo.health.ok, false, 'down shop');
+    assert.match(vo.health.error, /Not running|No answer/);
+    assert.ok(vo.builtins.length >= 1, 'a down shop still shows what it has (from disk)');
+    // Non-Splitpath answer is not "running"
+    const odd = await listen((req, res) => res.end('<html>hi</html>'));
+    const h = await checkHealth(`http://127.0.0.1:${odd.address().port}`, { fresh: true });
+    assert.equal(h.ok, false);
+    await close(odd);
+    // Runs belong to a shop by shop_id, else by URL; other URLs are external.
+    assert.equal(registryShopIdFor({ shop_id: 'volt', shop_url: 'https://x.ro' }, registry), 'volt');
+    assert.equal(registryShopIdFor({ shop_url: 'https://lumina.example/' }, registry), 'lumina');
+    assert.equal(registryShopIdFor({ shop_url: `http://127.0.0.1:${registry[0].port}` }, registry), 'lumina');
+    assert.equal(registryShopIdFor({ shop_url: 'https://someone-else.ro' }, registry), null);
+  } finally {
+    await close(up);
+  }
+});
+
+test('Shops page: runs grouped per shop with latest stage, needs-you, failed, live and last winner; external sites analysis-only', async () => {
+  const { shopsPage } = await import('../lib/shops-page.js');
+  const registry = [{ id: 'lumina', name: 'Lumina', vertical: 'beauty', port: 9, pack: 'shops/lumina', public_url: 'https://lumina.example' }];
+  const mk = (run_id, extra) => ({
+    run_id,
+    brief: { shop_url: 'https://lumina.example', created_at: extra.created_at, options: { persona_count: 20 } },
+    status: 'running',
+    pendingGate: null,
+    stage: { key: 'build', label: 'Build', state: 'running' },
+    stages: [{ key: 'discover', label: 'Discover', state: 'done' }],
+    shop_id: 'lumina',
+    golive: null,
+    winner: null,
+    ...extra,
+  });
+  const runs = [
+    mk('lu-3', { created_at: '2026-11-13T12:00:00Z', status: 'waiting', pendingGate: 'golive' }),
+    mk('lu-2', { created_at: '2026-11-13T11:00:00Z', status: 'error', error: 'boom', pendingGate: null }),
+    mk('lu-1', { created_at: '2026-11-13T10:00:00Z', status: 'done', golive: { arms: 3 }, winner: { id: 'v-p1-banner', name: 'Free shipping bar', adopt: true } }),
+    { ...mk('ext-1', { created_at: '2026-11-13T09:00:00Z', shop_id: null }), brief: { shop_url: 'https://my-shop.vercel.app', created_at: '2026-11-13T09:00:00Z', options: {} } },
+  ];
+  const page = await shopsPage({ shops: registry, runs, fetchResults: async () => ({ reachable: true, arms: [{ visitors: 40 }, { visitors: 2 }] }) });
+  const lu = page.shops[0];
+  assert.equal(lu.run_count, 3);
+  assert.equal(lu.latest.run_id, 'lu-3');
+  assert.deepEqual(lu.needs_you, [{ run_id: 'lu-3', gate: 'golive' }]);
+  assert.deepEqual(lu.failed, [{ run_id: 'lu-2', error: 'boom' }]);
+  assert.equal(lu.last_winner.name, 'Free shipping bar');
+  assert.equal(lu.live, null, 'latest run not live yet');
+  assert.equal(page.external.length, 1);
+  assert.equal(page.external[0].capability, 'analysis');
+  assert.equal(page.external[0].name, 'my-shop.vercel.app');
+  const live = await shopsPage({ shops: registry, runs: [runs[2]], fetchResults: async () => ({ reachable: true, arms: [{ visitors: 40 }, { visitors: 2 }] }) });
+  assert.deepEqual({ v: live.shops[0].live.visitors, s: live.shops[0].live.status }, { v: 42, s: 'ended' });
+});
+
+test('Vercel: token checked against a mocked API, stored 0600 outside the repo, never returned or logged; projects listed with production URLs', async () => {
+  const conn = await import('../lib/connections.js');
+  const TOKEN = 'tok_SECRET_abc123456789';
+  const seen = [];
+  const mock = await listen((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    seen.push(`${req.method} ${u.pathname}${u.search}`);
+    res.setHeader('Content-Type', 'application/json');
+    if (req.headers.authorization !== `Bearer ${TOKEN}`) {
+      res.statusCode = 403;
+      return res.end(JSON.stringify({ error: { code: 'forbidden', message: 'Not authorized' } }));
+    }
+    if (u.pathname === '/v2/user') return res.end(JSON.stringify({ user: { id: 'u1', username: 'shopowner', name: 'Shop Owner', email: 'o@example.com' } }));
+    if (u.pathname === '/v10/projects') {
+      if (u.searchParams.get('from') === 'c2')
+        return res.end(JSON.stringify({ projects: [{ id: 'prj_3', name: 'blog', framework: null, updatedAt: 1763000000000, alias: [] }], pagination: { count: 1, next: null } }));
+      return res.end(
+        JSON.stringify({
+          projects: [
+            { id: 'prj_1', name: 'shop-front', framework: 'nextjs', updatedAt: 1763000000000, link: { type: 'github', org: 'me', repo: 'shop' }, alias: [{ domain: 'shop-front.vercel.app', environment: 'production' }, { domain: 'www.myshop.ro', environment: 'production' }, { domain: 'shop-git-dev.vercel.app', environment: 'preview' }] },
+            { id: 'prj_2', name: 'landing', framework: 'vite', updatedAt: 1763000000000 },
+          ],
+          pagination: { count: 2, next: 'c2' },
+        }),
+      );
+    }
+    if (u.pathname === '/v9/projects/prj_2/domains') return res.end(JSON.stringify({ domains: [{ name: 'landing.vercel.app', verified: true, redirect: null }, { name: 'old.landing.ro', verified: true, redirect: 'landing.vercel.app' }], pagination: {} }));
+    if (u.pathname === '/v9/projects/prj_3/domains') return res.end(JSON.stringify({ domains: [], pagination: {} }));
+    res.statusCode = 404;
+    res.end('{}');
+  });
+  process.env.VERCEL_API_URL = `http://127.0.0.1:${mock.address().port}`;
+  const logged = [];
+  const orig = { log: console.log, error: console.error, warn: console.warn };
+  for (const k of Object.keys(orig)) console[k] = (...a) => (logged.push(a.join(' ')), orig[k](...a));
+  const { s: srv, base } = await apiServer();
+  const file = conn.connectionsFile();
+  try {
+    assert.ok(!file.startsWith(ROOT), 'the token file lives outside the repo');
+    assert.deepEqual(await (await fetch(`${base}/api/connections`)).json(), { vercel: { connected: false } });
+    // Wrong token: a plain error, nothing stored
+    const bad = await fetch(`${base}/api/connections/vercel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'wrong_token_12345' }) });
+    assert.equal(bad.status, 401);
+    const badText = await bad.text();
+    assert.match(badText, /did not accept this token/);
+    assert.ok(!badText.includes('wrong_token_12345'));
+    assert.equal(fs.existsSync(file), false);
+    // A cross-site form post (urlencoded) is refused
+    const form = await fetch(`${base}/api/connections/vercel`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `token=${TOKEN}` });
+    assert.equal(form.status, 415);
+    // Connect
+    const ok = await fetch(`${base}/api/connections/vercel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: TOKEN }) });
+    assert.equal(ok.status, 200);
+    const okText = await ok.text();
+    assert.ok(!okText.includes(TOKEN), 'the token is never sent back');
+    assert.equal(JSON.parse(okText).vercel.account.username, 'shopowner');
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600, 'file mode 0600');
+    assert.equal(fs.statSync(path.dirname(file)).mode & 0o077, 0, 'folder not readable by others');
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).vercel.token, TOKEN, 'stored server-side');
+    const pub = await (await fetch(`${base}/api/connections`)).text();
+    assert.ok(!pub.includes(TOKEN) && JSON.parse(pub).vercel.connected);
+    // Projects: production URL from alias (custom domain first), else from the domains endpoint; pagination followed
+    const pr = await fetch(`${base}/api/connections/vercel/projects?fresh=1`);
+    const prText = await pr.text();
+    assert.ok(!prText.includes(TOKEN));
+    const { projects } = JSON.parse(prText);
+    assert.deepEqual(projects.map((p) => [p.name, p.production_url]), [
+      ['shop-front', 'https://www.myshop.ro'],
+      ['landing', 'https://landing.vercel.app'],
+      ['blog', null],
+    ]);
+    assert.equal(projects[0].repo, 'me/shop');
+    assert.ok(seen.some((x) => x.startsWith('GET /v10/projects?limit=100&from=c2')), 'next page requested');
+    assert.ok(seen.some((x) => x.startsWith('GET /v9/projects/prj_2/domains?production=true&verified=true')));
+    // The Shops page lists them as analysis-only external sites
+    const shops = await (await fetch(`${base}/api/shops`)).json();
+    const ext = shops.external.find((e) => e.source === 'vercel' && e.name === 'shop-front');
+    assert.equal(ext.capability, 'analysis');
+    assert.equal(ext.public_url, 'https://www.myshop.ro');
+    // Disconnect deletes the token
+    const del = await (await fetch(`${base}/api/connections/vercel`, { method: 'DELETE' })).json();
+    assert.equal(del.vercel.connected, false);
+    assert.equal(fs.existsSync(file), false);
+    assert.equal((await fetch(`${base}/api/connections/vercel/projects`)).status, 409);
+    assert.ok(!logged.some((l) => l.includes(TOKEN)), 'the token never reaches a log');
+    // A connections file inside the repo is refused
+    process.env.SPLITPATH_CONNECTIONS_FILE = path.join(ROOT, 'connections.json');
+    await assert.rejects(conn.connectVercel({ token: TOKEN }), /outside the repository/);
+    assert.equal(fs.existsSync(path.join(ROOT, 'connections.json')), false);
+  } finally {
+    process.env.SPLITPATH_CONNECTIONS_FILE = file;
+    Object.assign(console, orig);
+    delete process.env.VERCEL_API_URL;
+    await close(srv);
+    await close(mock);
+  }
+});
+
+test('traffic split as percentages: always 100, proportional rebalance, locks, add/remove arms, split evenly', async () => {
+  const sp = await import('../public/js/split.js');
+  const ids = ['control', 'a', 'b'];
+  const even = sp.evenSplit(ids);
+  assert.deepEqual(even, { control: 34, a: 33, b: 33 });
+  let r = sp.rebalance(ids, even, {}, 'control', 50);
+  assert.deepEqual(r.split, { control: 50, a: 25, b: 25 }, 'others share the rest in proportion');
+  r = sp.rebalance(ids, r.split, { control: true }, 'a', 30);
+  assert.deepEqual(r.split, { control: 50, a: 30, b: 20 }, 'locked control keeps 50');
+  assert.ok(sp.isValidSplit(ids, r.split));
+  // Proportional: 60/30/10, set control to 40 -> 60 left in 3:1
+  assert.deepEqual(sp.rebalance(ids, { control: 60, a: 30, b: 10 }, {}, 'control', 40).split, { control: 40, a: 45, b: 15 });
+  // Typed value capped by locks; everything else locked -> value forced
+  const capped = sp.rebalance(ids, { control: 50, a: 30, b: 20 }, { control: true }, 'a', 90);
+  assert.deepEqual(capped.split, { control: 50, a: 50, b: 0 });
+  assert.equal(capped.capped, true);
+  const forced = sp.rebalance(ids, { control: 50, a: 30, b: 20 }, { control: true, b: true }, 'a', 90);
+  assert.deepEqual(forced.split, { control: 50, a: 30, b: 20 });
+  // Out-of-range input is clamped
+  assert.deepEqual(sp.rebalance(ids, even, {}, 'a', 250).split, { control: 0, a: 100, b: 0 });
+  assert.deepEqual(sp.rebalance(ids, even, {}, 'a', -5).split.a, 0);
+  // Rounding always lands on exactly 100
+  for (let v = 0; v <= 100; v += 7) {
+    const x = sp.rebalance(['control', 'a', 'b', 'c'], { control: 25, a: 25, b: 25, c: 25 }, {}, 'b', v).split;
+    assert.equal(Object.values(x).reduce((s, n) => s + n, 0), 100, `v=${v}`);
+  }
+  // Add / remove arms
+  assert.deepEqual(sp.addArm(['control', 'a'], { control: 50, a: 50 }, {}, 'b'), { control: 34, a: 33, b: 33 });
+  assert.deepEqual(sp.removeArm(ids, { control: 50, a: 30, b: 20 }, { control: true }, 'b'), { control: 50, a: 50 });
+  assert.deepEqual(sp.removeArm(ids, { control: 50, a: 30, b: 20 }, {}, 'a'), { control: 71, b: 29 });
+  assert.equal(sp.isValidSplit(ids, { control: 50, a: 30, b: 10 }), false, 'must add up to 100');
+  assert.equal(sp.splitSentence(ids, { control: 50, a: 30, b: 20 }, (id) => id), 'Out of every 100 visitors, 50 see control, 30 see a and 20 see b.');
+});
+
+test('saveApproval stores go-live percentages as weights and the winner\'s "Make it permanent"', () => {
+  const id = 'pct-run';
+  const dir = ensureDir(runDir(id));
+  writeJson(dir, 'brief.json', brief(id));
+  const a = saveApproval(id, 'golive', { approved: true, items: ['v-p1-banner', 'v-p2-popup'], split: { control: 50, 'v-p1-banner': 30, 'v-p2-popup': 20 } });
+  assert.deepEqual(a.golive.split, { control: 50, 'v-p1-banner': 30, 'v-p2-popup': 20 });
+  assert.throws(() => saveApproval(id, 'golive', { approved: true, items: ['v-p1-banner'], split: { control: -1, 'v-p1-banner': 101 } }), /0 or more/);
+  assert.equal(saveApproval(id, 'winner', { approved: true, items: ['v-p1-banner'] }).winner.adopt, true, 'default on');
+  assert.equal(saveApproval(id, 'winner', { approved: true, items: ['v-p1-banner'], adopt: false }).winner.adopt, false);
+  assert.equal('adopt' in saveApproval(id, 'winner', { approved: true, items: ['control'], adopt: true }).winner, false, 'nothing to adopt for control');
+  assert.deepEqual(readJson(dir, 'approvals.json').golive.split, { control: 50, 'v-p1-banner': 30, 'v-p2-popup': 20 });
+});
+
+test('cost estimate per shopper count', async () => {
+  const { estimate, shoppersValue } = await import('../public/js/estimate.js');
+  const e = estimate(20);
+  assert.equal(e.votes.toFixed(3), '0.018');
+  assert.deepEqual(e.perVariant.map((x) => x.toFixed(3)), ['0.268', '0.468']);
+  assert.deepEqual(e.total.map((x) => x.toFixed(3)), ['1.090', '1.890'], '4 variants + the A/A check');
+  assert.equal(e.voteSeconds, 15);
+  assert.equal(estimate(100).voteSeconds, 65);
+  assert.equal(estimate(3), null);
+  assert.equal(shoppersValue('12'), 12);
+  assert.equal(shoppersValue(101), null);
+});
+
+test('History page data: timeline per run and an Ideas table per pattern_key with outcomes', async () => {
+  const { appendHistory } = await import('../../lib/history.js');
+  const { historyPage, buildHistoryView } = await import('../lib/history-view.js');
+  const shop = 'lumina';
+  const H = (run_id, event, extra = {}) => appendHistory(shop, { run_id, event, ...extra });
+  // Run 1: banner wins and is adopted; popup lost live; carousel dropped in the lab
+  H('h-1', 'run_started', { data: { shop_url: 'https://lumina.bdycot.com', lucky: false } });
+  H('h-1', 'patterns_proposed', { data: { patterns: [
+    { key: 'banner@home', id: 'p1', title: 'Free shipping bar', rank: 1, score: 0.9, origin: 'niche' },
+    { key: 'popup@home', id: 'p2', title: 'Welcome popup', rank: 2, score: 0.8, origin: 'cross_niche' },
+    { key: 'carousel@product', id: 'p3', title: 'Product carousel', rank: 3, score: 0.7, origin: 'niche' },
+    { key: 'proof@product', id: 'p4', title: 'Ratings', rank: 4, score: 0.6, origin: 'research' },
+  ] } });
+  H('h-1', 'patterns_selected', { data: { keys: ['banner@home', 'popup@home', 'carousel@product'] } });
+  for (const [vid, key, title, p, d] of [['v-p1-banner', 'banner@home', 'Free shipping bar', 0.91, 'promote'], ['v-p2-popup', 'popup@home', 'Welcome popup', 0.84, 'promote'], ['v-p3-carousel', 'carousel@product', 'Product carousel', 0.12, 'drop']]) {
+    H('h-1', 'variant_built', { pattern_key: key, variant_id: vid, title, data: { status: 'verified', revision: 0, attempts: 1 } });
+    H('h-1', 'lab_scored', { pattern_key: key, variant_id: vid, title, data: { probability: p, decision: d, revision: 0, persona_count: 20 } });
+  }
+  H('h-1', 'went_live', { data: { arms: [{ variant_id: 'control', weight: 50 }, { variant_id: 'v-p1-banner', weight: 30 }, { variant_id: 'v-p2-popup', weight: 20 }] } });
+  H('h-1', 'live_final', { data: { arms: [{ variant_id: 'control', visitors: 100, add_to_cart: 10, rate: 0.1 }, { variant_id: 'v-p1-banner', visitors: 60, add_to_cart: 9, rate: 0.15 }, { variant_id: 'v-p2-popup', visitors: 40, add_to_cart: 3, rate: 0.075 }] } });
+  H('h-1', 'winner', { variant_id: 'v-p1-banner', data: { winner: 'v-p1-banner', adopt: true } });
+  H('h-1', 'adopted', { pattern_key: 'banner@home', variant_id: 'v-p1-banner', title: 'Free shipping bar', data: { builtin_dir: 'shops/lumina/runtime/adopted/v-p1-banner' } });
+  // Run 2 (later, lucky): only proposed so far
+  H('h-2', 'run_started', { data: { shop_url: 'https://lumina.bdycot.com', lucky: true } });
+  H('h-2', 'patterns_proposed', { data: { patterns: [{ key: 'proof@product', id: 'p1', title: 'Ratings', rank: 1, score: 0.8, origin: 'research' }] } });
+
+  const h = historyPage(shop);
+  assert.equal(h.github_url, 'https://github.com/NaN-1337/ui-path-future-forward-hackathon-2026/tree/history/lumina');
+  assert.deepEqual(h.runs.map((r) => r.run_id), ['h-2', 'h-1'], 'newest first');
+  const r1 = h.runs[1];
+  assert.equal(r1.stage, 'adopted');
+  assert.deepEqual(r1.picked.map((p) => p.title), ['Free shipping bar', 'Welcome popup', 'Product carousel']);
+  assert.equal(r1.lab.length, 3);
+  assert.deepEqual(r1.went_live.arms.map((a) => [a.name, a.weight]), [['Current shop', 50], ['Free shipping bar', 30], ['Welcome popup', 20]]);
+  assert.equal(r1.final.arms[1].rate, 0.15);
+  assert.deepEqual([r1.winner.name, r1.winner.adopt], ['Free shipping bar', true]);
+  assert.equal(r1.adopted[0].title, 'Free shipping bar');
+  assert.equal(h.runs[0].lucky, true);
+  const by = Object.fromEntries(h.ideas.map((i) => [i.key, i]));
+  assert.equal(by['banner@home'].outcome, 'adopted');
+  assert.equal(by['banner@home'].label, 'Adopted');
+  assert.equal(by['banner@home'].best_probability, 0.91);
+  assert.equal(by['banner@home'].live_rate_lift, 0.05);
+  assert.equal(by['popup@home'].outcome, 'lost_live');
+  assert.equal(by['popup@home'].label, 'Lost live');
+  assert.equal(by['carousel@product'].outcome, 'dropped');
+  assert.equal(by['proof@product'].outcome, 'proposed_only');
+  assert.equal(by['proof@product'].label, 'Suggested only');
+  assert.equal(by['proof@product'].times_proposed, 2);
+  assert.equal(h.ideas[0].key, 'banner@home', 'adopted ideas first');
+  assert.deepEqual(h.totals, { runs: 2, ideas: 4, adopted: 1, won_live: 0, lost_live: 1, tested: 3 });
+  assert.equal(buildHistoryView('x', [], {}).runs.length, 0);
+  const { s: srv, base } = await apiServer();
+  try {
+    const api = await (await fetch(`${base}/api/history/lumina`)).json();
+    assert.equal(api.shop.name, 'Lumina');
+    assert.equal(api.ideas.length, 4);
+    const idx = await (await fetch(`${base}/api/history`)).json();
+    assert.ok(idx.shops.find((s) => s.id === 'lumina').has_history);
+    assert.equal((await fetch(`${base}/api/history/..%2Fetc`)).status, 400);
+  } finally {
+    await close(srv);
+  }
+});
+
+test('run state carries research.json and whether the shop is on this server', () => {
+  const id = 'lucky-state';
+  const dir = ensureDir(runDir(id));
+  writeJson(dir, 'brief.json', brief(id, { shop_url: 'https://lumina.bdycot.com', shop_id: 'lumina', options: { persona_count: 12, max_revise_rounds: 1, lucky: true } }));
+  const research = { generated_at: now(), findings: [{ id: 'r1', practice: 'Show ratings', pattern_type: 'proof', pages: ['product'], claim: 'c', strength: 'strong', sources: [{ title: 't', url: 'https://example.org/a' }] }] };
+  writeJson(dir, 'research.json', research);
+  const s = getRunState(id, { fresh: true });
+  assert.equal(s.research.findings[0].id, 'r1');
+  assert.deepEqual([s.shop.registry_id, s.shop.capability], ['lumina', 'full']);
+  const ext = 'ext-state';
+  writeJson(ensureDir(runDir(ext)), 'brief.json', brief(ext, { shop_url: 'https://someone.vercel.app' }));
+  assert.equal(getRunState(ext, { fresh: true }).shop.capability, 'analysis');
+  assert.equal(getRunSummary(id).lucky, true);
 });

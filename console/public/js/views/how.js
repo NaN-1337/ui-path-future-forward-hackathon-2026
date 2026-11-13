@@ -134,7 +134,7 @@ function stepRows(run, S) {
     {
       key: 'winner',
       name: 'Winner',
-      text: 'Every visitor now sees the version you picked. The run’s files stay, so you can replay it later with the network off.',
+      text: 'Every visitor now sees the version you picked. Turn on “Make it permanent” and it becomes part of your shop; future runs know it’s there. The run’s files stay, so you can inspect every decision later.',
       tools: [],
       nums: winner ? [`${variantName(run, winner)} won`, cost.total > 0 ? `total LLM spend ${money(cost.total)}` : null] : null,
       files: ['approvals.json', 'log.jsonl'],
@@ -178,7 +178,7 @@ function where(run) {
     <div class="where__col">
       <h3 class="h4">${ICONS.file}Run files</h3>
       <p><code>${esc(runDir)}/</code> on the server.</p>
-      <p class="muted small">Every step reads and writes here: brief, competitors, captures, patterns, variants, lab results, your approvals and the log. That is why any step can be rerun, and a whole run replayed offline.</p>
+      <p class="muted small">Every step reads and writes here: brief, competitors, captures, patterns, variants, lab results, your approvals and the log. That is why any step can be rerun from what is on disk.</p>
       ${run ? `<a class="link" href="/runs/${encodeURIComponent(run.run_id)}/log" data-nav>Browse ${num(run.files.length)} files</a>` : ''}
     </div>
     <div class="where__col">

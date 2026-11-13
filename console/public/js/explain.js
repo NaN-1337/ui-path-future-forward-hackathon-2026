@@ -111,7 +111,7 @@ export const TOPICS = {
         how: [['OpenRouter', 'every model call goes through it and reports its price']],
         read: [
           `Elapsed: time since the run started (${dateTime(run.startedAt)}). It stops when the run ends.`,
-          `LLM spend ${money(c.total)}: finding shops ${money(c.discovery)}, patterns ${money(c.patterns)}, building ${money(c.build)}, lab ${money(c.lab)}. Answers come from a cache on reruns, so a replay costs $0.`,
+          `LLM spend ${money(c.total)}: finding shops ${money(c.discovery)}, patterns ${money(c.patterns)}, building ${money(c.build)}, lab ${money(c.lab)}. Answers are cached, so asking the same question again costs nothing.`,
           `Shoppers: ${n} synthetic shoppers, each one ${named(m.lab, DEFAULT_MODELS.lab)} call per comparison. 20 is quick and cheap; 100 is for the final run.`,
         ],
         files: filesThat(run, ['brief.json', 'log.jsonl', /^variants\/[^/]+\.json$/, /^lab\/v-[^/]+\.json$/]),
@@ -439,7 +439,7 @@ export const TOPICS = {
     label: 'run files',
     card: (run) => ({
       title: 'Run files',
-      what: 'Everything this run produced, as plain files. Any step can be rerun or replayed from them, with no network.',
+      what: 'Everything this run produced, as plain files. Any step can be rerun from them.',
       how: [['Every step', 'reads and writes runs/<run>/ through lib/contracts.js, checked against a JSON schema']],
       read: ['Click a file to open it here. Open raw shows the file as it is on disk.'],
       files: filesThat(run, ['brief.json', 'approvals.json']),

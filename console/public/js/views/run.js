@@ -1,19 +1,20 @@
 // App chrome (sidebar, top bar) and the run page: header, pipeline, "your turn" banner, the selected stage view, activity rail.
 import { esc, attr } from '../dom.js';
-import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, ICONS, num, pixels, variantName } from '../ui.js';
+import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, ICONS, num, pixels, variantName, chip } from '../ui.js';
 import { renderCompetitors, renderCapture, renderPatterns, renderVariants } from './stages.js';
 import { renderLab } from './lab.js';
 import { renderLive } from './live.js';
 import { renderRail, renderLogView } from './feed.js';
+import { renderResearch } from './research.js';
 import { xp } from '../explain.js';
 
 const HELP = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><rect x="7.25" y="10.8" width="1.5" height="1.5" fill="currentColor"/></svg>`;
-const REFRESH = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>`;
 
 export const RUN_VIEWS = [
   ['competitors', 'Competitors', 'discover'],
   ['capture', 'Captures', 'capture'],
   ['patterns', 'Patterns', 'patterns'],
+  ['research', 'Research', null],
   ['variants', 'Variants', 'build'],
   ['lab', 'Lab', 'lab'],
   ['live', 'Live test', 'live'],
@@ -44,18 +45,23 @@ export function renderSidebar(S) {
       <span class="brand__name">${esc(S.config.product)}</span>
     </a>
     <nav class="nav">
-      ${item('/', 'Overview', r.name === 'overview')}
-      ${item('/runs', 'Runs', r.name === 'runs')}
-      ${item(`/how${run ? `?run=${encodeURIComponent(run.run_id)}` : ''}`, 'How it works', r.name === 'how')}
+      ${item('/', 'Shops', r.name === 'shops', ICONS.shop)}
+      ${item('/new', 'New run', r.name === 'new', ICONS.plus)}
+      ${item('/runs', 'Runs', r.name === 'runs', ICONS.activity)}
+      ${item(`/history${S.ui.historyShop ? `?shop=${encodeURIComponent(S.ui.historyShop)}` : ''}`, 'History', r.name === 'history', ICONS.history)}
+      ${item('/connections', 'Connections', r.name === 'connections', ICONS.plug)}
+      ${item(`/how${run ? `?run=${encodeURIComponent(run.run_id)}` : ''}`, 'How it works', r.name === 'how', ICONS.file)}
     </nav>
     ${
       run
         ? `<div class="nav__run">
             <p class="nav__run-label"><span>${esc(host(run.brief.shop_url))}</span><span class="nav__run-id">${esc(run.run_id)}</span></p>
             <nav class="nav nav--run" aria-label="This run">
-              ${RUN_VIEWS.map(([v, label, stage]) =>
-                item(`/runs/${encodeURIComponent(run.run_id)}/${v}`, label, view === v, stage ? statusIcon(stageState(stage === 'live' && stageState('winner') === 'waiting' ? 'winner' : stage), { size: 'xs' }) : ICONS.activity),
-              ).join('')}
+              ${RUN_VIEWS.filter(([v]) => v !== 'research' || run.research)
+                .map(([v, label, stage]) =>
+                  item(`/runs/${encodeURIComponent(run.run_id)}/${v}`, label, view === v, stage ? statusIcon(stageState(stage === 'live' && stageState('winner') === 'waiting' ? 'winner' : stage), { size: 'xs' }) : v === 'research' ? ICONS.research : ICONS.activity),
+                )
+                .join('')}
             </nav>
           </div>`
         : ''
@@ -84,7 +90,6 @@ export function renderTopbar(S) {
     </label>
     <div class="topbar__right">
       <button type="button" class="xp-toggle${S.ui.explain ? ' is-on' : ''}" data-action="toggle-explain" aria-pressed="${S.ui.explain}" title="Explain what each part of the screen is (press ?)">${HELP}<span>Explain</span><kbd>?</kbd></button>
-      <button type="button" class="icon-btn topbar__refresh${S.ui.refreshing ? ' is-busy' : ''}" data-action="refresh" aria-label="Refresh now" title="Refresh now: read everything again from disk, skipping every cache"${attr('disabled', S.ui.refreshing)}>${REFRESH}</button>
       ${
         actions.length
           ? `<a class="attn" href="/runs/${encodeURIComponent(first.run_id)}?approve=${first.gate}" data-nav title="${actions.map((a) => `${a.run_id}: ${GATE_COPY[a.gate].title}`).join('\n')}">
@@ -101,10 +106,16 @@ function nowLine(run, S) {
   const last = run.log.at(-1);
   if (run.status === 'done') {
     const w = run.approvals.winner?.items?.[0];
-    return ['done', `Finished. ${w ? `${variantName(run, w)} won, and every visitor now sees it.` : 'Your experiment is complete.'}`];
+    const adopted = run.log.some((e) => e.decision === 'adopted' && e.variant_id === w);
+    const failedAdopt = run.log.find((e) => e.decision === 'adopt_failed' && e.variant_id === w);
+    if (!w) return ['done', 'Finished. Your experiment is complete.'];
+    if (w === 'control') return ['done', 'Finished. You kept your current shop; the variants are switched off.'];
+    if (adopted) return ['done', `Finished. ${variantName(run, w)} won and is now a permanent part of your shop. Future runs know it’s there.`];
+    if (failedAdopt) return ['done', `Finished. ${variantName(run, w)} won, but it could not be made permanent: ${failedAdopt.reason}`];
+    return ['done', `Finished. ${variantName(run, w)} won, and every visitor now sees it.`];
   }
   if (run.status === 'stopped') return ['stopped', 'You stopped this run. Its files stay here for review.'];
-  if (run.status === 'error') return ['failed', `The agent hit an error: ${last?.reason || 'see the log'}`];
+  if (run.status === 'error') return ['failed', `Failed. ${run.error || last?.reason || 'See the agent log.'} Resume to try this step again.`];
   if (run.status === 'paused') return ['paused', 'The agent is not running right now. Resume it to pick up where it left off.'];
   if (run.advancing) return ['running', 'Got your approval. The agent is picking it up…'];
   if (st('discover') === 'running') return ['running', 'Looking for shops like yours…'];
@@ -166,6 +177,8 @@ function runHeader(run, view, ui) {
     <div class="runhead__title">
       <h1 class="h1">${esc(host(b.shop_url))}</h1>
       ${statusPill(run.status, 'run-status-badge')}
+      ${run.shop?.capability === 'analysis' ? chip('Analysis only', 'neutral', ' title="Not a shop on this server: build and live test need the Splitpath snippet."') : ''}
+      ${b.options?.lucky ? chip('Feeling lucky', 'research', ' title="Also learns from top shops in other niches and from published research"') : ''}
     </div>
     <div class="stats-wrap">${xp('metrics', { corner: true })}<dl class="stats">
       <div><dt>Run</dt><dd>${esc(run.run_id)}</dd></div>
@@ -173,11 +186,10 @@ function runHeader(run, view, ui) {
       <div><dt>Elapsed</dt><dd data-elapsed-from="${esc(run.startedAt)}"${run.endedAt ? ` data-elapsed-to="${esc(run.endedAt)}"` : ''}>${duration((run.endedAt ? new Date(run.endedAt) : new Date()) - new Date(run.startedAt))}</dd></div>
       <div title="Discovery ${money(run.cost.discovery)}, building ${money(run.cost.build)}, lab ${money(run.cost.lab)}"><dt>LLM spend</dt><dd>${money(run.cost.total)}</dd></div>
       <div><dt>Shoppers</dt><dd>${b.options?.persona_count || 20}</dd></div>
-      ${b.options?.offline ? '<div><dt>Mode</dt><dd>Offline replay</dd></div>' : ''}
+
     </dl></div>
     <div class="runhead__actions">
       ${run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : ''}
-      <button type="button" class="btn btn--ghost btn--sm" data-action="replay" data-run="${esc(run.run_id)}" title="Start a copy of this run that uses only cached pages and answers">${ICONS.replay}Replay offline</button>
       ${view !== 'log' ? `<button type="button" class="btn btn--quiet btn--sm rail-toggle" data-action="toggle-rail" aria-pressed="${!ui.railHidden}">${ICONS.activity}${ui.railHidden ? 'Show activity' : 'Hide activity'}</button>` : ''}
     </div>
   </header>`;
@@ -198,6 +210,8 @@ export function renderRunPage(S) {
         ? renderCapture(run)
         : view === 'patterns'
           ? renderPatterns(run, S.ui)
+          : view === 'research'
+            ? renderResearch(run)
           : view === 'variants'
             ? renderVariants(run, S.ui, S)
             : view === 'lab'

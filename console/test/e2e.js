@@ -1,13 +1,16 @@
 // Console end-to-end test (Playwright). Starts its own console on CONSOLE_PORT (default 4741) with a temp RUNS_DIR,
-// STAGES=stub and a temp EXPERIMENT_FILE, plus a mock shop results API, then:
-//   1. creates a run from the "Connect your shop" card,
+// STAGES=stub and a temp EXPERIMENT_FILE, a mock shop (results API, /healthz, a home page) and a mock Vercel API, then:
+//   0. the Shops page (registry shops with health and thumbnails); a shop's "New run" prefills the form;
+//   1. picks Poteca from "Shops on this server", sets 12 shoppers with the stepper, starts an "I'm feeling lucky" run,
 //   2. completes all four approvals through the approval panels until the run is done,
 //   3. screenshots every view at 1440x900 into console/test/shots/,
 //   4. if a real sample run is available (SAMPLE_RUN_DIR, default runs/int-1 in this or the main checkout),
 //      copies it into the temp RUNS_DIR (read-only source) and screenshots its competitors, captures, patterns,
 //      variant detail, lab and go-live approval. That copy is never approved and its runner is never started.
 //   5. explain mode (toggle, numbered callouts, a card whose run file opens), How it works, live-number wording,
-//      Done within 2 s of approving the winner, the manual no-cache refresh;
+//      go-live at 50/30/20 percent, "Make it permanent" on the winner, Done within 2 s, "Reload data" (no-cache);
+//   5b. History (the run's ledger), Connections (mock Vercel: connect, projects, token never in the page), Shops again;
+//   5c. a copy of the lucky fixture run (runs/patterns-lucky-history): inspiration sites, Research view, pattern origins;
 //   6. on a copy of the deployed run prod-e2e-202611132215 (PROD_RUN_DIR) with its variant folders copied into a
 //      temp SHOP_VARIANTS_DIR: the variant Code tab and its GitHub links, and the screenshot gallery
 //      (← / →, arrow buttons, click halves, zoom, Esc, swipe on a touch screen).
@@ -48,6 +51,10 @@ const PROD_ID = 'prod-e2e-202611132215';
 const PROD_RUN_DIR = [process.env.PROD_RUN_DIR, path.join(ROOT, 'runs', PROD_ID), mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'runs', PROD_ID)].find(
   (d) => d && fs.existsSync(path.join(d, 'publish.json')),
 );
+// Lucky-mode fixture (hand-written test data: inspiration site, research.json, origins, history). Copied, never started.
+const LUCKY_ID = 'patterns-lucky-history';
+const LUCKY_RUN_DIR = [process.env.LUCKY_RUN_DIR, path.join(ROOT, 'runs', LUCKY_ID), mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'runs', LUCKY_ID)].find((d) => d && fs.existsSync(path.join(d, 'research.json')));
+const VERCEL_TOKEN = 'e2e_vercel_token_7f3a9c21';
 const PROD_VARIANTS_DIR = [process.env.PROD_VARIANTS_DIR, mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'shop/variants'), path.join(ROOT, 'shop/variants')].find(
   (d) => d && PROD_RUN_DIR && fs.readdirSync(path.join(PROD_RUN_DIR, 'variants')).some((f) => f.endsWith('.json') && fs.existsSync(path.join(d, f.replace(/\.json$/, ''), 'variant.json'))),
 );
@@ -72,6 +79,14 @@ const FAKE = [
 function startMockShop(expFile) {
   const srv = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/healthz') {
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(JSON.stringify({ ok: true, variants: ['control'], adopted: [] }));
+    }
+    if (url.pathname === '/') {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.end('<!doctype html><title>Mock shop</title><body style="margin:0;font:32px sans-serif;background:#efe9df"><header style="background:#1f3b2d;color:#fff;padding:18px 32px">Mock shop for the console test</header><main style="padding:48px 32px"><h1>Trail shoes</h1><button id="add-to-cart">Add to cart</button></main></body>');
+    }
     res.setHeader('Content-Type', 'application/json');
     if (url.pathname !== '/api/results') return res.end('{}');
     let exp = null;
@@ -90,6 +105,33 @@ function startMockShop(expFile) {
     res.end(JSON.stringify({ arms, metric: 'add_to_cart', updated_at: new Date().toISOString() }));
   });
   return new Promise((resolve) => srv.listen(SHOP_PORT, '127.0.0.1', () => resolve(srv)));
+}
+
+// ---------- mock Vercel REST API (GET /v2/user, /v10/projects, /v9/projects/:id/domains) ----------
+function startMockVercel(port) {
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    res.setHeader('Content-Type', 'application/json');
+    if (req.headers.authorization !== `Bearer ${VERCEL_TOKEN}`) {
+      res.statusCode = 403;
+      return res.end(JSON.stringify({ error: { code: 'forbidden', message: 'Not authorized' } }));
+    }
+    if (u.pathname === '/v2/user') return res.end(JSON.stringify({ user: { id: 'u1', username: 'demo-owner', name: 'Demo Owner' } }));
+    if (u.pathname === '/v10/projects')
+      return res.end(
+        JSON.stringify({
+          projects: [
+            { id: 'prj_shop', name: 'my-shop', framework: 'nextjs', updatedAt: Date.now() - 3600e3, link: { org: 'demo', repo: 'my-shop' }, alias: [{ domain: 'my-shop.vercel.app', environment: 'production' }, { domain: 'www.my-shop.example', environment: 'production' }] },
+            { id: 'prj_blog', name: 'shop-blog', framework: 'astro', updatedAt: Date.now() - 86400e3 },
+          ],
+          pagination: { count: 2, next: null },
+        }),
+      );
+    if (u.pathname === '/v9/projects/prj_blog/domains') return res.end(JSON.stringify({ domains: [{ name: 'shop-blog.vercel.app', verified: true }], pagination: {} }));
+    res.statusCode = 404;
+    res.end('{}');
+  });
+  return new Promise((resolve) => srv.listen(port, '127.0.0.1', () => resolve(srv)));
 }
 
 async function waitForServer(timeoutMs = 10000) {
@@ -154,6 +196,12 @@ async function main() {
   } else {
     console.log(`No ${PROD_ID} run found; skipping the Code tab and gallery checks on real data.`);
   }
+  if (LUCKY_RUN_DIR) {
+    fs.cpSync(LUCKY_RUN_DIR, path.join(runsDir, LUCKY_ID), { recursive: true, filter: (src) => !/runner\.(lock|pid)$/.test(src) });
+    console.log(`Lucky fixture run copied (read-only source): ${LUCKY_RUN_DIR}`);
+  } else {
+    console.log('No lucky fixture run found; skipping the inspiration / Research screenshots.');
+  }
   if (SAMPLE_RUN_DIR) {
     fs.cpSync(SAMPLE_RUN_DIR, path.join(runsDir, sampleId), {
       recursive: true,
@@ -165,6 +213,11 @@ async function main() {
   }
 
   const shop = await startMockShop(expFile);
+  const VERCEL_PORT = SHOP_PORT + 1;
+  if ([3000, 3100].includes(VERCEL_PORT) || (VERCEL_PORT >= 3000 && VERCEL_PORT <= 3005)) throw new Error('Mock Vercel must not use a deployed port');
+  const vercel = await startMockVercel(VERCEL_PORT);
+  const adoptedDir = path.join(tmpRoot, 'adopted');
+  const connFile = path.join(tmpRoot, 'config', 'splitpath', 'connections.json');
   const serverProc = spawn(process.execPath, [path.join(ROOT, 'console/server.js')], {
     cwd: ROOT,
     env: {
@@ -172,6 +225,12 @@ async function main() {
       CONSOLE_PORT: String(PORT),
       RUNS_DIR: runsDir,
       CACHE_DIR: path.join(tmpRoot, 'cache'),
+      CONSOLE_CACHE_DIR: path.join(tmpRoot, 'console-cache'),
+      HISTORY_DIR: path.join(tmpRoot, 'history'),
+      ADOPTED_DIR: adoptedDir,
+      PUBLISH_VARIANTS: '0', // never push the test's history or variants to GitHub
+      SPLITPATH_CONNECTIONS_FILE: connFile,
+      VERCEL_API_URL: `http://127.0.0.1:${VERCEL_PORT}`,
       STAGES: 'stub',
       EXPERIMENT_FILE: expFile,
       SHOP_URL: `http://127.0.0.1:${SHOP_PORT}`,
@@ -197,20 +256,66 @@ async function main() {
       if (!u.startsWith(BASE_URL) && !u.startsWith('data:')) problems.push(`external request: ${u}`);
     });
 
-    // 1. Overview: connect your shop
+    // 0. Shops (the landing page): every registry shop with health and a live thumbnail
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
-    await page.fill('#shop_url', 'poteca-demo.ro');
-    await shot(page, '01-overview');
-    await page.click('.disclosure > summary');
-    await page.fill('#category', 'trail running shoes');
+    await page.waitForSelector('.shoprow[data-shop="poteca"] .health--ok', { timeout: 15000 });
+    const rows = await page.locator('.shoprow[data-shop]').count();
+    assert.ok(rows >= 6, `Shops page lists the registry shops, got ${rows}`);
+    assert.ok((await page.locator('.shoprow[data-shop="poteca"]').innerText()).includes('Full loop'));
+    assert.equal(await page.locator('.topbar__refresh, [data-action="refresh"]').count(), 0, 'No "Refresh now" in the top bar');
+    await page.waitForFunction(() => [...document.querySelectorAll('.shoprow .thumb img')].some((i) => i.complete && i.naturalWidth > 0), null, { timeout: 30000 });
+    const thumb = await fetch(`${BASE_URL}/api/shops/poteca/thumb`);
+    assert.equal(thumb.status, 200);
+    assert.match(thumb.headers.get('content-type'), /image\/(jpeg|svg)/);
+    await shot(page, '00-shops');
+    // A shop's "New run" prefills the form
+    await page.click('.shoprow[data-shop="lumina"] [data-start-shop]');
+    await page.waitForFunction(() => document.getElementById('shop_url')?.value === 'https://lumina.bdycot.com', null, { timeout: 15000 });
+
+    // 1. New run: pick a detected shop -> the form fills in
+    await page.click('.nav a[href="/new"]');
+    await page.waitForSelector('.pickshop[data-shop="poteca"]');
+    assert.equal(await page.locator('input[name="offline"]').count(), 0, 'No offline replay checkbox');
+    await page.click('.pickshop[data-shop="poteca"]');
+    await page.waitForFunction(() => document.getElementById('shop_url')?.value === 'https://shop.bdycot.com');
+    await page.waitForSelector('.pickshop[data-shop="poteca"][aria-pressed="true"]', { timeout: 3000 });
+    assert.equal(await page.inputValue('#category'), 'echipament alergare și outdoor', 'category from the shop defaults');
+    assert.match(await page.inputValue('#known_competitors'), /4camping/, 'known competitors from the shop defaults');
+    assert.match(await page.locator('.field--hero .field__hint').innerText(), /Full loop/);
+    // 12 shoppers via the stepper (preset 10, then + twice), with a live estimate
+    await page.click('.preset[data-n="10"]');
+    await page.click('.stepper__btn[data-dir="1"]');
+    await page.click('.stepper__btn[data-dir="1"]');
+    await page.waitForFunction(() => document.getElementById('persona_count')?.value === '12');
+    const est = await page.locator('#shoppers-est').innerText();
+    assert.match(est, /per variant scored/);
+    assert.match(est, /12 shopper votes/);
+    assert.match(est, /typical run of ~4 variants/);
     await page.fill('#known_competitors', 'https://a.test\nhttps://b.test\nhttps://c.test');
     runId = `e2e-${Date.now().toString(36)}`;
     await page.fill('#run_id', runId);
-    await page.click('#shop_url');
-    await scrollTo(page, '.onboard');
-    await shot(page, '01b-overview-connect-your-shop');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(page, '01-new-run-shop-picker');
+    await scrollTo(page, '.shoppers');
+    await shot(page, '01b-new-run-shoppers-and-lucky');
+    // A pasted address that is not on this server says what works
+    const keep = await page.inputValue('#shop_url');
+    await page.fill('#shop_url', 'https://someone-else.example');
+    await page.waitForSelector('.field--hero .cap-note');
+    assert.match(await page.locator('.field--hero .cap-note').innerText(), /Analysis only: build and live test need the Splitpath snippet/);
+    await page.click('.pickshop[data-shop="poteca"]');
+    await page.waitForFunction((u) => document.getElementById('shop_url')?.value === u, keep);
+    await page.fill('#known_competitors', 'https://a.test\nhttps://b.test\nhttps://c.test');
+    await page.fill('#run_id', runId);
 
-    await Promise.all([page.waitForURL(`**/runs/${runId}`), page.click('form[data-form="new-run"] button[type="submit"]')]);
+    // I'm feeling lucky starts the run with options.lucky
+    await Promise.all([page.waitForURL(`**/runs/${runId}`), page.click('[data-action="create-run-lucky"]')]);
+    const briefJson = JSON.parse(fs.readFileSync(path.join(runsDir, runId, 'brief.json'), 'utf8'));
+    assert.equal(briefJson.options.lucky, true, 'lucky run');
+    assert.equal(briefJson.options.persona_count, 12, '12 shoppers');
+    assert.equal(briefJson.shop_id, 'poteca');
+    assert.equal(briefJson.shop_url, 'https://shop.bdycot.com');
+    assert.ok(!('offline' in briefJson.options));
 
     // 2. Competitors gate
     await page.waitForSelector('.turn [data-gate="competitors"]', { timeout: 20000 });
@@ -285,8 +390,26 @@ async function main() {
 
     await page.click('.turn [data-gate="golive"]');
     await page.waitForSelector('[data-panel="golive"]');
-    await page.fill('[data-weight="control"]', '2');
+    // Exactly two variants live, v-p1-banner one of them; then 50 / 30 / 20 percent.
+    const boxes = () => page.$$eval('[data-panel="golive"] input[data-gate-item="golive"]:not([disabled])', (els) => els.map((e) => ({ id: e.value, on: e.checked })));
+    if (!(await boxes()).find((b) => b.id === 'v-p1-banner')?.on) await page.check('[data-panel="golive"] input[value="v-p1-banner"]', { force: true });
+    for (const b of (await boxes()).filter((x) => x.on && x.id !== 'v-p1-banner').slice(1)) await page.uncheck(`[data-panel="golive"] input[value="${b.id}"]`, { force: true });
+    if ((await boxes()).filter((x) => x.on).length < 2) await page.check(`[data-panel="golive"] input[value="${(await boxes()).find((x) => !x.on).id}"]`, { force: true });
+    const other = (await boxes()).find((x) => x.on && x.id !== 'v-p1-banner').id;
+    const pctOf = (id) => page.inputValue(`[data-split="${id}"]`);
+    // Even split to start (wait for the render after any (un)check above).
+    await page.waitForFunction((o) => ['control', 'v-p1-banner', o].map((id) => document.querySelector(`[data-split="${id}"]`)?.value).join('/') === '34/33/33', other, { timeout: 3000 });
+    await page.fill('[data-split="control"]', '50');
+    await page.waitForFunction((o) => document.querySelector(`[data-split="${o}"]`)?.value === '25', other);
+    await page.click('[data-action="split-lock"][data-arm="control"]');
+    await page.waitForSelector('[data-action="split-lock"][data-arm="control"][aria-pressed="true"]', { timeout: 3000 });
+    await page.fill('[data-split="v-p1-banner"]', '30');
+    await page.waitForFunction((o) => document.querySelector(`[data-split="${o}"]`)?.value === '20', other);
     await page.click('#appr-comment');
+    assert.equal(await pctOf('control'), '50', 'locked share kept');
+    assert.match(await page.locator('#split-say').innerText(), /Out of every 100 visitors, 50 see your current shop, 30 see .+ and 20 see .+\./);
+    assert.match(await page.locator('[data-split-total]').innerText(), /Total 100%/);
+    await page.evaluate(() => document.querySelector('[data-panel="golive"] .split-tools')?.scrollIntoView({ block: 'center' }));
     await shot(page, '05-approval-golive');
     await page.click('[data-panel="golive"] [data-action="approve"]');
     await page.waitForSelector('[data-panel]', { state: 'detached' });
@@ -296,7 +419,8 @@ async function main() {
     const exp = JSON.parse(fs.readFileSync(expFile, 'utf8'));
     assert.equal(exp.run_id, runId);
     const golive = JSON.parse(fs.readFileSync(path.join(runsDir, runId, 'approvals.json'), 'utf8')).golive;
-    assert.equal(golive.split.control, 2, 'Traffic weight for control is recorded');
+    const otherArm = golive.items.find((x) => x !== 'v-p1-banner');
+    assert.deepEqual(golive.split, { control: 50, 'v-p1-banner': 30, [otherArm]: 20 }, 'approvals.golive.split holds the percentages');
     if (exp.arms.length > 2) {
       exp.arms[exp.arms.length - 1].paused = true;
       exp.updated_at = new Date().toISOString();
@@ -315,9 +439,16 @@ async function main() {
     await scrollTo(page, '.arms');
     await shot(page, '07b-live-cards');
 
+    // The winning variant's folder, as the builder leaves it, so the runner can make it permanent (adopt).
+    fs.mkdirSync(path.join(variantsDir, 'v-p1-banner'), { recursive: true });
+    fs.writeFileSync(path.join(variantsDir, 'v-p1-banner', 'variant.json'), JSON.stringify({ id: 'v-p1-banner', pattern_id: 'p1', title: 'Banner (e2e)', slots: { 'global.top': 'banner.html' } }, null, 2));
+    fs.writeFileSync(path.join(variantsDir, 'v-p1-banner', 'banner.html'), '<div class="e2e-banner">Free delivery over 350 RON</div>');
     await page.click('.turn [data-gate="winner"]');
     await page.waitForSelector('[data-panel="winner"] .arm--pick');
     await page.click('[data-panel="winner"] .arm--pick[data-key="v-p1-banner"]');
+    assert.equal(await page.isChecked('#winner-adopt'), true, '"Make it permanent" is on by default');
+    assert.match(await page.locator('.adopt').innerText(), /becomes part of your shop for every visitor/);
+    await page.evaluate(() => document.querySelector('[data-panel="winner"] .adopt')?.scrollIntoView({ block: 'center' }));
     await shot(page, '06-approval-winner');
     // 6. Done must show almost instantly: the POST answers with fresh state, then the page polls every 250 ms.
     const t0 = Date.now();
@@ -327,16 +458,18 @@ async function main() {
     console.log(`  winner approved -> Done shown in ${doneMs} ms`);
     assert.ok(doneMs < 2000, `Done should appear within 2 s of approving the winner, took ${doneMs} ms`);
     await page.waitForSelector('[data-panel]', { state: 'detached' });
+    const winnerAppr = JSON.parse(fs.readFileSync(path.join(runsDir, runId, 'approvals.json'), 'utf8')).winner;
+    assert.equal(winnerAppr.adopt, true, 'approvals.winner.adopt');
+    await page.waitForFunction(() => /permanent part of your shop/.test(document.querySelector('.now')?.innerText || ''), null, { timeout: 10000 });
+    assert.ok(fs.existsSync(path.join(adoptedDir, 'v-p1-banner', 'variant.json')), 'the runner adopted the winner');
     const n3 = await feedCount(page);
     assert.ok(n3 > n2, `Activity should grow to done (${n2} -> ${n3})`);
     assert.equal(await page.locator('.pnode--done').count(), 7, 'Every pipeline node is green when done');
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, '08-run-done');
 
-    // Manual refresh: a no-cache reload of the state
-    const fresh = page.waitForResponse((r) => r.url().includes(`/api/runs/${runId}/state?fresh=1`));
-    await page.click('.topbar__refresh');
-    assert.equal((await fresh).headers()['cache-control'], 'no-store');
+    assert.equal(await page.locator('[data-action="replay"]').count(), 0, 'No replay button');
+    assert.ok(!/replay/i.test(await page.locator('.runhead').innerText()), 'No replay in the run header');
 
     // 6b. How it works, filled with this run's numbers
     await page.click('.sidebar a[href^="/how"]');
@@ -356,6 +489,11 @@ async function main() {
     // 7. Agent log with artifacts; file viewer; traversal blocked
     await page.click('.nav--run a[href$="/log"]');
     await page.waitForSelector('.feed--wide');
+    // "Reload data": a no-cache re-read of the run files, with a tooltip that says so
+    assert.match(await page.locator('#reload-tip').textContent(), /Re-reads every file of this run from disk, skipping the console’s caches/);
+    const fresh = page.waitForResponse((r) => r.url().includes(`/api/runs/${runId}/state?fresh=1`));
+    await page.click('#reload-data');
+    assert.equal((await fresh).headers()['cache-control'], 'no-store');
     await page.click('a.file-link[data-file-path="brief.json"]');
     await page.waitForSelector('#artifact-modal');
     await page.waitForFunction((id) => document.getElementById('artifact-modal-body')?.innerText.includes(id), runId, { timeout: 5000 });
@@ -372,6 +510,91 @@ async function main() {
     }).trim();
     console.log(`validate-run.js ${runId}: ${validateOut}`);
     assert.ok(/^(\d+)\/\1 valid$/.test(validateOut), `Unexpected validate output: ${validateOut}`);
+
+    // 8b. History: the run's ledger (history/poteca.jsonl in the temp HISTORY_DIR)
+    await page.click('.nav a[href^="/history"]');
+    await page.waitForSelector('.ideas-table', { timeout: 10000 });
+    if (!(await page.locator('.page--history select').inputValue()).includes('poteca')) await page.selectOption('.page--history select', 'poteca');
+    await page.waitForSelector('.ideas-table tr[data-outcome="adopted"]', { timeout: 10000 });
+    const histText = await page.locator('.page--history').innerText();
+    for (const t of ['Ideas', 'Runs', runId, 'Adopted', 'Made permanent', 'Went live', 'Winner']) assert.ok(histText.includes(t), `History shows "${t}"`);
+    assert.equal(await page.getAttribute('#history-gh', 'href'), 'https://github.com/NaN-1337/ui-path-future-forward-hackathon-2026/tree/history/poteca');
+    await shot(page, '26-history');
+    await scrollTo(page, '.tl');
+    await shot(page, '26b-history-timeline');
+
+    // 8c. Connections: connect a (mock) Vercel account; the token never reaches the page again
+    await page.click('.nav a[href="/connections"]');
+    await page.waitForSelector('#vercel-token');
+    await page.fill('#vercel-token', 'wrong_token_123456');
+    await page.click('[data-form="vercel-connect"] button[type="submit"]');
+    await page.waitForSelector('.conn .field__error');
+    assert.match(await page.locator('.conn .field__error').innerText(), /did not accept this token/);
+    // Chrome logs the (expected) 401 of that wrong token as a console error; drop exactly that one.
+    const i401 = problems.findIndex((x) => /status of 401/.test(x));
+    if (i401 >= 0) problems.splice(i401, 1);
+    await page.fill('#vercel-token', VERCEL_TOKEN);
+    await page.click('[data-form="vercel-connect"] button[type="submit"]');
+    await page.waitForSelector('.vtable tr[data-key="prj_shop"]', { timeout: 10000 });
+    assert.ok(!(await page.content()).includes(VERCEL_TOKEN), 'the token is not in the page after connecting');
+    assert.ok(!(await (await fetch(`${BASE_URL}/api/connections`)).text()).includes(VERCEL_TOKEN));
+    assert.equal(fs.statSync(connFile).mode & 0o777, 0o600, 'token file is 0600');
+    assert.match(await page.locator('.conn[data-key="vercel-on"]').innerText(), /Analysis only: build and live test need the Splitpath snippet/);
+    await shot(page, '27-connections');
+    // A Vercel project in the New run picker fills the form as an analysis-only site
+    await page.click('.vtable tr[data-key="prj_shop"] a[href^="/new"]');
+    await page.waitForFunction(() => document.getElementById('shop_url')?.value === 'https://www.my-shop.example');
+    await page.waitForSelector('.vlist__item.is-selected');
+    assert.match(await page.locator('.field--hero .cap-note').innerText(), /Analysis only/);
+
+    // 8d. Shops again: the run on Poteca with its pipeline, winner and adopted idea; Vercel projects as other sites
+    await page.click('.nav a[href="/"]');
+    await page.waitForSelector(`.shoprow[data-shop="poteca"] a[href="/runs/${runId}"]`, { timeout: 15000 });
+    const potecaRow = await page.locator('.shoprow[data-shop="poteca"]').innerText();
+    assert.ok(potecaRow.includes(runId) && potecaRow.includes('Done'), 'latest run and its status');
+    assert.equal(await page.locator('.shoprow[data-shop="poteca"] .msteps__s--done').count(), 7, 'mini stepper: all seven done');
+    assert.match(potecaRow, /Last winner\s+.+\(made permanent\)/);
+    assert.match(potecaRow, /Ideas adopted\s+1/);
+    assert.ok(potecaRow.includes('Live test ended'), 'live status');
+    await page.waitForSelector('.shoprow[data-shop="vercel-prj_shop"]');
+    assert.match(await page.locator('.shoprow[data-shop="vercel-prj_shop"]').innerText(), /Analysis only/);
+    await shot(page, '25-shops-with-runs');
+    await scrollTo(page, '#shops-ext');
+    await shot(page, '25b-shops-other-sites');
+    // Disconnect deletes the token file
+    await page.goto(`${BASE_URL}/connections`, { waitUntil: 'networkidle' });
+    page.once('dialog', (d) => d.accept());
+    await page.click('#vercel-disconnect');
+    await page.waitForSelector('#vercel-token');
+    assert.equal(fs.existsSync(connFile), false, 'disconnect removed the token file');
+
+    // 8e. Lucky mode on the fixture run: inspiration sites with evidence, Research view, pattern origins and history
+    if (LUCKY_RUN_DIR) {
+      const lb = `${BASE_URL}/runs/${LUCKY_ID}`;
+      await page.goto(`${lb}/competitors`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.site');
+      const comp = await page.locator('.stage').innerText();
+      assert.ok(comp.includes('Inspiration'), 'Inspiration badge');
+      assert.ok(comp.includes('Evidence ('), 'evidence sources listed');
+      await scrollTo(page, '.stage');
+      await shot(page, '28-lucky-competitors-inspiration');
+      await page.click('.nav--run a[href$="/research"]');
+      await page.waitForSelector('.finding');
+      const res = await page.locator('.view--research').innerText();
+      for (const t of ['Strong evidence', 'Backs these ideas']) assert.ok(res.includes(t), `Research shows "${t}"`);
+      assert.ok((await page.locator('.finding .src a[target="_blank"]').count()) >= 1, 'source links');
+      await scrollTo(page, '.stage');
+      await shot(page, '29-research');
+      await page.goto(`${lb}/patterns`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('.pattern');
+      const pats = await page.locator('.patterns').innerText();
+      assert.ok(/New for your niche|From research/.test(pats), 'origin badges');
+      assert.ok(pats.includes('Seen before'), '"Seen before" chip from the history field');
+      assert.ok(pats.includes('Backed by research'), 'research findings on the pattern');
+      await scrollTo(page, '.pattern:has(.pattern__research)');
+      await shot(page, '30-lucky-patterns-origin-history');
+      assert.ok(!fs.readdirSync(path.join(runsDir, LUCKY_ID)).some((f) => /runner\.(pid|lock)/.test(f)), 'the lucky fixture copy was never started');
+    }
 
     // 9. Real-data views from the copied sample run
     if (sampleId) {
@@ -492,6 +715,12 @@ async function main() {
     const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(overflow <= 1, `Phone layout scrolls sideways by ${overflow}px`);
     await phone.screenshot({ path: path.join(SHOTS_DIR, '18-phone-live-test.png') });
+    await phone.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await phone.waitForSelector('.shoprow');
+    await settle(phone);
+    const overflow2 = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(overflow2 <= 1, `Phone Shops page scrolls sideways by ${overflow2}px`);
+    await phone.screenshot({ path: path.join(SHOTS_DIR, '18b-phone-shops.png') });
     await phone.close();
 
     // 10b. Swipe through the gallery on a touch screen
@@ -525,6 +754,7 @@ async function main() {
     if (browser) await browser.close();
     serverProc.kill('SIGTERM');
     await new Promise((r) => shop.close(r));
+    await new Promise((r) => vercel.close(r));
     // Stop the stub runner the console spawned for the test run.
     for (const f of ['runner.pid', 'runner.lock']) {
       try {

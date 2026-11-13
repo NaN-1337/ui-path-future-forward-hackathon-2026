@@ -1,7 +1,12 @@
 // Console client: one store, a router, polling and in-place rendering. No framework, no build step.
 import { morphInto, esc } from './dom.js';
 import { ICONS, statusIcon, duration, GATE_COPY } from './ui.js';
-import { renderOverview, renderRunsPage } from './views/overview.js';
+import { renderNewRun, renderRunsPage } from './views/overview.js';
+import { renderShops } from './views/shops.js';
+import { renderHistory } from './views/history.js';
+import { renderConnections } from './views/connections.js';
+import { rebalance, addArm, removeArm, evenSplit } from './split.js';
+import { shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX } from './estimate.js';
 import { renderSidebar, renderTopbar, renderRunPage, defaultView, RUN_VIEWS } from './views/run.js';
 import { renderPanel, defaultForm } from './views/approvals.js';
 import { feedEntries } from './views/feed.js';
@@ -34,7 +39,7 @@ const remember = (k, v) => {
 
 const S = {
   config: window.__CONSOLE__ || { product: 'Splitpath', publicShopUrl: '', shopUrl: '' },
-  route: { name: 'overview' },
+  route: { name: 'shops' },
   view: null,
   runs: null,
   actionRequired: [],
@@ -45,6 +50,12 @@ const S = {
   votes: {},
   results: null,
   code: {},
+  shops: null,
+  detect: null,
+  connections: null,
+  vercel: null,
+  historyIndex: null,
+  history: {},
   lastRunId: remembered('splitpath.lastRun', '') || null,
   fastUntil: 0,
   ui: {
@@ -55,7 +66,9 @@ const S = {
     codeFile: {},
     refreshing: false,
     by: remembered('splitpath.by', 'owner'),
-    newRun: { shop_url: '', category: '', country: 'RO', language: 'ro', price_positioning: 'mid', persona_count: 20, known_competitors: '', run_id: '', offline: false },
+    newRun: { shop_url: '', shop_id: '', category: '', country: 'RO', language: 'ro', price_positioning: 'mid', persona_count: 20, known_competitors: '', run_id: '' },
+    vercel: { token: '', team: '', busy: false, error: '' },
+    historyShop: remembered('splitpath.historyShop', '') || null,
     newRunError: '',
     creating: false,
     briefOpen: false,
@@ -84,16 +97,24 @@ const overlayEl = document.getElementById('overlay-root');
 const toastEl = document.getElementById('toast-root');
 
 // ---------- routing ----------
+const SHOP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 function parseRoute() {
   const p = location.pathname.replace(/\/+$/, '') || '/';
+  const q = new URLSearchParams(location.search);
   if (p === '/runs') return { name: 'runs' };
+  if (p === '/new') return { name: 'new' };
+  if (p === '/connections') return { name: 'connections' };
+  if (p === '/history') {
+    const shop = q.get('shop');
+    return { name: 'history', shopId: shop && SHOP_ID.test(shop) ? shop : S.ui.historyShop || 'poteca' };
+  }
   if (p === '/how') {
     const run = new URLSearchParams(location.search).get('run');
     return { name: 'how', runId: run && /^[a-z0-9][a-z0-9-]{0,63}$/.test(run) ? run : S.lastRunId || null };
   }
   const m = p.match(/^\/runs\/([^/]+)(?:\/([a-z]+))?$/);
   if (m) return { name: 'run', runId: decodeURIComponent(m[1]), view: m[2] || null };
-  return { name: 'overview' };
+  return { name: 'shops' };
 }
 
 function navigate(url, { replace = false } = {}) {
@@ -143,6 +164,26 @@ function onRoute() {
   } else {
     S.ui.panel = null;
   }
+  if (S.route.name === 'new') {
+    // /new?shop=<id> (from a shop card) or /new?url=<address> (Vercel, an external site) prefill the form.
+    const shop = q.get('shop');
+    const url = q.get('url');
+    if (shop && SHOP_ID.test(shop)) S.ui.pendingPick = shop;
+    if (url && /^https?:\/\//i.test(url)) pickUrl(url);
+    loadDetect();
+    loadConnections();
+  }
+  if (S.route.name === 'shops') loadShops();
+  if (S.route.name === 'connections') {
+    loadConnections();
+    loadDetect();
+  }
+  if (S.route.name === 'history') {
+    S.ui.historyShop = S.route.shopId;
+    remember('splitpath.historyShop', S.route.shopId);
+    loadHistory(S.route.shopId);
+  }
+  S.ui.scrollHash = location.hash ? location.hash.slice(1) : null;
   window.scrollTo(0, 0);
   document.querySelector('.main')?.scrollTo?.(0, 0);
   render();
@@ -165,6 +206,57 @@ async function loadRuns() {
   } finally {
     runsBusy = false;
   }
+}
+
+const busy = new Set();
+/** GET a JSON endpoint once at a time per key; `apply` stores it. */
+async function getJson(key, url, apply) {
+  if (busy.has(key)) return;
+  busy.add(key);
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    apply(data, res);
+    render();
+  } catch {
+    // keep the last good answer
+  } finally {
+    busy.delete(key);
+  }
+}
+const loadShops = () => getJson('shops', '/api/shops', (d, res) => res.ok && (S.shops = d));
+const loadDetect = () =>
+  getJson('detect', '/api/shops/detect', (d, res) => {
+    if (!res.ok) return;
+    S.detect = d;
+    if (S.ui.pendingPick) {
+      const id = S.ui.pendingPick;
+      S.ui.pendingPick = null;
+      pickShop(id);
+    }
+  });
+const loadConnections = () =>
+  getJson('connections', '/api/connections', (d, res) => {
+    if (!res.ok) return;
+    S.connections = d;
+    if (d.vercel?.connected && !S.vercel && ['new', 'connections'].includes(S.route.name)) loadVercel();
+    if (!d.vercel?.connected) S.vercel = null;
+  });
+async function loadVercel({ fresh = false } = {}) {
+  S.vercel = { ...(S.vercel || {}), loading: true, error: null };
+  render();
+  try {
+    const res = await fetch(`/api/connections/vercel/projects${fresh ? '?fresh=1' : ''}`, { cache: 'no-store' });
+    const d = await res.json().catch(() => ({}));
+    S.vercel = res.ok ? { ...d, loading: false } : { projects: [], loading: false, error: d.error || `HTTP ${res.status}` };
+  } catch (err) {
+    S.vercel = { projects: [], loading: false, error: err.message };
+  }
+  render();
+}
+function loadHistory(id) {
+  getJson('history-index', '/api/history', (d, res) => res.ok && (S.historyIndex = d));
+  getJson(`history-${id}`, `/api/history/${encodeURIComponent(id)}`, (d, res) => res.ok && (S.history[id] = d));
 }
 
 let runBusy = false;
@@ -327,6 +419,9 @@ function render() {
   });
 }
 
+const PAGES = { runs: renderRunsPage, how: renderHow, new: renderNewRun, shops: renderShops, history: renderHistory, connections: renderConnections };
+const TITLES = { runs: 'Runs', how: 'How it works', new: 'New run', shops: 'Shops', history: 'History', connections: 'Connections' };
+
 function draw() {
   if (S.route.name === 'run' && S.run && !S.view) S.view = defaultView(S.run);
   setExplain(S.ui.explain && S.route.name === 'run');
@@ -335,7 +430,7 @@ function draw() {
   const page =
     S.route.name === 'run'
       ? renderRunPage(S)
-      : `<div class="workspace"><main class="main" id="main">${S.route.name === 'runs' ? renderRunsPage(S) : S.route.name === 'how' ? renderHow(S) : renderOverview(S)}</main></div>`;
+      : `<div class="workspace"><main class="main" id="main">${PAGES[S.route.name] ? PAGES[S.route.name](S) : renderShops(S)}</main></div>`;
   const feed = document.getElementById('feed');
   const feedCount = feed ? feed.children.length : -1;
   document.body.classList.toggle('is-explaining', S.ui.explain);
@@ -351,7 +446,16 @@ function draw() {
   morphInto(overlayEl, overlays({ n: xpIndex, total: markers.length }));
   placeXp();
   galleryAfterRender(S.ui.lightbox);
-  document.title = S.route.name === 'run' && S.run ? `${S.run.pendingGate ? '(1) ' : ''}${S.run.run_id} | ${S.config.product}` : S.route.name === 'how' ? `How it works | ${S.config.product}` : S.config.product;
+  document.title = S.route.name === 'run' && S.run ? `${S.run.pendingGate ? '(1) ' : ''}${S.run.run_id} | ${S.config.product}` : TITLES[S.route.name] ? `${TITLES[S.route.name]} | ${S.config.product}` : S.config.product;
+  // A link with #anchor (a research finding, a pattern) scrolls there once it has rendered.
+  if (S.ui.scrollHash) {
+    const target = document.getElementById(S.ui.scrollHash);
+    if (target) {
+      S.ui.scrollHash = null;
+      target.scrollIntoView({ block: 'start' });
+      window.scrollBy(0, -72);
+    }
+  }
   document.body.classList.toggle('has-overlay', Boolean(S.ui.panel || S.ui.lightbox || S.ui.file));
   // Keep the newest event in view.
   const f2 = document.getElementById('feed');
@@ -481,8 +585,10 @@ async function submitGate(gate, approved) {
   if (!approved && !window.confirm('Stop the run here? The agent stops at this step and nothing more is built or sent live.')) return;
   const body = { approved, by: S.ui.by || 'owner', comment: form.comment || '', items: approved ? form.items : [] };
   if (gate === 'golive' && approved) {
-    body.split = Object.fromEntries(['control', ...form.items].map((id) => [id, Number(form.weights[id] ?? 1)]));
+    // Percentages, stored as weights (approvals.golive.split); they add up to 100.
+    body.split = Object.fromEntries(['control', ...form.items].map((id) => [id, Number(form.pct[id] ?? 0)]));
   }
+  if (gate === 'winner' && approved && form.items[0] !== 'control') body.adopt = form.adopt !== false;
   S.ui.submitting = true;
   S.ui.panelError = '';
   render();
@@ -509,24 +615,30 @@ const approvedText = (gate, form) =>
     competitors: `Approved ${form.items.length} shops.`,
     patterns: `Building ${form.items.length} ideas.`,
     golive: 'Go-live approved.',
-    winner: 'Winner picked.',
+    winner: form.items[0] !== 'control' && form.adopt !== false ? 'Winner picked and made permanent.' : 'Winner picked.',
   })[gate] || 'Approved.';
 
-async function createRun() {
+async function createRun({ lucky = false } = {}) {
   const f = S.ui.newRun;
   if (!f.shop_url.trim()) {
-    S.ui.newRunError = 'Add your shop URL to start.';
+    S.ui.newRunError = 'Pick a shop or paste its URL to start.';
     render();
     document.getElementById('shop_url')?.focus();
     return;
   }
-  S.ui.creating = true;
+  if (shoppersValue(f.persona_count) == null) {
+    S.ui.newRunError = `Shoppers in the lab must be a whole number from ${SHOPPERS_MIN} to ${SHOPPERS_MAX}.`;
+    render();
+    document.getElementById('persona_count')?.focus();
+    return;
+  }
+  S.ui.creating = lucky ? 'lucky' : 'plain';
   S.ui.newRunError = '';
   render();
   try {
-    const data = await post('/api/runs', { ...f });
-    S.ui.newRun = { ...S.ui.newRun, shop_url: '', run_id: '', known_competitors: '' };
-    toast('Run started. The agent is looking for shops like yours.', 'running');
+    const data = await post('/api/runs', { ...f, persona_count: Number(f.persona_count), lucky });
+    S.ui.newRun = { ...S.ui.newRun, shop_url: '', shop_id: '', run_id: '', known_competitors: '' };
+    toast(lucky ? 'Run started. Feeling lucky: the agent also looks beyond your niche and at published research.' : 'Run started. The agent is looking for shops like yours.', 'running');
     navigate(`/runs/${encodeURIComponent(data.run_id)}`);
   } catch (err) {
     S.ui.newRunError = err.message;
@@ -567,6 +679,38 @@ async function openFile(p) {
   } catch (err) {
     if (S.ui.file?.path === p) S.ui.file = { path: p, image: false, loading: false, text: `Could not load: ${err.message}` };
   }
+  render();
+}
+
+/** Fill the form from a shop on this server (one click on its card). */
+function pickShop(id) {
+  const s = S.detect?.shops?.find((x) => x.id === id);
+  if (!s) return;
+  const d = s.defaults || {};
+  S.ui.newRun = {
+    ...S.ui.newRun,
+    shop_url: s.public_url,
+    shop_id: s.id,
+    category: d.category || '',
+    known_competitors: (d.known_competitors || []).join('\n'),
+    country: d.country || 'RO',
+    language: d.language || 'ro',
+    price_positioning: d.price_positioning || 'mid',
+    run_id: '',
+  };
+  S.ui.newRunError = '';
+  S.ui.briefOpen = true;
+  render();
+}
+/** Fill the form from an external address (a Vercel project, a site on the Shops page). */
+function pickUrl(url) {
+  S.ui.newRun = { ...S.ui.newRun, shop_url: url, shop_id: '', run_id: '' };
+  S.ui.newRunError = '';
+  render();
+}
+function setShoppers(n) {
+  S.ui.newRun.persona_count = Math.min(SHOPPERS_MAX, Math.max(SHOPPERS_MIN, n));
+  if (/Shoppers/.test(S.ui.newRunError)) S.ui.newRunError = '';
   render();
 }
 
@@ -654,7 +798,42 @@ const ACTIONS = {
   },
   'xp-step': (el) => stepXp(Number(el.dataset.dir)),
   'xp-tour': () => stepXp(0),
-  refresh: () => refreshNow(),
+  'reload-data': () => refreshNow(),
+  'pick-shop': (el) => pickShop(el.dataset.shop),
+  'pick-url': (el) => pickUrl(el.dataset.url),
+  'shoppers-step': (el) => {
+    const cur = shoppersValue(S.ui.newRun.persona_count) ?? 20;
+    setShoppers(cur + Number(el.dataset.dir));
+  },
+  'shoppers-preset': (el) => setShoppers(Number(el.dataset.n)),
+  'create-run-lucky': () => createRun({ lucky: true }),
+  'split-lock': (el) => {
+    const f = S.ui.forms.golive;
+    if (!f) return;
+    f.locked[el.dataset.arm] = !f.locked[el.dataset.arm];
+    render();
+  },
+  'split-even': () => {
+    const f = S.ui.forms.golive;
+    if (!f) return;
+    f.pct = evenSplit(['control', ...f.items]);
+    f.locked = {};
+    f.touched = false;
+    render();
+  },
+  'vercel-disconnect': async () => {
+    if (!window.confirm('Disconnect Vercel? The stored token is deleted from this server.')) return;
+    try {
+      const res = await fetch('/api/connections/vercel', { method: 'DELETE' });
+      S.connections = await res.json();
+      S.vercel = null;
+      toast('Vercel disconnected. The token is deleted.', 'done');
+    } catch (err) {
+      toast(err.message, 'failed');
+    }
+    render();
+  },
+  'vercel-refresh': () => loadVercel({ fresh: true }),
   'variant-tab': (el) => {
     S.ui.variantTab = el.dataset.tab;
     render();
@@ -681,15 +860,7 @@ const ACTIONS = {
       S.runRaw = '';
       loadRun();
       loadRuns();
-    } catch (err) {
-      toast(err.message, 'failed');
-    }
-  },
-  replay: async (el) => {
-    try {
-      const r = await post(`/api/runs/${encodeURIComponent(el.dataset.run)}/replay`);
-      toast('Offline replay started from cached data.', 'running');
-      navigate(`/runs/${encodeURIComponent(r.run_id)}`);
+      if (S.route.name === 'shops') loadShops();
     } catch (err) {
       toast(err.message, 'failed');
     }
@@ -716,7 +887,7 @@ document.addEventListener('click', (ev) => {
   if (a && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
     ev.preventDefault();
     const url = new URL(a.href, location.href);
-    navigate(url.pathname + url.search);
+    navigate(url.pathname + url.search + url.hash);
     return;
   }
   const el = ev.target.closest('[data-action]');
@@ -735,7 +906,36 @@ document.addEventListener('submit', (ev) => {
     ev.preventDefault();
     createRun();
   }
+  if (ev.target.matches('[data-form="vercel-connect"]')) {
+    ev.preventDefault();
+    connectVercel();
+  }
 });
+
+async function connectVercel() {
+  const v = S.ui.vercel;
+  if (!v.token.trim()) {
+    v.error = 'Paste your Vercel token first.';
+    render();
+    return;
+  }
+  v.busy = true;
+  v.error = '';
+  render();
+  try {
+    S.connections = await post('/api/connections/vercel', { token: v.token.trim(), team: v.team.trim() });
+    v.token = ''; // the browser forgets it; only the server keeps it
+    const tokenInput = document.getElementById('vercel-token');
+    if (tokenInput) tokenInput.value = '';
+    toast(`Vercel connected as ${S.connections.vercel.account?.username || 'your account'}.`, 'done');
+    loadVercel({ fresh: true });
+  } catch (err) {
+    v.error = err.message;
+  } finally {
+    v.busy = false;
+    render();
+  }
+}
 
 function onInput(ev) {
   const el = ev.target;
@@ -744,8 +944,15 @@ function onInput(ev) {
     if (el.dataset.bind === 'by') {
       S.ui.by = v;
       remember('splitpath.by', v.trim() || 'owner');
-    } else setPath(S.ui, el.dataset.bind, el.type === 'radio' && el.name === 'persona_count' ? Number(v) : v);
+    } else setPath(S.ui, el.dataset.bind, v);
     if (el.dataset.bind.startsWith('newRun.')) S.ui.newRunError = '';
+    // Typing another address drops the picked shop: the run then targets that address.
+    if (el.dataset.bind === 'newRun.shop_url' && S.ui.newRun.shop_id) {
+      const picked = S.detect?.shops?.find((s) => s.id === S.ui.newRun.shop_id);
+      if (!picked || v.trim().replace(/\/+$/, '') !== picked.public_url.replace(/\/+$/, '')) S.ui.newRun.shop_id = '';
+    }
+    if (el.dataset.bind === 'forms.winner.adopt' && S.ui.forms.winner) S.ui.forms.winner.touched = true;
+    if (el.dataset.bind.startsWith('vercel.')) S.ui.vercel.error = '';
     render();
     return;
   }
@@ -753,15 +960,32 @@ function onInput(ev) {
     const gate = el.dataset.gateItem;
     const f = S.ui.forms[gate];
     if (!f) return;
+    if (gate === 'golive') {
+      // An arm joins or leaves the split: even again while untouched, else proportional and locks respected.
+      if (el.checked === f.items.includes(el.value)) return; // input and change both fire for a checkbox
+      const before = ['control', ...f.items];
+      f.items = el.checked ? [...new Set([...f.items, el.value])] : f.items.filter((x) => x !== el.value);
+      const after = ['control', ...f.items];
+      if (!el.checked) delete f.locked[el.value];
+      f.pct = !f.touched ? evenSplit(after) : el.checked ? addArm(before, f.pct, f.locked, el.value) : removeArm(before, f.pct, f.locked, el.value);
+      render();
+      return;
+    }
     if (el.type === 'radio') f.items = [el.value];
     else f.items = el.checked ? [...new Set([...f.items, el.value])] : f.items.filter((x) => x !== el.value);
     f.touched = true;
     render();
     return;
   }
-  if (el.dataset.weight) {
+  if (el.dataset.split) {
+    // A share was typed: the other unlocked arms absorb the change, from the values when editing began.
     const f = S.ui.forms.golive;
-    if (f) f.weights[el.dataset.weight] = el.value === '' ? 0 : Math.max(0, Number(el.value));
+    if (!f || el.value === '') return;
+    const ids = ['control', ...f.items];
+    const base = f.editBase && f.editBase.id === el.dataset.split ? f.editBase.pct : f.pct;
+    const r = rebalance(ids, base, f.locked, el.dataset.split, Number(el.value));
+    f.pct = r.split;
+    f.touched = true;
     render();
     return;
   }
@@ -777,6 +1001,10 @@ function onInput(ev) {
     render();
     return;
   }
+  if (el.dataset.action === 'history-shop' && ev.type === 'change') {
+    navigate(`/history?shop=${encodeURIComponent(el.value)}`);
+    return;
+  }
   if (el.dataset.action === 'switch-run' && ev.type === 'change') {
     if (S.route.name === 'how') navigate(el.value ? `/how?run=${encodeURIComponent(el.value)}` : '/how');
     else if (el.value) navigate(`/runs/${encodeURIComponent(el.value)}`);
@@ -784,6 +1012,19 @@ function onInput(ev) {
   }
 }
 document.addEventListener('input', onInput);
+// While a share is being typed, rebalance from the values it started with (no drift between keystrokes).
+document.addEventListener('focusin', (ev) => {
+  const el = ev.target;
+  const f = S.ui.forms.golive;
+  if (el.dataset?.split && f) f.editBase = { id: el.dataset.split, pct: { ...f.pct } };
+});
+document.addEventListener('focusout', (ev) => {
+  const el = ev.target;
+  const f = S.ui.forms.golive;
+  if (!el.dataset?.split || !f) return;
+  f.editBase = null;
+  render(); // show the value that was actually kept (e.g. capped by locks)
+});
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT') onInput(ev);
@@ -911,6 +1152,13 @@ setInterval(() => {
   if (needsResults()) loadResults();
 }, 3000);
 setInterval(tickElapsed, 1000);
+setInterval(() => {
+  if (S.route.name === 'shops') loadShops();
+}, 10000);
+setInterval(() => {
+  if (['new', 'connections'].includes(S.route.name)) loadDetect();
+  if (S.route.name === 'history' && S.route.shopId) loadHistory(S.route.shopId);
+}, 15000);
 
 export { S, RUN_VIEWS, GATE_COPY };
 

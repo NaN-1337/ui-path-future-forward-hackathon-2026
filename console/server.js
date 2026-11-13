@@ -12,7 +12,6 @@ import {
   getRunState,
   createNewRun,
   startRunner,
-  replayRunOffline,
   saveApproval,
   resolveRunFile,
   fetchShopResults,
@@ -23,6 +22,13 @@ import {
   readVariantCode,
 } from './lib/run-state.js';
 import { renderShell } from './lib/shell.js';
+import { listShops } from '../lib/shops.js';
+import { HISTORY_DIR } from '../lib/history.js';
+import { detectShops, localUrlFor } from './lib/shop-directory.js';
+import { shopsPage } from './lib/shops-page.js';
+import { thumbnail, staleThumbnail, closeThumbs, PLACEHOLDER_SVG } from './lib/thumbs.js';
+import { historyPage } from './lib/history-view.js';
+import { publicConnections, connectVercel, disconnectVercel, listVercelProjects, ConnectionError } from './lib/connections.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.CONSOLE_PORT || 3100);
@@ -42,7 +48,8 @@ const MIME = {
   '.svg': 'image/svg+xml',
 };
 
-const VIEWS = ['overview', 'competitors', 'capture', 'patterns', 'variants', 'lab', 'live', 'log'];
+const VIEWS = ['overview', 'competitors', 'capture', 'patterns', 'research', 'variants', 'lab', 'live', 'log'];
+const SHOP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const runExists = (id) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(id) && fs.existsSync(path.join(runDir(id), 'brief.json'));
 
 /** Live results joined with the experiment's weights and kill-switch state. */
@@ -77,8 +84,11 @@ export function createApp() {
     res.status(notFound ? 404 : 200).send(renderShell({ shopUrl: SHOP_URL, publicShopUrl: PUBLIC_SHOP_URL }));
   };
   app.get('/', page);
+  app.get('/new', page);
   app.get('/runs', page);
   app.get('/how', page);
+  app.get('/history', page);
+  app.get('/connections', page);
   app.get('/runs/:id', page);
   app.get(`/runs/:id/:view(${VIEWS.join('|')})`, page);
 
@@ -88,7 +98,9 @@ export function createApp() {
     res.set('Cache-Control', 'no-store');
     res.json({
       runs,
-      actionRequired: runs.filter((r) => r.pendingGate).map((r) => ({ run_id: r.run_id, gate: r.pendingGate })),
+      // A failed run never needs an approval: it shows as Failed with a Resume action instead.
+      actionRequired: runs.filter((r) => r.pendingGate && r.status !== 'error').map((r) => ({ run_id: r.run_id, gate: r.pendingGate })),
+      failed: runs.filter((r) => r.status === 'error').map((r) => ({ run_id: r.run_id, error: r.error })),
       suggestedRunId: req.query.shop_url ? suggestRunId(String(req.query.shop_url)) : null,
     });
   });
@@ -102,7 +114,7 @@ export function createApp() {
     }
   });
 
-  // ?fresh=1 skips every server-side cache (the manual refresh button and the first read after an approval).
+  // ?fresh=1 skips every server-side cache ("Reload data" in the agent log, and the first read after an approval).
   app.get('/api/runs/:id/state', (req, res) => {
     const state = runExists(req.params.id) ? getRunState(req.params.id, { fresh: req.query.fresh === '1' }) : null;
     if (!state) return res.status(404).json({ error: 'Run not found' });
@@ -128,15 +140,6 @@ export function createApp() {
     res.json(startRunner(req.params.id, { offline: Boolean(brief.options?.offline) }));
   });
 
-  app.post('/api/runs/:id/replay', (req, res) => {
-    try {
-      const { runId } = replayRunOffline(req.params.id);
-      res.status(201).json({ run_id: runId });
-    } catch (err) {
-      res.status(404).json({ error: err.message });
-    }
-  });
-
   app.get('/api/runs/:id/results', async (req, res) => {
     if (!runExists(req.params.id)) return res.status(404).json({ error: 'Run not found' });
     res.set('Cache-Control', 'no-store');
@@ -144,6 +147,85 @@ export function createApp() {
   });
 
   app.get('/api/personas', (req, res) => res.json(readPersonas()));
+
+  // ---------- shops ----------
+  // The Shops page: shops on this server (health, builtins, adopted, runs) and external sites.
+  app.get('/api/shops', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      res.json(await shopsPage());
+    } catch (err) {
+      res.status(500).json({ error: `Could not list the shops: ${err.message}` });
+    }
+  });
+  // Shops on this server for the "Start a run" picker (no run data).
+  app.get('/api/shops/detect', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ shops: await detectShops({ fresh: req.query.fresh === '1' }) });
+  });
+  // Live thumbnail of a shop's home page, cached 10 minutes on disk. A placeholder when it cannot be taken.
+  app.get('/api/shops/:id/thumb', async (req, res) => {
+    const shop = SHOP_ID.test(req.params.id) ? listShops().find((s) => s.id === req.params.id) : null;
+    if (!shop) return res.status(404).json({ error: 'Unknown shop' });
+    let file = null;
+    try {
+      file = await thumbnail(shop.id, localUrlFor(shop));
+    } catch {
+      file = staleThumbnail(shop.id);
+    }
+    res.set('X-Content-Type-Options', 'nosniff');
+    if (!file) return res.set('Cache-Control', 'no-store').type('image/svg+xml').send(PLACEHOLDER_SVG);
+    res.set('Cache-Control', 'private, max-age=60');
+    res.type('image/jpeg').sendFile(file);
+  });
+
+  // ---------- history book (read-only; the runner writes it) ----------
+  app.get('/api/history', (req, res) => {
+    let ledgers = [];
+    try {
+      ledgers = fs.readdirSync(HISTORY_DIR).filter((f) => f.endsWith('.jsonl')).map((f) => f.slice(0, -6));
+    } catch {
+      // no ledger yet
+    }
+    const shops = listShops().map((s) => ({ id: s.id, name: s.name, vertical: s.vertical, has_history: ledgers.includes(s.id) }));
+    for (const id of ledgers) if (SHOP_ID.test(id) && !shops.some((s) => s.id === id)) shops.push({ id, name: id, vertical: '', has_history: true });
+    res.set('Cache-Control', 'no-store');
+    res.json({ shops });
+  });
+  app.get('/api/history/:shopId', (req, res) => {
+    if (!SHOP_ID.test(req.params.shopId)) return res.status(400).json({ error: 'Not a shop id' });
+    res.set('Cache-Control', 'no-store');
+    const shop = listShops().find((s) => s.id === req.params.shopId);
+    res.json({ ...historyPage(req.params.shopId), shop: shop ? { id: shop.id, name: shop.name, vertical: shop.vertical, public_url: shop.public_url } : { id: req.params.shopId, name: req.params.shopId } });
+  });
+
+  // ---------- connections (Vercel). The token goes in, never out. JSON only, so a cross-site form cannot post here. ----------
+  const jsonOnly = (req, res, next) => (req.is('application/json') ? next() : res.status(415).json({ error: 'Send JSON.' }));
+  const connErr = (res, err) => res.status(err instanceof ConnectionError ? err.status : 500).json({ error: err instanceof ConnectionError ? err.message : 'Something went wrong on the server.' });
+  app.get('/api/connections', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(publicConnections());
+  });
+  app.post('/api/connections/vercel', jsonOnly, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      res.json(await connectVercel({ token: req.body?.token, team: req.body?.team }));
+    } catch (err) {
+      connErr(res, err);
+    }
+  });
+  app.delete('/api/connections/vercel', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(disconnectVercel());
+  });
+  app.get('/api/connections/vercel/projects', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      res.json(await listVercelProjects({ fresh: req.query.fresh === '1' }));
+    } catch (err) {
+      connErr(res, err);
+    }
+  });
 
   // Code of one variant this run built, read from the run's shop variants folder (never outside it).
   app.get('/api/runs/:id/variants/:vid/code', (req, res) => {
@@ -203,7 +285,15 @@ export function createApp() {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const app = createApp();
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Console listening on http://localhost:${PORT}`);
   });
+  // Exit promptly on stop: close the thumbnail browser first (at most 2 s), then leave.
+  for (const sig of ['SIGTERM', 'SIGINT']) {
+    process.once(sig, () => {
+      setTimeout(() => process.exit(0), 2000).unref();
+      server.close();
+      closeThumbs().finally(() => process.exit(0));
+    });
+  }
 }

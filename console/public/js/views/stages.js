@@ -1,8 +1,9 @@
 // Stage detail views: competitors, captures, patterns, variants.
 import { esc, attr } from '../dom.js';
-import { statusIcon, chip, host, pct, money, prob, fileUrl, PAGE_NAMES, TYPE_NAMES, ICONS, modelName, DECISION_COPY, GATE_COPY, clock, num, dateTime } from '../ui.js';
+import { statusIcon, chip, host, pct, money, prob, fileUrl, PAGE_NAMES, TYPE_NAMES, ICONS, modelName, DECISION_COPY, GATE_COPY, clock, num, dateTime, ORIGIN_COPY, OUTCOME_COPY, STRENGTH_COPY } from '../ui.js';
 import { xp } from '../explain.js';
 import { codeBlock, LANG_NAMES } from '../code.js';
+import { sourceItem, strengthChip } from './research.js';
 
 const PAGES = ['home', 'category', 'product', 'cart'];
 export const hasFile = (run, p) => run.files.some((f) => f.path === p) || run.lab?.shots?.includes(p);
@@ -35,6 +36,21 @@ function emptyStage(run, stageKey, text) {
 }
 
 // ---------- Competitors ----------
+/** Competitor / Reference only / Inspiration (lucky mode: a top shop outside the niche, picked on evidence). */
+export function siteKindChip(s) {
+  if (s.kind === 'reference') return chip('Reference only', 'neutral', ' title="A big retailer kept for inspiration, not a direct competitor"');
+  if (s.kind === 'inspiration') return chip('Inspiration', 'research', ` title="A top-performing shop outside your niche${s.country ? ` (${esc(s.country)})` : ''}, chosen on evidence of strong conversion"`);
+  return chip('Competitor', 'agent');
+}
+/** The studies, case studies or awards that make an inspiration site worth learning from. */
+export function evidenceList(s, { open = true } = {}) {
+  const ev = Array.isArray(s.evidence) ? s.evidence : [];
+  if (!ev.length) return s.kind === 'inspiration' ? '<p class="muted small">No evidence sources were recorded for this site.</p>' : '';
+  const items = ev.map(sourceItem).join('');
+  return open
+    ? `<div class="site__ev"><p class="site__evh">Evidence (${ev.length})</p><ul class="srcs">${items}</ul></div>`
+    : `<details class="site__ev"><summary>Evidence (${ev.length})</summary><ul class="srcs">${items}</ul></details>`;
+}
 function filteredOut(run) {
   const rows = [];
   for (const e of run.log) {
@@ -61,7 +77,7 @@ export function renderCompetitors(run) {
     return ok === PAGES.length ? ['done', `${ok}/4 pages captured`] : ok ? ['warn', `${ok}/4 pages captured`] : ['failed', `Blocked: ${pages.find((p) => p.error)?.error || 'could not read the pages'}`];
   };
   return `<section class="view">
-    ${viewHead('Competitors', `The agent searched for shops like yours and kept the ${sites.length} closest matches.${a ? '' : ' You pick which ones it learns from.'}`, '', 'competitors')}
+    ${viewHead('Competitors', `The agent searched for shops like yours and kept the ${sites.length} closest matches.${sites.some((x) => x.kind === 'inspiration') ? ` ${sites.filter((x) => x.kind === 'inspiration').length} are inspiration: top shops outside your niche, picked on evidence that they convert well.` : ''}${a ? '' : ' You pick which ones it learns from.'}`, '', 'competitors')}
     <div class="cards cards--3">
       ${sites
         .map((s) => {
@@ -70,10 +86,11 @@ export function renderCompetitors(run) {
           return `<article class="card site${picked === false ? ' is-muted' : ''}" data-key="${esc(s.id)}">
             <div class="site__top">
               <h3 class="h3">${esc(s.name)}</h3>
-              ${s.kind === 'reference' ? chip('Reference only', 'neutral', ' title="A big retailer kept for inspiration, not a direct competitor"') : chip('Competitor', 'agent')}
+              ${siteKindChip(s)}
             </div>
             <a class="site__url" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(host(s.url))}${ICONS.external}</a>
-            <p class="site__reason">${esc(s.reason)}</p>
+            <p class="site__reason">${s.kind === 'inspiration' ? '<b>Why:</b> ' : ''}${esc(s.reason)}</p>
+            ${evidenceList(s)}
             <div class="site__foot">
               ${typeof s.score === 'number' ? `<span class="meter" title="How closely it matches your shop"><span class="meter__bar"><i style="width:${Math.round(s.score * 100)}%"></i></span><span>${Math.round(s.score * 100)}% match</span></span>` : '<span></span>'}
               ${picked === true ? `<span class="tag tag--people">${ICONS.person}Picked by you</span>` : picked === false ? '<span class="tag">Not picked</span>' : ''}
@@ -148,21 +165,33 @@ const EFFORT = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 export function patternRow(run, p, { selectable = false, checked = false, compact = false, explain = false } = {}) {
   const metricsXp = explain ? xp('pattern-metrics') : '';
   const picked = run.approvals.patterns?.approved && run.approvals.patterns.items.includes(p.id);
-  const ev = p.evidence.slice(0, compact ? 2 : 3);
+  const ev = p.evidence.filter((x) => x.crop).slice(0, compact ? 2 : 3);
   const blocked = p.needs_facts;
   const control = selectable
     ? `<label class="pick${blocked ? ' is-disabled' : ''}"><input type="checkbox" name="items" value="${esc(p.id)}" data-gate-item="patterns"${attr('checked', checked && !blocked)}${attr('disabled', blocked)}><span class="sr-only">Pick ${esc(p.title)}</span></label>`
     : '';
-  return `<article class="pattern${blocked ? ' is-blocked' : ''}${checked ? ' is-checked' : ''}" data-key="${esc(p.id)}">
+  const origin = p.origin && ORIGIN_COPY[p.origin];
+  const hist = p.history && p.history.outcome && p.history.outcome !== 'new' ? p.history : null;
+  const findings = (p.research || []).map((id) => ({ id, f: run.research?.findings?.find((x) => x.id === id) }));
+  return `<article class="pattern${blocked ? ' is-blocked' : ''}${checked ? ' is-checked' : ''}" data-key="${esc(p.id)}" id="pattern-${esc(p.id)}">
     ${control}
     <div class="pattern__rank" title="Rank">${p.rank}</div>
     <div class="pattern__main">
       <div class="pattern__title"><h3 class="h4">${esc(p.title)}</h3>
         ${chip(PAGE_NAMES[p.page] || p.page, 'neutral')}${chip(TYPE_NAMES[p.type] || p.type, 'neutral')}
+        ${origin && p.origin !== 'niche' ? chip(origin.label, origin.tone, ` title="${esc(origin.title)}"`) : origin ? chip(origin.label, 'neutral', ` title="${esc(origin.title)}"`) : ''}
         ${p.we_have ? `<span class="tag tag--done">${ICONS.check}You have it</span>` : ''}
         ${picked ? `<span class="tag tag--people">${ICONS.person}Picked</span>` : ''}
       </div>
       <p class="pattern__desc">${esc(p.description)}</p>
+      ${hist ? `<p class="pattern__seen">${chip(`Seen before: ${OUTCOME_COPY[hist.outcome]?.label || hist.outcome}`, OUTCOME_COPY[hist.outcome]?.tone || 'neutral', ' data-seen-before')}<span>${esc(hist.note || '')}</span></p>` : ''}
+      ${
+        findings.length
+          ? `<p class="pattern__research"><span class="metric__label">Backed by research</span>${findings
+              .map(({ id, f }) => `<a class="rlink" href="/runs/${encodeURIComponent(run.run_id)}/research#finding-${esc(id)}" data-nav title="${esc(f?.claim || '')}"><b>${esc(id)}</b>${f ? `<span>${esc(f.practice)}</span>${strengthChip(f.strength)}` : ''}</a>`)
+              .join('')}</p>`
+          : ''
+      }
       ${blocked ? `<p class="pattern__facts">${statusIcon('warn', { size: 'xs', label: false })}<span><b>${/review|rating/i.test(`${p.title} ${p.facts_note}`) ? 'Needs real reviews.' : 'Needs real shop facts.'}</b> We won’t invent them. ${esc(p.facts_note || '')}</span></p>` : ''}
       <div class="pattern__ev">
         ${ev
@@ -176,6 +205,7 @@ export function patternRow(run, p, { selectable = false, checked = false, compac
         <span class="metric"><span class="metric__label">How common</span><span class="meter"><span class="meter__bar"><i style="width:${Math.round(p.frequency * 100)}%"></i></span><span>${pct(p.frequency)} of shops</span></span></span>
         <span class="metric"><span class="metric__label">Visibility</span><span>${p.visibility === 3 ? 'Above the fold' : LEVEL[p.visibility]}</span></span>
         <span class="metric"><span class="metric__label">Build effort</span><span>${EFFORT[p.build_cost]}</span></span>
+        ${typeof p.novelty === 'number' ? `<span class="metric" title="1 = no competitor in your niche does it"><span class="metric__label">New in your niche</span><span class="meter"><span class="meter__bar meter__bar--cross"><i style="width:${Math.round(p.novelty * 100)}%"></i></span><span>${pct(p.novelty)}</span></span></span>` : ''}
       </div>
     </div>
   </article>`;

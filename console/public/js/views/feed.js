@@ -36,6 +36,13 @@ const DECISION_NAMES = {
   results_updated: 'Results',
   winner: 'Winner',
   published_code: 'Saved to GitHub',
+  research_findings: 'Research',
+  adopted: 'Made permanent',
+  adopt_failed: 'Not made permanent',
+  history_saved: 'History saved',
+  history_failed: 'History failed',
+  wait_other_live_test: 'Waiting',
+  skip_page: 'Skipped page',
   publish_failed: 'GitHub failed',
   done: 'Done',
   rejected: 'Stopped',
@@ -78,9 +85,12 @@ export function approvalSentence(run, gate, a) {
   if (gate === 'patterns') return `${who} picked ${n} ${n === 1 ? 'idea' : 'ideas'} to build.`;
   if (gate === 'golive') {
     const over = Object.keys(a.overrides || {}).length;
-    return `${who} sent ${n} ${n === 1 ? 'variant' : 'variants'} live${over ? `, overriding the lab on ${over}` : ''}.`;
+    const split = a.split || {};
+    const tot = Object.values(split).reduce((x, y) => x + (Number(y) || 0), 0);
+    const shares = tot ? ` (${Object.entries(split).map(([id, w]) => `${variantName(run, id)} ${Math.round((w / tot) * 100)}%`).join(', ')})` : '';
+    return `${who} sent ${n} ${n === 1 ? 'variant' : 'variants'} live${shares}${over ? `, overriding the lab on ${over}` : ''}.`;
   }
-  if (gate === 'winner') return `${who} picked ${variantName(run, a.items[0])} as the winner.`;
+  if (gate === 'winner') return `${who} picked ${variantName(run, a.items[0])} as the winner${a.adopt ? ' and made it permanent' : ''}.`;
   return `${who} approved ${gate}.`;
 }
 
@@ -227,6 +237,10 @@ export function renderLogView(run, ui) {
         <h2 class="h2">Agent log${xp('log')}</h2>
         <p class="lede">Every decision the agent made, with its reason, and every file it left behind.</p>
       </div>
+      <span class="tip-wrap">
+        <button type="button" class="btn btn--ghost btn--sm${ui.refreshing ? ' is-busy' : ''}" id="reload-data" data-action="reload-data" aria-describedby="reload-tip"${attr('disabled', ui.refreshing)}>${ICONS.reload}${ui.refreshing ? 'Reloading…' : 'Reload data'}</button>
+        <span class="tip" role="tooltip" id="reload-tip">Re-reads every file of this run from disk, skipping the console’s caches. The page already updates on its own; use this if something looks out of date.</span>
+      </span>
     </header>
     <div class="log-layout">
       <div class="card">

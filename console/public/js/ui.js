@@ -50,6 +50,7 @@ export const host = (url) => {
 export const STEP_NAMES = {
   start: 'Start',
   discovery: 'Discover',
+  research: 'Research',
   approval: 'Approval',
   capture: 'Capture',
   patterns: 'Patterns',
@@ -69,6 +70,38 @@ export const GATE_COPY = {
   golive: { n: 3, title: 'Choose what goes live', cta: 'Go live', short: 'Approve go-live', banner: 'choose what goes live' },
   winner: { n: 4, title: 'Pick the winner', cta: 'Pick winner', short: 'Pick winner', banner: 'pick the winner' },
 };
+/** Where a pattern idea came from (patterns.json origin, lucky mode). */
+export const ORIGIN_COPY = {
+  niche: { label: 'Niche', tone: 'neutral', title: 'Seen on competitors in your niche' },
+  cross_niche: { label: 'New for your niche', tone: 'cross', title: 'Seen on top shops outside your niche; no competitor does it yet' },
+  research: { label: 'From research', tone: 'research', title: 'Recommended by published research, maybe not seen on any shop' },
+};
+export const STRENGTH_COPY = {
+  strong: { label: 'Strong evidence', tone: 'done', title: 'A controlled study or a large benchmark' },
+  moderate: { label: 'Moderate evidence', tone: 'warn', title: 'A case study' },
+  weak: { label: 'Weak evidence', tone: 'neutral', title: 'Expert opinion' },
+};
+export const OUTCOME_COPY = {
+  adopted: { label: 'Adopted', tone: 'people' },
+  won_live: { label: 'Won live', tone: 'done' },
+  lost_live: { label: 'Lost live', tone: 'fail' },
+  inconclusive: { label: 'Inconclusive', tone: 'warn' },
+  dropped: { label: 'Dropped', tone: 'fail' },
+  proposed_only: { label: 'Suggested only', tone: 'neutral' },
+  new: { label: 'New', tone: 'neutral' },
+};
+/** Only http(s) links from data files become clickable. */
+export const safeHref = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
+
+/** The seven pipeline steps as a compact stepper with state colours (Shops page, runs). */
+export function miniSteps(stages, { labels = true } = {}) {
+  if (!stages?.length) return '';
+  const words = { pending: 'not started', running: 'working', waiting: 'needs you', done: 'done', failed: 'failed', stopped: 'stopped', paused: 'paused' };
+  return `<ol class="msteps${labels ? '' : ' msteps--bare'}" aria-label="Pipeline">${stages
+    .map((s) => `<li class="msteps__s msteps__s--${esc(s.state)}" title="${esc(s.label || s.key)}: ${esc(words[s.state] || s.state)}"><i aria-hidden="true"></i>${labels ? `<span>${esc(s.label || s.key)}</span>` : `<span class="sr-only">${esc(s.label || s.key)}: ${esc(words[s.state] || s.state)}</span>`}</li>`)
+    .join('')}</ol>`;
+}
+
 export const PAGE_NAMES = { home: 'Home', category: 'Category', product: 'Product', cart: 'Cart' };
 export const TYPE_NAMES = {
   banner: 'Banner',
@@ -116,12 +149,22 @@ export const ICONS = {
   phone: svg('<rect x="5" y="2" width="6" height="12" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="7.2" y="11.3" width="1.6" height="1.2" fill="currentColor"/>'),
   desktop: svg('<rect x="2" y="3" width="12" height="8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 13.5h4M8 11v2.5" stroke="currentColor" stroke-width="1.4"/>'),
   play: svg('<path d="M5 3.5v9l7-4.5z" fill="currentColor"/>'),
-  replay: svg('<path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3M3.5 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>'),
   person: svg('<rect x="5.5" y="2.5" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 14v-3h10v3" fill="none" stroke="currentColor" stroke-width="1.5"/>'),
   agent: svg('<rect x="2.5" y="4.5" width="11" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5.3" y="7.3" width="1.8" height="1.8" fill="currentColor"/><rect x="8.9" y="7.3" width="1.8" height="1.8" fill="currentColor"/><path d="M8 2v2.5" stroke="currentColor" stroke-width="1.5"/>'),
   menu: svg('<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.6"/>'),
   activity: svg('<path d="M1.5 8.5h3l2-5 3 9 2-4h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>'),
   arrowDown: svg('<path d="M8 3v9M4 8.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>'),
+  plus: svg('<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8"/>'),
+  minus: svg('<path d="M3 8h10" stroke="currentColor" stroke-width="1.8"/>'),
+  lock: svg('<rect x="3.5" y="7" width="9" height="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V4.5h5V7" fill="none" stroke="currentColor" stroke-width="1.5"/>'),
+  unlock: svg('<rect x="3.5" y="7" width="9" height="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V4.5h5V5.5" fill="none" stroke="currentColor" stroke-width="1.5"/>'),
+  shop: svg('<path d="M2.5 6.5h11V13.5h-11zM2 6.5l1.5-3.5h9L14 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="6.5" y="9.5" width="3" height="4" fill="none" stroke="currentColor" stroke-width="1.4"/>'),
+  history: svg('<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><path d="M8 5v3.5l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>'),
+  plug: svg('<path d="M6 2.5v3M10 2.5v3M4.5 5.5h7v3a3.5 3.5 0 0 1-7 0zM8 12v2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>'),
+  research: svg('<path d="M3 2.5h7l3 3v8H3z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.3"/>'),
+  reload: svg('<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>'),
+  more: svg('<rect x="2.5" y="7" width="2.2" height="2.2" fill="currentColor"/><rect x="6.9" y="7" width="2.2" height="2.2" fill="currentColor"/><rect x="11.3" y="7" width="2.2" height="2.2" fill="currentColor"/>'),
+  quote: svg('<path d="M3 4h4v4H5v3H3zM9 4h4v4h-2v3H9z" fill="currentColor"/>'),
 };
 
 /** Square status icon. state: pending | running | waiting | done | failed | stopped | paused | warn | queued */

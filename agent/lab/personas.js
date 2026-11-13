@@ -25,3 +25,13 @@ export function personaCard(p) {
     `Personality: ${p.personality}`,
   ].join('\n');
 }
+
+/**
+ * Device for browsing sessions, derived deterministically from the persona's session context (personas.json has no device field):
+ * social/messaging arrivals and phone/tablet mentions browse on a phone, everyone else on a laptop. 13 of the first 20 are mobile,
+ * close to the ~65% mobile share of Romanian e-commerce traffic.
+ */
+export function personaDevice(p) {
+  const s = `${p.arrived_from} ${p.time_pressure}`.toLowerCase();
+  return /instagram|tiktok|facebook|whatsapp|phone|mobile|tablet|telefon/.test(s) ? 'mobile' : 'desktop';
+}

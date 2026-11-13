@@ -1,4 +1,5 @@
-// node agent/lab/test/lab-check.js [--model <id>] [--personas 20] [--fresh] [--no-shop] [--no-static] [--no-popup] [--json]
+// node agent/lab/test/lab-check.js [--model <id>] [--personas 20] [--browse 0] [--fresh] [--no-shop] [--no-static] [--no-popup] [--json]
+// Single-model by design (--model, default PERSONA_MODEL or openai/gpt-6-luna); the mixed panel + browsing check is browse-check.js.
 // OFFLINE=1 node agent/lab/test/lab-check.js [--model <id>]   -> replays from cache + saved shots, no network, compares numbers.
 //
 // Scenarios (each its own run dir under RUNS_DIR, default runs/):
@@ -95,7 +96,8 @@ function show(label, r) {
   for (const s of r.top_reasons.for) out(`   + ${s}`);
   for (const s of r.top_reasons.against) out(`   - ${s}`);
 }
-const opts = { model, personaCount: personas };
+// Fixture pages have no products to browse, so browsing sessions are off here unless --browse N (see browse-check.js for the real shop).
+const opts = { model, personaCount: personas, browseSessions: Number(flag('--browse', 0)) };
 const runIds = [];
 let srv, shop;
 try {

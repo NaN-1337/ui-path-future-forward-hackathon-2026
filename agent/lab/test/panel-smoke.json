@@ -1,0 +1,397 @@
+{
+  "created_at": "2026-11-13T23:16:50.075Z",
+  "shop": "http://localhost:3000",
+  "rows": [
+    {
+      "model": "openai/gpt-6-luna",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 6021,
+        "cost": 0.000639675,
+        "in": 4118,
+        "out": 250,
+        "reasoning": 172,
+        "answer": "3/4 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 4828,
+        "cost": 0.00027255,
+        "in": 1801,
+        "out": 95,
+        "reasoning": 31,
+        "answer": "open_product(Pantofi de alergare Ritm Road)"
+      }
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 3166,
+        "cost": 0.0005651,
+        "in": 4901,
+        "out": 150,
+        "reasoning": 0,
+        "answer": "4/6 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 2232,
+        "cost": 0.0003243,
+        "in": 2578,
+        "out": 133,
+        "reasoning": 0,
+        "answer": "open_product(Ritm Road)"
+      }
+    },
+    {
+      "model": "google/gemini-3.8-flash",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 5130,
+        "cost": 0.003939,
+        "in": 3022,
+        "out": 446,
+        "reasoning": 356,
+        "answer": "4/6 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 3036,
+        "cost": 0.00216,
+        "in": 2260,
+        "out": 124,
+        "reasoning": 34,
+        "answer": "open_product(Pantofi de alergare Ritm Road)"
+      }
+    },
+    {
+      "model": "google/gemini-3.1-flash-lite",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1977,
+        "cost": 0.0008995,
+        "in": 3022,
+        "out": 96,
+        "reasoning": 0,
+        "answer": "3/4 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1272,
+        "cost": 0.00067,
+        "in": 2260,
+        "out": 70,
+        "reasoning": 0,
+        "answer": "open_product(Pantofi de alergare Ritm Road 349 RON)"
+      }
+    },
+    {
+      "model": "google/gemma-4-31b-it",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 4966,
+        "cost": 0.00019665,
+        "in": 1162,
+        "out": 78,
+        "reasoning": 0,
+        "answer": "3/6 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1201,
+        "cost": 0.00014682,
+        "in": 1186,
+        "out": 83,
+        "reasoning": 0,
+        "answer": "open_product(Pantofi de alergare Ritm Road 349 RON)"
+      }
+    },
+    {
+      "model": "z-ai/glm-5.3-flash",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 6584,
+        "cost": 0.0009628,
+        "in": 4232,
+        "out": 656,
+        "reasoning": 537,
+        "answer": "5/7 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1871,
+        "cost": 0.00029542,
+        "in": 1724,
+        "out": 233,
+        "reasoning": 157,
+        "answer": "open_product(Pantofi de alergare Ritm Road 349 RON)"
+      }
+    },
+    {
+      "model": "moonshotai/kimi-k3",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 4518,
+        "cost": 0.004365844,
+        "in": 4513,
+        "out": 326,
+        "reasoning": 218,
+        "answer": "5/7 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1466,
+        "cost": 0.00834,
+        "in": 1815,
+        "out": 193,
+        "reasoning": 128,
+        "answer": "click(e8)"
+      }
+    },
+    {
+      "model": "qwen/qwen3.8-flash",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 12347,
+        "cost": 0.0008021,
+        "in": 3530,
+        "out": 580,
+        "reasoning": 454,
+        "answer": "3/5 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 7620,
+        "cost": 0.00041917,
+        "in": 1820,
+        "out": 311,
+        "reasoning": 197,
+        "answer": "open_product(Pantofi de alergare Ritm Road)"
+      }
+    },
+    {
+      "model": "qwen/qwen3-vl-30b-a3b-instruct",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 2942,
+        "cost": 0.0005568,
+        "in": 3300,
+        "out": 103,
+        "reasoning": 0,
+        "answer": "5/7 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 2403,
+        "cost": 0.00027105,
+        "in": 1527,
+        "out": 70,
+        "reasoning": 0,
+        "answer": "click(e8)"
+      }
+    },
+    {
+      "model": "mistralai/mistral-small-2603",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 2759,
+        "cost": 0.00077187,
+        "in": 4346,
+        "out": 83,
+        "reasoning": 0,
+        "answer": "7/8 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 952,
+        "cost": 0.0003075,
+        "in": 1774,
+        "out": 69,
+        "reasoning": 0,
+        "answer": "open_product(Pantofi de alergare Ritm Road 349 RON)"
+      }
+    },
+    {
+      "model": "meta-llama/llama-4-maverick",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 2779,
+        "cost": 0.00200035,
+        "in": 5541,
+        "out": 61,
+        "reasoning": 0,
+        "answer": "6/8 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1733,
+        "cost": 0.000803,
+        "in": 2160,
+        "out": 47,
+        "reasoning": 0,
+        "answer": "click(e8)"
+      }
+    },
+    {
+      "model": "meta-llama/llama-4-scout",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1163,
+        "cost": 0.0005637,
+        "in": 5541,
+        "out": 32,
+        "reasoning": 0,
+        "answer": "5/9 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1324,
+        "cost": 0.0002319,
+        "in": 2160,
+        "out": 53,
+        "reasoning": 0,
+        "answer": "scroll(down)"
+      }
+    },
+    {
+      "model": "x-ai/grok-4.3",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 8437,
+        "cost": 0.0062081,
+        "in": 3824,
+        "out": 625,
+        "reasoning": 534,
+        "answer": "3/7 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 6746,
+        "cost": 0.00377685,
+        "in": 1899,
+        "out": 615,
+        "reasoning": 548,
+        "answer": "open_product(Pantofi de alergare Ritm Road 349 RON)"
+      }
+    },
+    {
+      "model": "bytedance-seed/seed-2.0-mini",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 4247,
+        "cost": 0.0004873,
+        "in": 3437,
+        "out": 359,
+        "reasoning": 289,
+        "answer": "4/8 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 2775,
+        "cost": 0.0003586,
+        "in": 2498,
+        "out": 272,
+        "reasoning": 202,
+        "answer": "open_product(Pantofi de alergare Ritm Road)"
+      }
+    },
+    {
+      "model": "xiaomi/mimo-v2.6-flash",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 8413,
+        "cost": 0.00049504,
+        "in": 3298,
+        "out": 119,
+        "reasoning": 32,
+        "answer": "6/8 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1043,
+        "cost": 0.00024038,
+        "in": 1525,
+        "out": 96,
+        "reasoning": 27,
+        "answer": "open_product(Pantofi de alergare Ritm Road 349 RON)"
+      }
+    },
+    {
+      "model": "minimax/minimax-m3.1-flash",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 2425,
+        "cost": 0.00072465,
+        "in": 4387,
+        "out": 111,
+        "reasoning": 0,
+        "answer": "5/4 pick A"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 941,
+        "cost": 0.00029277,
+        "in": 1871,
+        "out": 49,
+        "reasoning": 0,
+        "answer": "click(e8)"
+      }
+    },
+    {
+      "model": "nvidia/nemotron-3.5-super-vl",
+      "vote": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 3415,
+        "cost": 0.0009129,
+        "in": 3466,
+        "out": 786,
+        "reasoning": 683,
+        "answer": "4/7 pick B"
+      },
+      "step": {
+        "ok": true,
+        "strict_json": true,
+        "ms": 1344,
+        "cost": 0.0004203,
+        "in": 1542,
+        "out": 378,
+        "reasoning": 279,
+        "answer": "click(e8)"
+      }
+    }
+  ]
+}
