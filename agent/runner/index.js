@@ -7,6 +7,7 @@ import { readJson, writeJson, exists, now, validate } from '../../lib/contracts.
 import { appendLog, readLog } from '../../lib/log.js';
 import { ROOT } from '../../lib/env.js';
 import { acquireLock } from './lock.js';
+import { publishVariant } from '../../lib/publish.js';
 const stubbed = (name) => { const s = process.env.STAGES || ''; return s === 'stub' || (s.startsWith('stub:') && s.slice(5).split(',').includes(name)); };
 const load = (name) => import(process.env.STAGES_DIR ? pathToFileURL(path.resolve(process.env.STAGES_DIR, `${name}.js`)).href : stubbed(name) ? `../stubs/${name}.js` : `../${name}/index.js`);
 const [discovery, patterns, builder, lab] = await Promise.all(['discovery', 'patterns', 'builder', 'lab'].map(load));
@@ -104,6 +105,7 @@ async function advanceLocked(runDir, opts) {
       for (const at of v.attempts) if (at.error || Object.values(at.checks).some((c) => c?.pass === false)) once(`retry:${vid}:${v.revision}:${at.n}`, { step: 'build', decision: at.n < v.attempts.length ? 'retry_build' : 'failed_attempt', variant_id: vid, reason: at.n < v.attempts.length ? `Build attempt ${at.n} failed a check, so the builder tried again with that failure as feedback.` : `Build attempt ${at.n} failed a check and the builder stopped.`, input: { revision: v.revision, attempt: at.n, error: at.error } });
       once(`built:${vid}:${v.revision}:${v.status}`, { step: 'build', decision: v.status, variant_id: vid, reason: v.status === 'verified' ? `${p.title} passed its build, shopping, visibility and phone checks.` : `${p.title} could not be verified and will stay out of the live test.`, input: { revision: v.revision, attempts: v.attempts.length } });
       if (v.status !== 'verified') return;
+      await publishOnce(runDir, brief, vid, v, p, once);
       res = validFile(runDir, `lab/${vid}.json`, 'lab-result');
       if (!res || res.revision !== v.revision) {
         // A killed lab may have left an incomplete result that the stage itself reads.
@@ -182,4 +184,21 @@ export function readExperiment() {
 export function writeExperiment(e) {
   validate('experiment', e);
   writeJson(path.dirname(EXPERIMENT_FILE), path.basename(EXPERIMENT_FILE), e);
+}
+
+/** Push the verified variant's code to GitHub once per revision (PUBLISH_VARIANTS=1); record it in publish.json. */
+async function publishOnce(runDir, brief, vid, v, p, once) {
+  if (process.env.PUBLISH_VARIANTS !== '1') return;
+  const file = path.join(runDir, 'publish.json');
+  const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { variants: {} };
+  const key = `${vid}@r${v.revision}`;
+  if (state.variants[key]?.ok) return;
+  const srcDir = path.join(process.env.SHOP_VARIANTS_DIR || path.join(ROOT, 'shop/variants'), vid);
+  if (!fs.existsSync(srcDir)) return;
+  const r = await publishVariant({ runId: brief.run_id, variantId: vid, revision: v.revision, srcDir, title: p.title });
+  state.branch = r.branch || state.branch;
+  state.variants[key] = { ...r, variant_id: vid, revision: v.revision, at: now() };
+  fs.writeFileSync(file, JSON.stringify(state, null, 2));
+  if (r.ok) once(`publish:${key}`, { step: 'build', decision: 'published_code', variant_id: vid, reason: `The code for ${p.title} is saved on GitHub (branch ${r.branch}).`, input: { revision: v.revision, commit: r.commit?.slice(0, 7) }, data: { url: r.url, commit_url: r.commit_url } });
+  else once(`publish-fail:${key}`, { step: 'build', decision: 'publish_failed', level: 'warn', variant_id: vid, reason: 'Could not save this variant\'s code to GitHub; the test continues without it.', input: { revision: v.revision }, data: { error: r.error } });
 }

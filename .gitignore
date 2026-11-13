@@ -13,3 +13,4 @@ shop/test/tmp/
 prod-e2e-shots/
 shops/*/variants/
 shops/*/runtime/
+.publish/

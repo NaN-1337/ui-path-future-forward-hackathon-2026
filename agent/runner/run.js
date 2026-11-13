@@ -25,6 +25,17 @@ try {
   if (p.pack) { process.env.SHOP_URL = p.localUrl; process.env.LAB_SHOP_URL = p.localUrl; process.env.PUBLIC_SHOP_URL = p.publicUrl; }
 } catch { /* no brief yet: advance() reports it */ }
 const { advance } = await import('./index.js');
+/** Wait until approvals.json (or the experiment file) changes, or 2s at most — approvals act instantly. */
+function nextTick(runDirPath) {
+  return new Promise((resolve) => {
+    const watchers = [];
+    const done = () => { clearTimeout(timer); for (const w of watchers) try { w.close(); } catch {} resolve(); };
+    const timer = setTimeout(done, 2000);
+    for (const f of [path.join(runDirPath), path.dirname(process.env.EXPERIMENT_FILE || path.join(runDirPath, 'x'))]) {
+      try { watchers.push(fs.watch(f, (ev, name) => { if (!name || /approvals\.json$|experiment\.json$/.test(name)) setTimeout(done, 50); })); } catch {}
+    }
+  });
+}
 let release;
 try { release = acquireLock(dir); } catch (e) { console.error(e.message); process.exit(1); }
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => { release(); process.exit(code); });
@@ -34,7 +45,7 @@ try {
     console.log(JSON.stringify(r));
     if (r.state === 'stopped') process.exitCode = 1;
     if (!flags.includes('--watch') || r.state !== 'waiting') break;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await nextTick(dir);
   }
 } catch (e) {
   appendLog(dir, { step: 'error', decision: 'error', level: 'error', input: {}, reason: e.message.slice(0, 500) });
