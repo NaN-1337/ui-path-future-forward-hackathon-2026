@@ -10,3 +10,4 @@ shop/data/experiment.json
 .opencode/
 .playwright-cli/
 shop/test/tmp/
+prod-e2e-shots/
