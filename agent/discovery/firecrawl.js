@@ -19,7 +19,8 @@ const scrollActions = Array.from({ length: 4 }, () => [{ type: 'scroll', directi
  * scrape(url, opts) -> { status: 'ok'|'blocked'|'failed', error?, title, markdown, links[], screenshot (file name in cache dir) | null, statusCode, captured_at, cache_key }
  */
 export async function scrape(url, opts = {}) {
-  const input = { v: VERSION, url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT };
+  // opts.intl (inspiration sites abroad): ask Firecrawl for a US / English visit. Only then is it part of the cache key.
+  const input = { v: VERSION, url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT, ...(opts.intl && { location: 'US' }) };
   const cache_key = hashKey(input);
   const value = await cached('firecrawl', input, async () => {
     if (!hasFirecrawl()) throw new Error('FIRECRAWL_API_KEY not set');
@@ -29,6 +30,7 @@ export async function scrape(url, opts = {}) {
       url,
       formats: ['markdown', 'links', { type: 'screenshot', fullPage: true, quality: 85, viewport: VIEWPORT }],
       onlyMainContent: false, blockAds: true, waitFor: 1500, timeout: 60000,
+      ...(opts.intl && { location: { country: 'US', languages: ['en-US'] } }),
       actions: [{ type: 'wait', milliseconds: 800 }, { type: 'executeJavascript', script: CONSENT_JS }, { type: 'wait', milliseconds: 700 }, ...scrollActions],
     };
     const res = await fetch(`${BASE}/scrape`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
@@ -45,6 +47,7 @@ export async function scrape(url, opts = {}) {
     }
     const markdown = clip(d.markdown || '', MAX_MARKDOWN);
     const title = d.metadata?.title || '';
+    const finalUrl = d.metadata?.url || d.metadata?.sourceURL || url;
     const block = detectBlock({ statusCode, text: d.markdown || '', title });
     let screenshot = null;
     if (d.screenshot) {
@@ -56,10 +59,10 @@ export async function scrape(url, opts = {}) {
         fs.writeFileSync(path.join(cacheDir('screenshots'), screenshot), out);
       }
     }
-    if (block.blocked) return { status: 'blocked', error: block.reason, statusCode, captured_at, title, markdown, links: d.links || [], screenshot };
-    if (statusCode >= 400) return { status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}`, statusCode, captured_at, title, markdown, links: d.links || [], screenshot };
-    if (!screenshot) return { status: 'failed', error: 'Firecrawl returned no screenshot', statusCode, captured_at, title, markdown, links: d.links || [], screenshot: null };
-    return { status: 'ok', statusCode, captured_at, title, markdown, links: d.links || [], screenshot };
+    if (block.blocked) return { status: 'blocked', error: block.reason, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl };
+    if (statusCode >= 400) return { status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}`, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl };
+    if (!screenshot) return { status: 'failed', error: 'Firecrawl returned no screenshot', statusCode, captured_at, title, markdown, links: d.links || [], screenshot: null, finalUrl };
+    return { status: 'ok', statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl };
   }, opts);
   return { ...value, cache_key, size: value.screenshot ? pngInfo(fs.readFileSync(path.join(cacheDir('screenshots'), value.screenshot))) : null };
 }

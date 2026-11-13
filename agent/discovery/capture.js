@@ -57,8 +57,13 @@ export async function capture(runDir, opts = {}) {
   };
 }
 
+// Inspiration sites (lucky mode) are usually abroad: visit as a US/English shopper and use English link heuristics.
+const INTL_CATEGORY_WORDS = 'collections shop all new arrivals bestsellers';
+
 async function captureSite(runDir, site, brief, opts, log, state) {
   const isSelf = site.id === 'self';
+  const intl = site.kind === 'inspiration';
+  if (intl) opts = { ...opts, intl: { country: site.country || 'abroad' } };
   const pages = {};
   const done = {}; // page -> record (with links)
   const origin = originOf(site.url);
@@ -77,11 +82,11 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   const nav = new Set(homeLinks);
 
   // 2. category (try up to two candidates; map as a last resort for sites whose home exposes no category link)
-  let cats = rankCategories(homeLinks, brief.category);
+  let cats = rankCategories(homeLinks, intl ? INTL_CATEGORY_WORDS : brief.category);
   if (!cats.length && !isSelf && fire.hasFirecrawl()) {
     try {
-      const m = await fire.map(site.url, brief.category, opts);
-      cats = rankCategories(normalizeLinks(home.url, m.links), brief.category);
+      const m = await fire.map(site.url, intl ? 'collections' : brief.category, opts);
+      cats = rankCategories(normalizeLinks(home.url, m.links), intl ? INTL_CATEGORY_WORDS : brief.category);
       log({ step: 'capture', decision: 'map_fallback', reason: `${site.id}: home page links revealed no category; Firecrawl map found ${cats.length} candidate(s).`, data: { site: site.id } });
     } catch (e) { log({ step: 'capture', decision: 'map_failed', level: 'warn', reason: `${site.id}: could not map the site (${errMsg(e)}).` }); }
   }
@@ -107,7 +112,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
 
   // 4. cart: our shop gets a product added first; competitors' carts are captured as-is (empty is fine)
   // No cart link on the home page: probe the usual paths (a 404 ends that probe, max 3 requests per site).
-  const cartCandidates = findCart(homeLinks) ? [findCart(homeLinks)] : ['/cart', '/cos', '/cos-de-cumparaturi'].map((p) => origin + p).slice(0, isSelf ? 1 : 3);
+  const cartCandidates = findCart(homeLinks) ? [findCart(homeLinks)] : (intl ? ['/cart', '/bag', '/basket'] : ['/cart', '/cos', '/cos-de-cumparaturi']).map((p) => origin + p).slice(0, isSelf ? 1 : 3);
   let cart;
   for (const cartUrl of cartCandidates) {
     cart = await attempt('cart', cartUrl, isSelf && product ? { addToCartFrom: product.url } : {});
@@ -137,7 +142,7 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, extra =
   if (!direct && fire.hasFirecrawl() && !state.fcDown) {
     try {
       const r = await fire.scrape(url, opts);
-      attempts.push({ method: 'firecrawl', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode });
+      attempts.push({ method: 'firecrawl', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl });
       if (r.status === 'ok') { res = r; method = 'firecrawl'; }
     } catch (e) {
       attempts.push({ method: 'firecrawl', status: 'failed', error: errMsg(e) });
@@ -155,16 +160,18 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, extra =
       // Our own shop changes between runs, so re-capture it live when online; the result still lands in the cache for replay.
       const key = isSelf ? `self:${new URL(url).pathname}${new URL(url).search}` : url;
       const r = await browser.capture(url, { ...opts, key, refresh: isSelf ? !opts.offline : opts.refresh, ...extra });
-      attempts.push({ method: 'playwright', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode });
+      attempts.push({ method: 'playwright', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl });
       if (r.status === 'ok') { res = r; method = 'playwright'; }
     } catch (e) { attempts.push({ method: 'playwright', status: 'failed', error: errMsg(e) }); }
   }
 
   const rel = `captures/${site.id}/${page}`;
+  const intlTag = opts.intl ? `international site (${opts.intl.country}, visited as a US/English shopper): ` : '';
   if (!res) {
     const blocked = attempts.some((a) => a.status === 'blocked');
     const status = blocked ? 'blocked' : 'failed';
-    const error = attempts.map((a) => `${a.method}: ${a.error || a.status}`).join(' | ').slice(0, 400);
+    const geo = opts.intl ? attempts.map((a) => a.finalUrl).find((u) => u && hostOf(u) !== hostOf(url)) : null;
+    const error = (intlTag + (geo ? `geo-redirected to ${geo}; ` : '') + attempts.map((a) => `${a.method}: ${a.error || a.status}`).join(' | ')).slice(0, 400);
     const at = attempts.map((a) => a.at).filter(Boolean).sort().at(-1) || new Date().toISOString(); // cached attempts replay their original time
     writeJson(runDir, `${rel}.json`, { site: site.id, page, url, captured_at: at, method: attempts.at(-1)?.method || 'playwright', status, error, screenshot: null });
     removeStale(runDir, `${rel}.png`);
@@ -183,6 +190,11 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, extra =
     structure: method === 'playwright' ? { kind: 'aria-snapshot', consent: res.consent, added_to_cart: res.added_to_cart ?? undefined, snapshot: res.structure } : outline(res),
     cache_key: res.cache_key,
   };
+  // A page captured after a geo/locale redirect to another host is still usable, but say so (the console shows `error`).
+  if (opts.intl && res.finalUrl && hostOf(res.finalUrl) !== hostOf(url)) {
+    record.error = `${intlTag}note: geo-redirected to ${res.finalUrl}; this is the page a visitor from there sees (captured ok)`.slice(0, 400);
+    log({ step: 'capture', decision: 'geo_redirect', level: 'warn', reason: `${site.id}/${page}: international site redirected ${url} to ${res.finalUrl}; captured that page.`, data: { site: site.id, page } });
+  }
   writeJson(runDir, `${rel}.json`, record);
   return { status: 'ok', url, links: res.links, markdown: res.markdown, title: res.title, captured_at: res.captured_at };
 }
@@ -194,7 +206,8 @@ function outline(res) {
 
 async function writeSkipped(runDir, site, page, url, status, error, at) {
   const rel = `captures/${site.id}/${page}`;
-  writeJson(runDir, `${rel}.json`, { site: site.id, page, url, captured_at: at || new Date().toISOString(), method: site.id === 'self' ? 'playwright' : 'firecrawl', status: status === 'blocked' ? 'blocked' : 'failed', error, screenshot: null });
+  const tagged = site.kind === 'inspiration' && !error.includes('international site') ? `international site (${site.country || 'abroad'}): ${error}` : error;
+  writeJson(runDir, `${rel}.json`, { site: site.id, page, url, captured_at: at || new Date().toISOString(), method: site.id === 'self' ? 'playwright' : 'firecrawl', status: status === 'blocked' ? 'blocked' : 'failed', error: tagged.slice(0, 400), screenshot: null });
   removeStale(runDir, `${rel}.png`);
   return { status: status === 'blocked' ? 'blocked' : 'failed' };
 }

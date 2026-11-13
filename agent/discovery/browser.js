@@ -28,13 +28,13 @@ export async function closeBrowser() {
  * addToCartFrom: a product URL; visit it, click add-to-cart (best effort), then capture `url` (the cart) in the same session.
  */
 export async function capture(url, opts = {}) {
-  const input = { v: VERSION, key: opts.key || url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT, addToCart: Boolean(opts.addToCartFrom) };
+  const input = { v: VERSION, key: opts.key || url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT, addToCart: Boolean(opts.addToCartFrom), ...(opts.intl && { locale: 'en-US' }) };
   const cache_key = hashKey(input);
   const value = await cached('browser', input, async () => {
     await politely(hostOf(url));
     countNet('playwright');
     const browser = await getBrowser();
-    const ctx = await browser.newContext({ viewport: VIEWPORT, userAgent: UA, locale: 'ro-RO', ignoreHTTPSErrors: false });
+    const ctx = await browser.newContext({ viewport: VIEWPORT, userAgent: UA, locale: opts.intl ? 'en-US' : 'ro-RO', ...(opts.intl && { extraHTTPHeaders: { 'Accept-Language': 'en-US,en;q=0.9' } }), ignoreHTTPSErrors: false });
     const page = await ctx.newPage();
     const captured_at = new Date().toISOString();
     try {
@@ -69,7 +69,7 @@ export async function capture(url, opts = {}) {
       const buf = await page.screenshot({ fullPage: true, clip: { x: 0, y: 0, width: VIEWPORT.width, height: Math.max(200, Math.min(height, MAX_SHOT_HEIGHT)) }, timeout: 30000 }).catch(() => null);
       let screenshot = null;
       if (buf) { screenshot = `pw-${cache_key}.png`; fs.writeFileSync(path.join(cacheDir('screenshots'), screenshot), buf); }
-      const base = { statusCode, captured_at, title, markdown: clip(text), links, screenshot, structure: clip(structure), consent, added_to_cart: added };
+      const base = { statusCode, captured_at, title, markdown: clip(text), links, screenshot, structure: clip(structure), consent, added_to_cart: added, finalUrl: page.url() };
       if (block.blocked) return { ...base, status: 'blocked', error: block.reason };
       if (statusCode >= 400) return { ...base, status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}` };
       if (!buf) return { ...base, status: 'failed', error: 'screenshot failed' };

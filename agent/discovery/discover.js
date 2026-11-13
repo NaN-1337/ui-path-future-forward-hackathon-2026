@@ -1,12 +1,14 @@
 // discover(runDir, opts) -> competitors.json
 // Exa search + findSimilar -> filter (country / language / category) -> marketplaces become `reference`
 // -> one LLM judgement per candidate (reason + relevance) -> score -> cap 5. Every decision goes to opts.log.
+// Lucky mode (brief.options.lucky): additionally research.json + up to 3 `inspiration` sites (see lucky.js).
 import '../../lib/env.js';
 import { readJson, writeJson, now } from '../../lib/contracts.js';
 import { cached, OfflineMiss } from '../../lib/cache.js';
 import { chat, untrusted, MODELS } from '../../lib/openrouter.js';
 import * as exa from './exa.js';
 import { hostOf, originOf, siteIdFor, fold } from './util.js';
+import { luckyAssemble, LUCKY_VERSION } from './lucky.js';
 
 const MAX_SITES = 5;
 const MAX_REFERENCES = 1;
@@ -42,27 +44,47 @@ export async function discover(runDir, opts = {}) {
   const refresh = Boolean(opts.refresh);
   const key = { v: VERSION, shop: originOf(brief.shop_url), country: brief.country, language: brief.language, category: brief.category, price: brief.price_positioning, known: brief.known_competitors };
 
-  let box = null;
-  let computed = false;
-  let built;
-  try {
-    built = await cached('discovery', key, async () => {
-      computed = true;
-      const r = await assemble(brief, opts);
-      if (!r.cacheable) { box = r; throw new NotCacheable(); }
-      return r;
-    }, { ...opts, refresh });
-    if (!computed) for (const d of built.decisions) log({ ...d, data: { ...(d.data || {}), replayed: true } });
-  } catch (e) {
-    if (!(e instanceof NotCacheable)) throw e;
-    built = box; // degraded result (Exa down): use it but do not freeze it in the cache
+  const built = await cachedAssembly(key, () => assemble(brief, opts), opts, log, refresh);
+  let found = built.result.sites;
+
+  if (brief.options?.lucky) {
+    const exclude = new Set([hostOf(brief.shop_url), ...brief.known_competitors.map(hostOf), ...found.map((s) => hostOf(s.url))].filter(Boolean));
+    const lkey = { v: LUCKY_VERSION, kind: 'lucky', shop: key.shop, country: brief.country, language: brief.language, category: brief.category, price: brief.price_positioning, exclude: [...exclude].sort() };
+    const lucky = await cachedAssembly(lkey, () => luckyAssemble(brief, { excludeHosts: exclude }, opts), opts, log, refresh);
+    writeJson(runDir, 'research.json', lucky.research);
+    const taken = new Set(found.map((s) => s.id));
+    const extra = lucky.inspiration.map((s) => {
+      const id = siteIdFor(s.url, taken);
+      taken.add(id);
+      return { id, url: s.url, name: s.name, reason: s.reason, kind: 'inspiration', approved: null, capture_status: 'pending', evidence: s.evidence, ...(s.country && { country: s.country }) };
+    });
+    found = [...found, ...extra];
   }
 
   // Keep what the console / user already decided if competitors.json exists from an earlier call.
   let prev = {};
   try { prev = Object.fromEntries(readJson(runDir, 'competitors.json').sites.map((s) => [s.id, s])); } catch { /* first run */ }
-  const sites = built.result.sites.map((s) => ({ ...s, approved: prev[s.id]?.approved ?? null, capture_status: prev[s.id]?.capture_status ?? 'pending' }));
+  const sites = found.map((s) => ({ ...s, approved: prev[s.id]?.approved ?? null, capture_status: prev[s.id]?.capture_status ?? 'pending' }));
   return writeJson(runDir, 'competitors.json', { ...built.result, sites });
+}
+
+/** Cache a whole assembly (decisions + result) so replays are byte-identical; degraded results are used but never frozen. */
+async function cachedAssembly(key, fn, opts, log, refresh) {
+  let box = null;
+  let computed = false;
+  try {
+    const built = await cached('discovery', key, async () => {
+      computed = true;
+      const r = await fn();
+      if (!r.cacheable) { box = r; throw new NotCacheable(); }
+      return r;
+    }, { ...opts, refresh });
+    if (!computed) for (const d of built.decisions) log({ ...d, data: { ...(d.data || {}), replayed: true } });
+    return built;
+  } catch (e) {
+    if (!(e instanceof NotCacheable)) throw e;
+    return box; // degraded result (Exa/LLM down): use it but do not freeze it in the cache
+  }
 }
 
 async function assemble(brief, opts) {
