@@ -5,10 +5,10 @@ import path from 'node:path';
 import { readJson, writeJson, exists, now } from '../../lib/contracts.js';
 import { appendLog, readLog } from '../../lib/log.js';
 import { ROOT } from '../../lib/env.js';
-import * as discovery from '../discovery/index.js';
-import * as patterns from '../patterns/index.js';
-import * as builder from '../builder/index.js';
-import * as lab from '../lab/index.js';
+// STAGES=stub (used by scripts/fake-e2e.js) swaps every stage for its stub; STAGES=stub:lab,builder swaps only those.
+const stubbed = (name) => { const s = process.env.STAGES || ''; return s === 'stub' || (s.startsWith('stub:') && s.slice(5).split(',').includes(name)); };
+const load = (name) => import(stubbed(name) ? `../stubs/${name}.js` : `../${name}/index.js`);
+const [discovery, patterns, builder, lab] = await Promise.all(['discovery', 'patterns', 'builder', 'lab'].map(load));
 
 export const EXPERIMENT_FILE = process.env.EXPERIMENT_FILE || path.join(ROOT, 'shop/data/experiment.json');
 const variantIdFor = (p) => `v-${p.id}-${p.type.replace(/_/g, '-')}`;
