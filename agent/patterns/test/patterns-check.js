@@ -18,6 +18,8 @@ let fetchCalls = 0;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (...a) => { fetchCalls++; if (process.env.OFFLINE === '1') throw new Error(`network call in offline mode: ${a[0]}`); return realFetch(...a); };
 
+// Deterministic: an empty history book unless HISTORY_DIR is given (the real ledger would change the ranking run to run).
+if (!process.env.HISTORY_DIR) process.env.HISTORY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'patterns-history-'));
 const { runDir: runDirFor } = await import('../../../lib/paths.js');
 const { writeJson, now } = await import('../../../lib/contracts.js');
 const { run, extractSites, DEFAULT_MODEL } = await import('../index.js');

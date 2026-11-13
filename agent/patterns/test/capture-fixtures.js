@@ -1,6 +1,8 @@
-// One-time fixture capture for the patterns stage: node agent/patterns/test/capture-fixtures.js
+// One-time fixture capture for the patterns stage: node agent/patterns/test/capture-fixtures.js [site ...]
 // Captures home + product pages of a few public Romanian outdoor/sports shops into
 // test/fixtures/captures/<site>/<page>.png + .json (capture.schema.json layout), plus a plain `self` shop.
+// Lucky-mode inspiration site (outside the niche, English): only when named, e.g. `capture-fixtures.js glossier`;
+// written to test/fixtures/inspiration/captures/<site>/ so the lucky-off check never sees it.
 // Polite: one browser tab, ≥1.5 s between requests to a site, pages clipped to MAX_H so fixtures stay small.
 // Sites that block headless browsers (403 / bot walls) are left out, not worked around.
 import '../../../lib/env.js';
@@ -16,12 +18,15 @@ import { ROOT } from '../../../lib/env.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, 'fixtures/captures');
+const OUT_INSPIRATION = path.join(HERE, 'fixtures/inspiration/captures');
 const MAX_H = Number(process.env.FIXTURE_MAX_H || 2800);
 const W = 1366;
 const SITES = [
   { id: 'outdoorshop', url: 'https://outdoorshop.ro/', product: /\/products\/[^/?#]+$/ },
   { id: 'sportano', url: 'https://sportano.ro/', product: /\/p\/\d+\/[^/?#]+$/ },
   { id: '4camping', url: 'https://www.4camping.ro/', product: /\/p\/[^/?#]+\/?$/, category: 'https://www.4camping.ro/c/rucsacuri-genti-si-valize/' },
+  // Inspiration (lucky mode): a well-known DTC beauty shop, captured once (home + one product page).
+  { id: 'glossier', url: 'https://www.glossier.com/', product: /\/products\/[^/?#]+$/, inspiration: true },
 ];
 const only = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -59,8 +64,8 @@ async function shrinkPng(buf) {
   return Buffer.from(b64, 'base64');
 }
 
-async function shoot(page, site, pageName, url) {
-  const dir = path.join(OUT, site);
+async function shoot(page, site, pageName, url, out = OUT) {
+  const dir = path.join(out, site);
   fs.mkdirSync(dir, { recursive: true });
   const meta = { site, page: pageName, url, captured_at: new Date().toISOString(), method: 'playwright', status: 'ok', screenshot: `captures/${site}/${pageName}.png`, viewport: { width: W, height: 900 } };
   try {
@@ -130,16 +135,17 @@ if (!only.length || only.includes('self')) {
     console.log('self', kind, 'ok');
   }
 }
-for (const s of SITES.filter((s) => !only.length || only.includes(s.id))) {
-  const home = await shoot(page, s.id, 'home', s.url);
+for (const s of SITES.filter((s) => (only.length ? only.includes(s.id) : !s.inspiration))) {
+  const out = s.inspiration ? OUT_INSPIRATION : OUT;
+  const home = await shoot(page, s.id, 'home', s.url, out);
   let productUrl = null;
-  if (s.category && home.status === 'ok') { await sleep(1500); await shoot(page, s.id, 'category', s.category); }
+  if (s.category && home.status === 'ok') { await sleep(1500); await shoot(page, s.id, 'category', s.category, out); }
   if (home.status === 'ok') {
     const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.href.split('#')[0].split('?')[0]));
     productUrl = links.find((l) => s.product.test(l));
   }
   await sleep(1500);
-  if (productUrl) await shoot(page, s.id, 'product', productUrl);
+  if (productUrl) await shoot(page, s.id, 'product', productUrl, out);
   else console.log(s.id, 'product', 'no product link found');
   await sleep(1500);
 }

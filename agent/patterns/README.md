@@ -2,7 +2,14 @@
 
 `run(runDir, opts)` → `patterns.json` + `patterns/evidence/*.png` (schema: contracts/patterns.schema.json).
 CLI: `node agent/patterns/cli.js <run_id> [--offline] [--model <openrouter id>]`.
-Check: `node agent/patterns/test/patterns-check.js` (fixtures → run `patterns-check`, ranked table, model comparison, fingerprint).
+Checks (run directly, not via `node --test`; paid calls are cached, `OFFLINE=1` replays with zero network):
+- `node --test agent/patterns/test/unit.test.js` — pure functions: tiling, boxes, needs_facts, formula, origin/novelty/research, history (synthetic ledger in a temp `HISTORY_DIR`).
+- `node agent/patterns/test/patterns-check.js` — lucky off: fixtures → run `patterns-check`, ranked table, model comparison, fingerprint.
+- `node agent/patterns/test/lucky-check.js` — lucky on: same fixtures + one inspiration site (`fixtures/inspiration/captures/glossier`) +
+  `fixtures/inspiration/research.json` (a hand-written **test fixture**, fictitious example.org sources). `WITH_HISTORY=1` adds a synthetic history book.
+- `node agent/patterns/test/real-run-check.js <run dir>` — any real run (e.g. lucky-mode discovery output), copied read-only into a temp RUNS_DIR.
+- `node agent/patterns/test/self-audit-check.js [pack …]` — starts shop packs on 436x ports, captures `self`, checks every builtin is seen
+  by the self-audit and that needs_facts follows the pack's facts.json.
 
 ## Pipeline
 1. **Inputs**: `captures/<site>/<page>.{png,json}` for approved competitors (`approvals.json` competitors.items, falling back to
@@ -21,20 +28,60 @@ Check: `node agent/patterns/test/patterns-check.js` (fixtures → run `patterns-
    with luma std-dev < 5 (blank) are rejected (`summary.rejected_crops`). Up to 4 evidence crops per pattern, max 1 per site.
 5. **Self audit**: same extractor on `self` → `self_audit.present_types`.
 6. **Merge & rank** (`rank.js`): one pattern per (type, page) across sites.
+7. **Lucky mode** (`brief.options.lucky === true` only): approved `kind: "inspiration"` sites are extracted like competitors (their
+   evidence crops come after competitor crops) and `research.json` findings are matched. Without lucky, inspiration sites and any
+   (stale) research.json are ignored and patterns.json has no origin/novelty/research fields.
+8. **History book** (`lib/history.js`, read only — the runner writes it): the run's shop is `shopForBrief(brief).id`; the ledger is
+   folded per `type@page` excluding this run, attached to every pattern as `history` and folded into the score.
 
 ## Ranking
 ```
-score = (0.40·frequency + 0.25·(visibility−1)/2 + 0.20·(3−build_cost)/2 + 0.15) × (we_have ? 0.2 : 1) × (needs_facts ? 0.6 : 1)
+score = (0.40·frequency + 0.25·(visibility−1)/2 + 0.20·(3−build_cost)/2 + 0.15
+         + 0.20·cross + 0.15·support + hist_bonus)
+        × (we_have ? 0.2 : 1) × (needs_facts ? 0.6 : 1) × hist_factor
 ```
 - `frequency` = approved *competitor* sites (kind `competitor`, ≥1 analysed page) showing the type on that page ÷ number of such sites.
-  Reference sites still give evidence but do not count.
+  Reference and inspiration sites still give evidence but never count.
 - `we_have`: self shows the type on the same page; for global types (banner, popup, takeover), or when self has no capture of that page, on any page.
+  Also true when the history book says the idea was **adopted**.
 - `visibility`: 3 if the topmost instance starts above the fold (y < 900), 2 if y < 1800, else 1; popup/takeover are always 3.
+  Research-only patterns (nothing observed): banner/popup/takeover/carousel 3, others 2.
 - `build_cost` by type in our slot system: banner, benefits = 1; catalogue_highlight, offer_framing, carousel, popup, proof = 2; rewards, takeover = 3.
 - Patterns we already have keep 20 % of their score (max 0.2, below any buildable gap); patterns our facts cannot back keep 60 % (shown, flagged, ranked lower).
 
+### Lucky mode terms (0 when lucky is off, so the ranking is exactly the pre-lucky one)
+- `origin`: `niche` if any competitor shows it (or only reference sites do); `cross_niche` if only inspiration sites show it; `research`
+  if it comes only from a research finding whose (pattern_type, page) no captured site shows. Research-only patterns have `evidence: []`
+  and `research: [ids]`; their description says what WE would build with our facts; needs_facts comes from keywords in the finding's
+  practice (reviews, countdown, stock, loyalty …).
+- `novelty` = 1 − frequency (1 = no competitor has it). Informational for niche patterns (frequency already rewards common ones).
+- `cross` = novelty × (0.5 + 0.5 · share of analysed inspiration sites showing it), **cross_niche only**. A cross-niche pattern
+  (cross ≈ 1) sits about where a niche pattern shown by half the competitors would.
+- `support` = min(1, best strength weight + 0.1 · further matching findings), weights strong 1 · moderate 0.6 · weak 0.3.
+  A finding matches a pattern when `pattern_type` = type and `pages` contains the page (empty pages → the type's default page).
+- Guard: a research-only pattern whose best finding is not `strong` is capped at (lowest score of any pattern with screenshot evidence − 0.001),
+  so weak/moderate research never outranks something seen on a real shop. Strong research-only patterns use the formula uncapped.
+- Text: cross_niche and research descriptions start with one phrase on what is new for the niche (e.g. "Seen on leading beauty brands;
+  none of your competitors do it."). The writer gets each inspiration site's discovery `reason` (untrusted) to name the kind of shop; a
+  deterministic phrase is prepended when the text lacks it. Inspiration site names/ids/domains are banned like competitor names.
+
+### History book terms
+| outcome (earlier runs) | effect |
+| --- | --- |
+| `adopted` | `we_have = true` (part of the shop now: ×0.2, ranks with the things we have) |
+| `lost_live` | `hist_factor` 0.3 |
+| `dropped` (lab) | `hist_factor` max(0.25, 1 − 0.25 · times_tested): 0.75, 0.5, 0.25 … |
+| `inconclusive` | `hist_factor` 0.85, or 1 when this run's title is materially different from every earlier title (shares < 50 % of the smaller title's content words; the ledger keeps titles). The writer is asked for a clearly different design. |
+| `won_live` (not adopted), `proposed_only` | none |
+| `new` | `hist_bonus` +0.05 — only when the shop has earlier events (with an empty ledger every idea is new, so no bonus) |
+
+`patterns[].history` = { key, times_proposed, times_tested, best_probability, last_decision, live_rate_lift, outcome, last_run, note } on
+every pattern (outcome `new` when the key never appeared). An empty ledger changes no score.
+
 ## needs_facts
-Each instance carries `claims`. Claims our shop can back come from `shop/data/facts.json` (`FACTS_FILE` env):
+Each instance carries `claims`. Claims our shop can back come from `shop/data/facts.json`, or the run's shop pack facts via `FACTS_FILE`
+(the runner sets it from `lib/shops.js`). Shop-pack keys: `reviews`/`store_rating` → ratings, `stock`, `discounts` (+ `ends_at` → countdowns),
+`newsletter` → coupon/discount-for-email, `loyalty`, `warranty_months`, `free_returns`.
 free_shipping (free_shipping_threshold), returns (return_days), delivery_time (delivery_days), payment_methods, contact_support,
 plus reviews/stock/discounts/coupons/loyalty/warranty only if facts.json grows such keys. Without facts.json only shipping
 threshold, returns, delivery and payment are backable. A pattern `needs_facts` when no observed instance could be rebuilt from
@@ -43,7 +90,9 @@ needs reviews/store rating and rewards a loyalty programme. `facts_note` says wh
 
 ## Titles and descriptions
 One cached text call (`MODELS.text`) writes title + description per pattern from our facts only; competitor observations are
-passed as untrusted model summaries. Output naming a competitor (id, name, domain stem) or containing a number not in
+passed as untrusted model summaries. The shop is described from `brief.country`/`brief.category`. Lucky and history hints are added
+to the prompt only when present, so lucky-off/no-history prompts and their cache keys are unchanged. A failed call falls back to
+templates and is reported in `summary.text_error`. Output naming a competitor (id, name, domain stem) or containing a number not in
 facts.json is replaced by a template (`summary.text_sources`).
 
 ## Model choice (2026-11-13)

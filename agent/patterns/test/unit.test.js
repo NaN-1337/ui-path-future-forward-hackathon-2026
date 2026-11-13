@@ -1,10 +1,18 @@
 // node --test agent/patterns/test/  — pure functions only, no network, no browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tileRects } from '../image.js';
-import { toPageBox, mergeInstances, parseInstances } from '../extract.js';
-import { backableClaims, factsVerdict, score, rankGroups, visibilityOf } from '../rank.js';
-import { cropRect } from '../index.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+// lib/history.js reads HISTORY_DIR when it loads: point it at an empty temp dir before importing anything that uses it.
+const HISTORY_TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'patterns-unit-history-'));
+process.env.HISTORY_DIR = HISTORY_TMP;
+process.on('exit', () => fs.rmSync(HISTORY_TMP, { recursive: true, force: true }));
+const { tileRects } = await import('../image.js');
+const { toPageBox, mergeInstances, parseInstances } = await import('../extract.js');
+const { backableClaims, factsVerdict, score, rankGroups, visibilityOf, researchSupport, matchFindings, claimsFromText, historyEffect, historyFor, materiallyDifferent, relaxInconclusive, HISTORY } = await import('../rank.js');
+const { cropRect, noveltyPhrase, loadHistory } = await import('../index.js');
+const { appendHistory, summarizeHistory } = await import('../../../lib/history.js');
 
 const FACTS = { free_shipping_threshold: 350, currency: 'RON', return_days: 30, delivery_days: '2–4', payment_methods: ['Card'], contact_email: 'x@y' };
 
@@ -70,4 +78,201 @@ test('score favours common, missing, visible, cheap; we_have ranks low', () => {
 test('tiny crops get context, large crops get a margin', () => {
   assert.deepEqual(cropRect({ x: 100, y: 100, w: 60, h: 20 }), { x: 0, y: 50, w: 260, h: 120 });
   assert.deepEqual(cropRect({ x: 0, y: 0, w: 1366, h: 45 }), { x: -12, y: -12, w: 1390, h: 69 });
+});
+
+// ---- Lucky mode ----
+const inst = (type, y, claims = ['none']) => ({ type, bbox: { x: 0, y, w: 300, h: 60 }, claims, what: '', confidence: 0.9 });
+const F = (id, pattern_type, pages, strength) => ({ id, pattern_type, pages, strength, practice: 'x', claim: 'x', sources: [] });
+
+test('research support: strength weights, extra findings add 0.1, capped at 1', () => {
+  assert.equal(researchSupport([]), 0);
+  assert.equal(researchSupport([F('r1', 'banner', ['home'], 'weak')]), 0.3);
+  assert.equal(researchSupport([F('r1', 'banner', ['home'], 'moderate'), F('r2', 'banner', ['home'], 'weak')]), 0.7);
+  assert.equal(researchSupport([F('r1', 'banner', ['home'], 'strong'), F('r2', 'banner', ['home'], 'strong')]), 1);
+});
+
+test('findings match on pattern_type and page; no pages = the type default page', () => {
+  const fs = [F('r1', 'benefits', ['product'], 'strong'), F('r2', 'benefits', ['home', 'product'], 'weak'), F('r3', 'banner', [], 'weak'), F('r4', 'proof', ['product'], 'strong')];
+  assert.deepEqual(matchFindings(fs, 'benefits', 'product').map((f) => f.id), ['r1', 'r2']);
+  assert.deepEqual(matchFindings(fs, 'benefits', 'home').map((f) => f.id), ['r2']);
+  assert.deepEqual(matchFindings(fs, 'banner', 'home').map((f) => f.id), ['r3']);
+  assert.deepEqual(matchFindings(fs, 'banner', 'product').map((f) => f.id), []);
+});
+
+test('score: lucky terms are zero by default (lucky-off formula unchanged), and add 0.20·cross + 0.15·support', () => {
+  const base = { frequency: 1 / 3, visibility: 3, build_cost: 1, we_have: false, needs_facts: false };
+  assert.equal(score(base), 0.733);
+  assert.equal(score({ ...base, cross: 0, support: 0 }), score(base));
+  assert.equal(score({ ...base, support: 1 }), 0.883);
+  assert.equal(score({ frequency: 0, visibility: 3, build_cost: 1, we_have: false, needs_facts: false, cross: 1 }), 0.8);
+  // penalties still apply to the lucky terms
+  assert.equal(score({ ...base, support: 1, needs_facts: true }), 0.53);
+  assert.equal(score({ ...base, support: 1, we_have: true }), 0.177);
+});
+
+test('origin, novelty and research per row; frequency counts competitors only', () => {
+  const groups = new Map([
+    // competitor a and inspiration i both show it -> niche
+    ['banner|home', [{ site: 'a', inst: inst('banner', 0, ['free_shipping']) }, { site: 'i', inst: inst('banner', 0, ['free_shipping']) }]],
+    // only the inspiration site -> cross_niche, novelty 1
+    ['popup|home', [{ site: 'i', inst: inst('popup', 200) }]],
+    // only competitor b -> niche, novelty 0.5
+    ['carousel|product', [{ site: 'b', inst: inst('carousel', 2000) }]],
+  ]);
+  const findings = [F('r1', 'banner', ['home'], 'weak'), F('r2', 'popup', ['home'], 'moderate'), F('r3', 'offer_framing', ['cart'], 'moderate'), F('r4', 'catalogue_highlight', ['category'], 'strong')];
+  const rows = rankGroups({ groups, selfFound: [], selfPages: new Set(['home']), competitorSites: ['a', 'b'], backable: backableClaims(FACTS), lucky: { inspirationSites: ['i'], findings } });
+  const by = Object.fromEntries(rows.map((r) => [`${r.type}|${r.page}`, r]));
+  assert.deepEqual([by['banner|home'].origin, by['banner|home'].frequency, by['banner|home'].novelty, by['banner|home'].research], ['niche', 0.5, 0.5, ['r1']]);
+  assert.deepEqual([by['popup|home'].origin, by['popup|home'].frequency, by['popup|home'].novelty, by['popup|home'].research, by['popup|home'].cross], ['cross_niche', 0, 1, ['r2'], 1]);
+  assert.deepEqual([by['carousel|product'].origin, by['carousel|product'].novelty, by['carousel|product'].research], ['niche', 0.5, []]);
+  // research-only rows: no evidence, cite the finding, novelty 1
+  const ro = by['offer_framing|cart'];
+  assert.deepEqual([ro.origin, ro.ev.length, ro.research, ro.novelty, ro.frequency], ['research', 0, ['r3'], 1, 0]);
+  // cross_niche popup: 0 + 0.25 + 0.10 + 0.15 + 0.20·1 + 0.15·0.6 = 0.79
+  assert.equal(by['popup|home'].score, 0.79);
+  // moderate research-only ranks below every row with screenshot evidence; strong research-only is not capped
+  const lastEv = Math.max(...rows.filter((r) => r.ev.length).map((r) => r.rank));
+  assert.ok(ro.rank > lastEv);
+  assert.ok(ro.score < Math.min(...rows.filter((r) => r.ev.length).map((r) => r.score)));
+  const strong = by['catalogue_highlight|category'];
+  assert.equal(strong.score, score({ frequency: 0, visibility: 2, build_cost: 2, we_have: false, needs_facts: false, support: 1 }));
+  assert.ok(strong.rank < by['carousel|product'].rank, 'strong research may outrank evidence-backed patterns');
+});
+
+test('research-only needs_facts comes from the practice text; reviews need review facts', () => {
+  assert.deepEqual(claimsFromText('Show star ratings and review counts near the title'), ['reviews_ratings']);
+  assert.deepEqual(claimsFromText('Show how much more is needed for free delivery'), ['free_shipping']);
+  assert.deepEqual(claimsFromText('A slider of categories'), ['none']);
+  const findings = [F('r1', 'proof', ['product'], 'strong')];
+  findings[0].practice = 'Show star ratings near the product title';
+  const rows = rankGroups({ groups: new Map(), selfFound: [], selfPages: new Set(), competitorSites: [], backable: backableClaims(FACTS), lucky: { inspirationSites: [], findings } });
+  assert.equal(rows[0].needs_facts, true);
+  assert.match(rows[0].facts_note, /^The research backs this with product reviews\/ratings/);
+  const rows2 = rankGroups({ groups: new Map(), selfFound: [], selfPages: new Set(), competitorSites: [], backable: backableClaims({ ...FACTS, reviews: { a: { rating: 4.5, count: 3 } } }), lucky: { inspirationSites: [], findings } });
+  assert.equal(rows2[0].needs_facts, false);
+});
+
+test('lucky off: no origin fields, ranking as before', () => {
+  const groups = new Map([['popup|home', [{ site: 'a', inst: inst('popup', 200) }]]]);
+  const rows = rankGroups({ groups, selfFound: [], selfPages: new Set(), competitorSites: ['a'], backable: backableClaims(FACTS) });
+  assert.equal(rows[0].origin, undefined);
+  assert.equal(rows[0].score, score({ frequency: 1, visibility: 3, build_cost: 2, we_have: false, needs_facts: false }));
+});
+
+test('shop-pack facts unlock claims (newsletter, countdown with ends_at, warranty_months, free_returns)', () => {
+  const ok = backableClaims({ ...FACTS, newsletter: { discount_percent: 10 }, discounts: [{ percent: 20, ends_at: '2026-11-30T23:59:00+02:00' }], warranty_months: 24 });
+  for (const c of ['coupon_code', 'discount_price', 'countdown_deadline', 'authenticity_warranty']) assert.ok(ok.has(c), c);
+  assert.ok(!backableClaims({ ...FACTS, discounts: [{ percent: 20 }] }).has('countdown_deadline'));
+});
+
+test('novelty phrase for cross_niche and research rows only', () => {
+  assert.match(noveltyPhrase({ origin: 'cross_niche' }), /none of your competitors/);
+  assert.match(noveltyPhrase({ origin: 'research', strong: false, findings: [{ strength: 'moderate' }] }), /moderate evidence/);
+  assert.equal(noveltyPhrase({ origin: 'niche' }), null);
+  assert.equal(noveltyPhrase({}), null);
+});
+
+// ---- History book ----
+// Synthetic ledger for shop "unit-shop" written with lib/history.js (as the runner would), in the temp HISTORY_DIR.
+function writeLedger(shop) {
+  const ev = (run_id, event, extra = {}) => appendHistory(shop, { run_id, event, ...extra });
+  const proposed = (run, keys) => ev(run, 'patterns_proposed', { data: { patterns: keys.map(([key, title]) => ({ key, title })) } });
+  // run1: banner@home wins live and is adopted; benefits@product loses live; popup@home dropped in the lab
+  proposed('run1', [['banner@home', 'Free delivery bar'], ['benefits@product', 'Service benefits row'], ['popup@home', 'Newsletter popup'], ['carousel@home', 'Hero slider']]);
+  ev('run1', 'variant_built', { pattern_key: 'banner@home', variant_id: 'v1' });
+  ev('run1', 'variant_built', { pattern_key: 'benefits@product', variant_id: 'v2' });
+  ev('run1', 'lab_scored', { pattern_key: 'banner@home', variant_id: 'v1', data: { probability: 0.71, decision: 'promote' } });
+  ev('run1', 'lab_scored', { pattern_key: 'benefits@product', variant_id: 'v2', data: { probability: 0.6, decision: 'promote' } });
+  // v3 was dropped in the lab and never went live, so it must stay a plain lab drop (not lost_live).
+  ev('run1', 'lab_scored', { pattern_key: 'popup@home', variant_id: 'v3', data: { probability: 0.2, decision: 'drop' } });
+  ev('run1', 'went_live', { data: { arms: [{ variant_id: 'control', weight: 1 }, { variant_id: 'v1', weight: 1 }, { variant_id: 'v2', weight: 1 }] } });
+  ev('run1', 'live_final', { data: { arms: [{ variant_id: 'control', visitors: 100, add_to_cart: 10, rate: 0.1 }, { variant_id: 'v1', visitors: 100, add_to_cart: 14, rate: 0.14 }, { variant_id: 'v2', visitors: 100, add_to_cart: 9, rate: 0.09 }] } });
+  ev('run1', 'winner', { data: { winner: 'v1', adopt: true } });
+  ev('run1', 'adopted', { pattern_key: 'banner@home', variant_id: 'v1' });
+  // run2: popup@home dropped again; proof@product inconclusive
+  proposed('run2', [['popup@home', 'Newsletter popup'], ['proof@product', 'Ratings near the title']]);
+  ev('run2', 'lab_scored', { pattern_key: 'popup@home', variant_id: 'v1', data: { probability: 0.25, decision: 'drop' } });
+  ev('run2', 'lab_scored', { pattern_key: 'proof@product', variant_id: 'v2', data: { probability: 0.52, decision: 'revise' } });
+}
+
+test('history: synthetic ledger folds into the expected outcomes and patterns.json history fields', () => {
+  writeLedger('unit-shop');
+  const map = summarizeHistory('unit-shop', { excludeRunId: 'run3' });
+  const out = Object.fromEntries(Object.entries(map).map(([k, h]) => [k, h.outcome]));
+  assert.deepEqual(out, { 'banner@home': 'adopted', 'benefits@product': 'lost_live', 'popup@home': 'dropped', 'carousel@home': 'proposed_only', 'proof@product': 'inconclusive' });
+  const h = historyFor(map, 'benefits@product', { active: true });
+  assert.deepEqual(Object.keys(h), ['key', 'times_proposed', 'times_tested', 'best_probability', 'last_decision', 'live_rate_lift', 'outcome', 'last_run', 'note']);
+  assert.equal(h.live_rate_lift, -0.01);
+  assert.equal(historyFor(map, 'takeover@home', { active: true }).outcome, 'new');
+  // a run never learns from itself
+  assert.equal(summarizeHistory('unit-shop', { excludeRunId: 'run1' })['banner@home'], undefined);
+});
+
+test('history effect per outcome: adopted = we_have, lost_live strong, dropped grows with repeats, inconclusive small, new bonus', () => {
+  assert.deepEqual(historyEffect({ outcome: 'adopted' }, { active: true }), { hist_factor: 1, hist_bonus: 0, adopted: true });
+  assert.equal(historyEffect({ outcome: 'lost_live' }, { active: true }).hist_factor, 0.3);
+  assert.equal(historyEffect({ outcome: 'dropped', times_tested: 1 }, { active: true }).hist_factor, 0.75);
+  assert.equal(historyEffect({ outcome: 'dropped', times_tested: 2 }, { active: true }).hist_factor, 0.5);
+  assert.equal(historyEffect({ outcome: 'dropped', times_tested: 9 }, { active: true }).hist_factor, HISTORY.dropped_floor);
+  assert.equal(historyEffect({ outcome: 'inconclusive' }, { active: true }).hist_factor, 0.85);
+  assert.equal(historyEffect({ outcome: 'inconclusive' }, { active: true, differentDesign: true }).hist_factor, 1);
+  assert.deepEqual(historyEffect({ outcome: 'proposed_only' }, { active: true }), { hist_factor: 1, hist_bonus: 0 });
+  assert.equal(historyEffect({ outcome: 'new' }, { active: true }).hist_bonus, 0.05);
+  assert.equal(historyEffect({ outcome: 'new' }, { active: false }).hist_bonus, 0, 'empty ledger: every idea is new, no bonus');
+  const base = { frequency: 1, visibility: 3, build_cost: 1, we_have: false, needs_facts: false };
+  assert.equal(score({ ...base, hist_factor: 0.3 }), 0.3);
+  assert.equal(score({ ...base, hist_bonus: 0.05 }), 1.05);
+});
+
+test('materially different titles', () => {
+  assert.equal(materiallyDifferent('Newsletter popup on the home page', ['Newsletter popup']), false);
+  assert.equal(materiallyDifferent('Exit-intent delivery reminder', ['Newsletter popup']), true);
+  assert.equal(materiallyDifferent('Anything', []), false, 'no earlier titles: cannot tell, keep the penalty');
+});
+
+test('history folds into ranking: adopted ranks with we_have, lost/dropped sink, new gets the bonus, inconclusive relaxes with a new design', () => {
+  const map = summarizeHistory('unit-shop', { excludeRunId: 'run3' });
+  const hist = { map, active: true };
+  const groups = new Map([
+    ['banner|home', [{ site: 'a', inst: inst('banner', 0, ['free_shipping']) }, { site: 'b', inst: inst('banner', 0, ['free_shipping']) }]], // adopted
+    ['benefits|product', [{ site: 'a', inst: inst('benefits', 100, ['returns']) }, { site: 'b', inst: inst('benefits', 100, ['returns']) }]], // lost_live
+    ['popup|home', [{ site: 'a', inst: inst('popup', 200) }, { site: 'b', inst: inst('popup', 200) }]], // dropped twice
+    ['proof|product', [{ site: 'a', inst: inst('proof', 300, ['reviews_ratings']) }]], // inconclusive (needs facts too)
+    ['carousel|home', [{ site: 'a', inst: inst('carousel', 100) }]], // proposed_only
+    ['takeover|home', [{ site: 'a', inst: inst('takeover', 0) }]], // new
+  ]);
+  const backable = backableClaims({ ...FACTS, reviews: { x: { rating: 4.5, count: 10 } } });
+  const args = { groups, selfFound: [], selfPages: new Set(['home', 'product']), competitorSites: ['a', 'b'], backable };
+  const plain = Object.fromEntries(rankGroups(args).map((r) => [`${r.type}@${r.page}`, r]));
+  let rows = rankGroups({ ...args, history: hist });
+  const by = () => Object.fromEntries(rows.map((r) => [`${r.type}@${r.page}`, r]));
+  let b = by();
+  assert.equal(b['banner@home'].we_have, true);
+  assert.equal(b['banner@home'].rank, rows.length, 'adopted idea ranks last');
+  assert.equal(b['benefits@product'].score, Math.round(plain['benefits@product'].score * 0.3 * 1000) / 1000);
+  assert.equal(b['popup@home'].history.times_tested, 2);
+  assert.equal(b['popup@home'].score, Math.round(plain['popup@home'].score * 0.5 * 1000) / 1000);
+  assert.equal(b['carousel@home'].score, plain['carousel@home'].score);
+  assert.equal(b['takeover@home'].score, Math.round((plain['takeover@home'].score + 0.05) * 1000) / 1000);
+  assert.equal(b['proof@product'].score, Math.round(plain['proof@product'].score * 0.85 * 1000) / 1000);
+  assert.ok(b['popup@home'].rank > b['carousel@home'].rank, 'a twice-dropped idea sinks below a weaker untested one');
+  // same title as before: penalty stays; a materially different design: penalty lifted
+  rows = relaxInconclusive(rows, (r) => (r.type === 'proof' ? 'Ratings near the title' : r.type), hist);
+  assert.equal(by()['proof@product'].score, Math.round(plain['proof@product'].score * 0.85 * 1000) / 1000);
+  rows = relaxInconclusive(rows, (r) => (r.type === 'proof' ? 'Verified buyer quotes under the gallery' : r.type), hist);
+  b = by();
+  assert.equal(b['proof@product'].score, plain['proof@product'].score);
+  assert.deepEqual(rows.map((r) => r.rank), rows.map((_, i) => i + 1), 'ranks stay contiguous after re-ranking');
+  // no history argument: no history field (callers always pass one; this is the pure lucky-off formula)
+  assert.equal(rankGroups(args)[0].history, undefined);
+});
+
+test('loadHistory resolves the shop from the brief and excludes the current run', () => {
+  writeLedger('volt');
+  const h = loadHistory('/tmp/runs/run2', { run_id: 'run2', shop_id: 'volt' });
+  assert.equal(h.shopId, 'volt');
+  assert.equal(h.active, true);
+  assert.equal(h.map['popup@home'].times_tested, 1, 'run2 events excluded');
+  const empty = loadHistory('/tmp/runs/x', { run_id: 'x', shop_id: 'lumina' });
+  assert.deepEqual([empty.shopId, empty.active, Object.keys(empty.map).length], ['lumina', false, 0]);
 });

@@ -1,6 +1,9 @@
 // Patterns stage: competitor captures + our own shop -> ranked gaps with screenshot evidence (patterns.json).
 // run(runDir, opts) reads captures/<site>/<page>.{png,json} for approved competitors and `self`,
 // writes patterns/evidence/*.png and patterns.json. Every LLM call is cached; offline replays from cache.
+// Lucky mode (brief.options.lucky): approved kind "inspiration" sites are extracted too, research.json findings are matched,
+// and every pattern gets origin / novelty / research (see README.md, Ranking).
+// History book (lib/history.js, read only): every pattern gets `history` from earlier runs on the same shop, folded into the score.
 import '../../lib/env.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +14,9 @@ import { isOffline } from '../../lib/cache.js';
 import { ROOT } from '../../lib/env.js';
 import { openImager } from './image.js';
 import { extractPage } from './extract.js';
-import { rankGroups, backableClaims } from './rank.js';
+import { rankGroups, backableClaims, relaxInconclusive } from './rank.js';
+import { summarizeHistory, readHistory } from '../../lib/history.js';
+import { shopForBrief } from '../../lib/shops.js';
 import { WRITE_SCHEMA, writeMessages } from './prompt.js';
 
 // Chosen from the bbox comparison in test/patterns-check.js (see README.md in this folder).
@@ -27,6 +32,15 @@ export function cropRect(b) {
   return { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h };
 }
 const PAGES = ['home', 'category', 'product', 'cart'];
+
+/** Earlier runs on this run's shop: { shopId, map, active } or null. Read only; the runner writes the ledger. */
+export function loadHistory(runDir, brief) {
+  let shopId;
+  try { shopId = shopForBrief(brief).id; } catch { return null; }
+  const runId = brief?.run_id || path.basename(runDir);
+  const others = readHistory(shopId).filter((e) => e.run_id !== runId);
+  return { shopId, map: summarizeHistory(shopId, { excludeRunId: runId }), active: others.length > 0, events: others.length };
+}
 
 function loadFacts() {
   const f = process.env.FACTS_FILE || path.join(ROOT, 'shop/data/facts.json');
@@ -77,9 +91,9 @@ function fallbackText(type, page, facts, needs_facts) {
     offer_framing: ['Distance to free shipping', `On the ${where}, show how much is left to reach free delivery over ${f.threshold} ${f.currency}, next to the price or order total.`],
     catalogue_highlight: ['Badges on product cards', `Small labels on product cards on the ${where} highlighting a real attribute from the catalogue (e.g. category or free delivery over ${f.threshold} ${f.currency}).`],
     carousel: ['Slider on the ' + where, `A slider with arrows on the ${where} cycling through our categories or products from the catalogue.`],
-    proof: ['Ratings and reviews near products', `Star rating and review count near the product title on the ${where}. Needs real review data; not built until the shop has it.`],
+    proof: ['Ratings and reviews near products', needs_facts ? `Star rating and review count near the product title on the ${where}. Needs real review data; not built until the shop has it.` : `Star rating and review count from our real reviews near the product title on the ${where}.`],
     popup: ['Newsletter popup', `A dismissible popup on the ${where} inviting visitors to subscribe; no discount is promised because facts.json has none.`],
-    rewards: ['Loyalty programme teaser', `A block on the ${where} inviting visitors to a loyalty club. Needs a real programme; not built until the shop has one.`],
+    rewards: ['Loyalty programme teaser', needs_facts ? `A block on the ${where} inviting visitors to a loyalty club. Needs a real programme; not built until the shop has one.` : `A block on the ${where} inviting visitors to join our loyalty programme as described in our facts.`],
     takeover: ['Campaign hero takeover', `A full-width campaign hero at the top of the ${where} with one call to action, using only our facts (free delivery over ${f.threshold} ${f.currency}).`],
   };
   const [title, description] = T[type];
@@ -94,24 +108,52 @@ function textIsClean(text, facts, banned) {
   return (text.match(/\d+/g) || []).every((n) => factStr.includes(n));
 }
 
-async function writeTexts(rows, facts, { offline, banned }) {
-  const items = rows.map((r) => ({
-    key: `${r.type}|${r.page}`, type: r.type, page: r.page, we_have: r.we_have, needs_facts: r.needs_facts,
-    observed: untrusted('model summaries of competitor elements', r.ev.map((e) => e.inst.what).slice(0, 4).join(' | ')),
-  }));
-  let byKey = new Map(), cost = 0;
+/** The one-phrase "what is new for the niche" lead for lucky-mode patterns; null for plain niche patterns. */
+export function noveltyPhrase(r) {
+  if (r.origin === 'cross_niche') return `Seen on leading shops outside your niche; none of your competitors do it.`;
+  if (r.origin === 'research') return `Recommended by conversion research (${r.strong ? 'strong' : r.findings?.some((f) => f.strength === 'moderate') ? 'moderate' : 'weak'} evidence); not seen on any competitor.`;
+  return null;
+}
+
+async function writeTexts(rows, facts, { offline, banned, shop, siteInfo }) {
+  const lucky = rows.some((r) => r.origin);
+  const retry = rows.some((r) => r.history?.outcome === 'inconclusive');
+  const items = rows.map((r) => {
+    const item = {
+      key: `${r.type}|${r.page}`, type: r.type, page: r.page, we_have: r.we_have, needs_facts: r.needs_facts,
+      observed: untrusted('model summaries of competitor elements', r.ev.map((e) => e.inst.what).slice(0, 4).join(' | ')),
+    };
+    // Lucky-mode fields are added only when present, so lucky-off prompts (and their cache keys) stay unchanged.
+    if (r.origin && r.origin !== 'niche') item.origin = r.origin;
+    if (r.origin === 'cross_niche') {
+      item.novelty = `shown by ${r.inspiration.length} top shop(s) outside our niche, by none of our competitors`;
+      // Discovery's one-line reason per inspiration site tells the model what kind of shop it is ("beauty", "electronics").
+      const why = r.inspiration.map((id) => siteInfo?.get(id)?.reason).filter(Boolean);
+      if (why.length) item.inspiration_kind = untrusted('why these shops were chosen (discovery notes)', why.join(' | '));
+    }
+    if (r.history?.outcome === 'inconclusive') item.history = `tested ${r.history.times_tested}x on this shop without a clear result; earlier titles: ${(r.history_titles || []).join(' | ') || 'unknown'}`;
+    if (r.findings?.length) item.research = untrusted('research practices (our summaries of published studies)', r.findings.map((f) => `${f.strength}: ${f.practice}`).join(' | '));
+    return item;
+  });
+  let byKey = new Map(), cost = 0, error = null;
   try {
-    const c = await chat({ model: MODELS.text, messages: writeMessages({ facts, items }), schema: WRITE_SCHEMA, temperature: 0, max_tokens: 4000, cacheTag: 'patterns:write' }, { offline });
+    const c = await chat({ model: MODELS.text, messages: writeMessages({ facts, items, shop, lucky, retry }), schema: WRITE_SCHEMA, temperature: 0, max_tokens: Math.max(4000, 200 * items.length), cacheTag: 'patterns:write' }, { offline });
+    // ≤ 20 patterns keep max_tokens 4000 (cache keys of earlier runs stay valid); more patterns get room to finish the JSON.
+    if (!c.json?.items) error = `unparseable writer output (${String(c.content || '').length} chars); templates used`;
     byKey = new Map((c.json?.items || []).map((i) => [i.key, i]));
     cost = c.cost_usd || 0;
-  } catch (e) { if (offline) throw e; }
+  } catch (e) { if (offline) throw e; error = e.message.slice(0, 200); }
   const texts = rows.map((r) => {
     const fb = fallbackText(r.type, r.page, facts, r.needs_facts);
     const got = byKey.get(`${r.type}|${r.page}`);
     const ok = got && got.title && got.description && textIsClean(`${got.title} ${got.description}`, facts, banned);
-    return ok ? { title: got.title.slice(0, 80), description: got.description.slice(0, 400), text_source: 'llm' } : { ...fb, text_source: 'template' };
+    const t = ok ? { title: got.title.slice(0, 80), description: got.description.slice(0, 400), text_source: 'llm' } : { ...fb, text_source: 'template' };
+    // Lucky mode: a cross-niche or research-only pattern must say what is new for the niche; add the phrase if the text lacks it.
+    const lead = noveltyPhrase(r);
+    if (lead && !/competitor/i.test(t.description)) t.description = `${lead} ${t.description}`.slice(0, 480);
+    return t;
   });
-  return { texts, cost };
+  return { texts, cost, error };
 }
 
 export async function run(runDir, opts = {}) {
@@ -122,7 +164,14 @@ export async function run(runDir, opts = {}) {
   const approvals = readJson(runDir, 'approvals.json', {});
   const approvedIds = approvals.competitors?.approved ? approvals.competitors.items : comps.sites.filter((s) => s.approved).map((s) => s.id);
   const siteInfo = new Map(comps.sites.map((s) => [s.id, s]));
-  const competitorIds = approvedIds.filter((id) => id !== 'self');
+  const brief = readJson(runDir, 'brief.json', {});
+  const lucky = brief?.options?.lucky === true;
+  const kindOf = (id) => siteInfo.get(id)?.kind ?? 'competitor';
+  // Inspiration sites are only used in lucky mode; frequency never counts them (nor reference sites).
+  const competitorIds = approvedIds.filter((id) => id !== 'self' && (lucky || kindOf(id) !== 'inspiration'));
+  const inspirationIds = competitorIds.filter((id) => kindOf(id) === 'inspiration');
+  const research = lucky ? readJson(runDir, 'research.json', null) : null;
+  const findings = research?.findings || [];
   const facts = loadFacts();
   const backable = backableClaims(facts);
 
@@ -147,7 +196,8 @@ export async function run(runDir, opts = {}) {
 
     // Group competitor instances per (type, page), best first.
     const observed = new Set(results.filter((r) => r.site !== 'self' && r.res.calls > 0).map((r) => r.site));
-    const freqSites = competitorIds.filter((id) => observed.has(id) && (siteInfo.get(id)?.kind ?? 'competitor') === 'competitor');
+    const freqSites = competitorIds.filter((id) => observed.has(id) && kindOf(id) === 'competitor');
+    const inspObserved = inspirationIds.filter((id) => observed.has(id));
     const groups = new Map();
     for (const r of results.filter((x) => x.site !== 'self')) {
       for (const inst of r.res.instances) {
@@ -159,7 +209,9 @@ export async function run(runDir, opts = {}) {
     // Crop evidence: per group, best instance per site first, until MAX_EVIDENCE good crops.
     const used = new Map();
     for (const [key, list] of groups) {
-      list.sort((a, b) => b.inst.confidence - a.inst.confidence || b.inst.bbox.w * b.inst.bbox.h - a.inst.bbox.w * a.inst.bbox.h);
+      // Competitor evidence first; inspiration crops fill the remaining slots (no-op when lucky is off).
+      const insp = (e) => (kindOf(e.site) === 'inspiration' ? 1 : 0);
+      list.sort((a, b) => insp(a) - insp(b) || b.inst.confidence - a.inst.confidence || b.inst.bbox.w * b.inst.bbox.h - a.inst.bbox.w * a.inst.bbox.h);
       const chosen = [], perSite = new Map();
       for (const e of list) {
         if (chosen.length >= MAX_EVIDENCE || perSite.get(e.site)) continue;
@@ -176,15 +228,26 @@ export async function run(runDir, opts = {}) {
     }
     for (const [k, v] of groups) if (!v.length) groups.delete(k);
 
-    const rows = rankGroups({ groups, selfFound, selfPages, competitorSites: freqSites.length ? freqSites : [...observed], backable });
+    const hist = loadHistory(runDir, brief);
+    let rows = rankGroups({
+      groups, selfFound, selfPages, backable, history: hist,
+      competitorSites: freqSites.length ? freqSites : [...observed].filter((id) => kindOf(id) !== 'inspiration'),
+      lucky: lucky ? { inspirationSites: inspObserved, findings } : null,
+    });
     const banned = [...competitorIds, ...competitorIds.map((id) => siteInfo.get(id)?.name), ...competitorIds.map((id) => { try { return new URL(siteInfo.get(id)?.url).hostname.replace(/^www\./, '').split('.')[0]; } catch { return null; } })].filter(Boolean);
-    const { texts, cost: textCost } = await writeTexts(rows, facts, { offline, banned });
+    const shop = { country: brief?.country, category: brief?.category };
+    const { texts, cost: textCost, error: textError } = await writeTexts(rows, facts, { offline, banned, shop, siteInfo });
+    rows.forEach((r, i) => { r.text = texts[i]; });
+    // Inconclusive ideas with a materially different title this time lose their history penalty; re-rank.
+    rows = relaxInconclusive(rows, (r) => r.text.title, hist);
 
     const patterns = rows.map((r, i) => ({
-      id: `p${i + 1}`, type: r.type, page: r.page, title: texts[i].title, description: texts[i].description,
+      id: `p${i + 1}`, type: r.type, page: r.page, title: r.text.title, description: r.text.description,
       evidence: r.ev.map((e) => ({ site: e.site, page: e.page, crop: e.crop, bbox: [e.inst.bbox.x, e.inst.bbox.y, e.inst.bbox.w, e.inst.bbox.h], note: `${e.inst.what} (confidence ${e.inst.confidence.toFixed(2)})` })),
       frequency: r.frequency, we_have: r.we_have, build_cost: r.build_cost, visibility: r.visibility, score: r.score, rank: r.rank,
       needs_facts: r.needs_facts, ...(r.facts_note && { facts_note: r.facts_note }), selected: false,
+      ...(lucky && { origin: r.origin, novelty: r.novelty, research: r.research }),
+      ...(r.history && { history: r.history }),
     }));
     const presentTypes = [...new Set(selfFound.map((s) => s.type))];
     const cost = results.reduce((s, r) => s + r.res.cost_usd, 0) + textCost;
@@ -203,8 +266,29 @@ export async function run(runDir, opts = {}) {
     const summary = {
       model, pages: results.map((r) => `${r.site}/${r.page}`), skipped, rejected_crops: rejected, errors,
       frequency_sites: freqSites, cost_usd: Math.round(cost * 10000) / 10000, calls: results.reduce((s, r) => s + r.res.calls, 0),
-      text_sources: texts.map((t) => t.text_source),
+      text_sources: rows.map((r) => r.text.text_source),
+      ...(textError && { text_error: textError }),
     };
+    if (hist) {
+      const outcomes = {};
+      for (const r of rows) outcomes[r.history.outcome] = (outcomes[r.history.outcome] || 0) + 1;
+      summary.history = { shop_id: hist.shopId, events: hist.events, outcomes };
+      if (hist.active) {
+        const moved = rows.filter((r) => !['new', 'proposed_only', 'won_live'].includes(r.history.outcome));
+        log({ step: 'patterns', decision: 'history', reason: `History book for ${hist.shopId}: ${hist.events} earlier event(s). ${moved.length ? moved.map((r) => `${r.type}@${r.page} ${r.history.outcome}${r.history.outcome === 'inconclusive' && r.hist_factor === 1 ? ' (new design, no penalty)' : ''}`).join(', ') : 'No earlier idea was adopted, dropped or lost'}; ${outcomes.new || 0} never-tried idea(s) get a small bonus.`, input: { shop_id: hist.shopId, outcomes } });
+      }
+    }
+    if (lucky) {
+      const used = new Set(rows.flatMap((r) => r.research || []));
+      summary.lucky = {
+        inspiration_sites: inspObserved, research_file: !!research, findings: findings.length,
+        unmatched_findings: findings.filter((f) => !used.has(f.id)).map((f) => f.id),
+        origins: Object.fromEntries(['niche', 'cross_niche', 'research'].map((o) => [o, rows.filter((r) => r.origin === o).length])),
+      };
+      const cross = rows.filter((r) => r.origin === 'cross_niche'), ro = rows.filter((r) => r.origin === 'research');
+      log({ step: 'patterns', decision: 'lucky_patterns', reason: `Lucky mode: ${inspObserved.length} inspiration site(s) analysed and ${findings.length} research finding(s) read; ${cross.length} pattern(s) are new for the niche (${cross.map((r) => `${r.type} on ${r.page}`).join(', ') || 'none'}), ${ro.length} come from research only.`, input: { inspiration_sites: inspObserved, findings: findings.map((f) => f.id), research_file: !!research } });
+      if (!research) log({ step: 'patterns', decision: 'no_research', level: 'warn', reason: 'Lucky mode is on but research.json is missing; patterns use screenshots only.', input: {} });
+    }
     if (errors.length) log({ step: 'patterns', decision: 'extract_errors', level: 'warn', reason: `${errors.length} screenshot tile(s) could not be analysed; ranking uses the rest.`, input: { errors: errors.slice(0, 5) } });
     return { ...out, summary };
   } finally {
