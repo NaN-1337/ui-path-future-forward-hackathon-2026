@@ -1,0 +1,125 @@
+/* Splitpath slides. Built on design/DESIGN.md: white canvas, Deep Blue sections,
+   square corners, no shadows, role colours (teal agent, ink people, purple testing,
+   orange = the one takeaway). Slides are 1920x1080 and scaled to fit. */
+
+:root {
+  --test: var(--testing-purple);
+  --test-ink: var(--purple-3);
+  --test-tint: #f7edf7;
+  --agent-tint: var(--bright-blue);
+  --agent-ink: var(--dark-blue);
+  --line: var(--offset-grey);
+  --pad-x: 112px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--neutral-1); color: var(--ink); font-family: var(--font-body); }
+
+/* ---------- review page (stacked, phone friendly) ---------- */
+.review-bar {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px; background: var(--bright-white); border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.review-bar .brand-sm { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 700; letter-spacing: -0.045em; font-size: 17px; }
+.review-bar .grow { flex: 1; color: var(--ink-muted); }
+.review-bar button {
+  font: 600 14px/1 var(--font-display); letter-spacing: -0.025em; border: 0; border-radius: 0;
+  background: var(--robotic-orange); color: #fff; padding: 10px 14px; cursor: pointer;
+}
+.deck { display: flex; flex-direction: column; gap: 28px; padding: 20px 16px 64px; max-width: 1280px; margin: 0 auto; }
+.item__tag { font-size: 13px; color: var(--ink-muted); margin: 0 0 6px; }
+.item__tag b { color: var(--ink); }
+.frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+.frame > .slide { position: absolute; top: 0; left: 0; transform-origin: 0 0; transform: scale(var(--s, 0.5)); }
+
+/* ---------- present mode ---------- */
+body.present { background: #000; overflow: hidden; }
+body.present .review-bar, body.present .item__tag { display: none; }
+body.present .deck { padding: 0; gap: 0; max-width: none; }
+body.present .item { display: none; }
+body.present .item.is-on { display: grid; place-items: center; width: 100vw; height: 100vh; }
+body.present .frame { border: 0; width: min(100vw, calc(100vh * 16 / 9)); cursor: default; }
+
+/* ---------- slide base ---------- */
+.slide {
+  width: 1920px; height: 1080px; overflow: hidden; background: var(--bright-white);
+  color: var(--ink); padding: 104px var(--pad-x) 140px; font-size: 28px; line-height: 1.45;
+}
+.slide--deep { background: var(--deep-blue); color: var(--bright-white); --pixel-fill: var(--slate-4); --ink: var(--bright-white); --ink-muted: var(--slate-1); --line: var(--slate-3); --people: var(--bright-white); }
+
+.h1 { font-family: var(--font-display); font-weight: 700; font-size: 64px; line-height: 1.115; letter-spacing: -0.045em; margin: 0; max-width: 1500px; }
+.h2 { font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1.115; letter-spacing: -0.045em; margin: 0; }
+.h3 { font-family: var(--font-display); font-weight: 600; font-size: 32px; line-height: 1.2; letter-spacing: -0.03em; margin: 0; }
+.h4 { font-family: var(--font-display); font-weight: 600; font-size: 26px; line-height: 1.2; letter-spacing: -0.025em; margin: 0; }
+.lede { font-size: 30px; line-height: 1.45; color: var(--ink-muted); max-width: 1180px; margin: 28px 0 0; }
+.small { font-size: 24px; line-height: 1.4; }
+.muted { color: var(--ink-muted); }
+.agents { color: var(--agentic-teal); }
+.people { color: var(--people); }
+.testing { color: var(--testing-purple); }
+.mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.85em; }
+
+/* brand: the two-pixel mark and the wordmark */
+.mark { position: relative; width: 26px; height: 26px; flex: none; display: inline-block; }
+.mark i { position: absolute; width: 50%; height: 50%; }
+.mark i:first-child { left: 0; top: 0; background: var(--robotic-orange); }
+.mark i:last-child { right: 0; bottom: 0; background: var(--agentic-teal); }
+.brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); font-weight: 700; letter-spacing: -0.045em; font-size: 24px; color: var(--ink); }
+.brand--xl { gap: 28px; font-size: 96px; }
+.brand--xl .mark { width: 88px; height: 88px; }
+
+.foot { position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: 52px; display: flex; align-items: center; justify-content: space-between; font-size: 20px; color: var(--ink-muted); }
+.foot .brand { font-size: 22px; }
+.foot .mark { width: 22px; height: 22px; }
+
+/* pixels: one cluster per slide, one unit size (32px), away from the logo */
+.slide .uip-pixels { --uip-px: 32px; position: absolute; }
+.px-tr { top: 0; right: 0; }
+.px-br { bottom: 0; right: 0; }
+
+/* role chips */
+.role { display: inline-block; width: 16px; height: 16px; flex: none; }
+.role--agent { background: var(--agentic-teal); }
+.role--people { background: var(--people); }
+.role--test { background: var(--testing-purple); }
+.legend { display: flex; gap: 36px; font-size: 24px; color: var(--ink-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 12px; }
+
+/* icons: square-cut line icons on a 24 grid */
+.ic { width: 48px; height: 48px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter; }
+.ic--lg { width: 64px; height: 64px; }
+.ic--sm { width: 32px; height: 32px; }
+
+/* step number square */
+.num { display: inline-grid; place-items: center; width: 48px; height: 48px; background: var(--deep-blue); color: #fff; font-family: var(--font-display); font-weight: 700; font-size: 26px; letter-spacing: -0.03em; flex: none; }
+.slide--deep .num { background: var(--bright-white); color: var(--deep-blue); }
+
+/* screenshot frame: square, 1px line, no shadow */
+.shot { display: block; border: 1px solid var(--line); background: #fff; overflow: hidden; position: relative; }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+.shot__note { position: absolute; left: 0; bottom: 0; background: var(--bright-white); border-top: 1px solid var(--line); border-right: 1px solid var(--line); font-size: 18px; padding: 6px 12px; color: var(--ink-muted); }
+
+/* data point and empty slot (filled later from a real run) */
+.dp__n { font-family: var(--font-display); font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: -0.045em; }
+.dp__l { display: block; font-size: 24px; margin-top: 14px; line-height: 1.35; }
+/* an empty slot is a flat grey block the size of a number; the dash stays for readers */
+.slot .dp__n { display: block; width: 200px; height: 64px; background: var(--neutral-1); color: transparent; }
+.slide--deep .slot .dp__n { background: var(--slate-4); }
+.slot__src { display: block; font-size: 18px; margin-top: 8px; color: var(--ink-muted); }
+
+/* notes: tinted strip with a 3px left edge */
+.note { border-left: 3px solid var(--agentic-teal); background: #eefafd; padding: 20px 24px; font-size: 26px; }
+.note--people { border-left-color: var(--black); background: var(--neutral-1); }
+.note--test { border-left-color: var(--testing-purple); background: var(--test-tint); }
+
+/* takeaway: the one orange thing */
+.cta { display: inline-flex; align-items: center; font-family: var(--font-display); font-weight: 600; letter-spacing: -0.025em; font-size: 30px; background: var(--robotic-orange); color: #fff; padding: 22px 32px; }
+
+/* layout helpers */
+.row { display: flex; gap: 24px; }
+.col { display: flex; flex-direction: column; }
+.grid { display: grid; gap: 24px; }
+.mt-s { margin-top: 24px; } .mt-m { margin-top: 48px; } .mt-l { margin-top: 72px; }
+.card { border: 1px solid var(--line); padding: 32px; background: var(--bright-white); }
+.slide--deep .card { background: transparent; }
