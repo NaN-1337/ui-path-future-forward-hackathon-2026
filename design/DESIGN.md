@@ -134,7 +134,7 @@ Rules:
 - Motion is sparse and functional: the running-pixel loader, hover colour shifts, and `--ease: cubic-bezier(0.2, 0.7, 0.2, 1)` for panels.
 - `prefers-reduced-motion` turns it off.
 - No entrance animations in the console.
-- Slides are the exception (`slides/motion.css`). Builds animate transform and opacity only, with ease-out `cubic-bezier(0.16, 1, 0.3, 1)`. The only transition motif is a Deep Blue pixel wipe between grounds.
+- Slides are the exception (`slides/motion.css`). Builds animate transform and opacity only, with ease-out `cubic-bezier(0.16, 1, 0.3, 1)`. The only transition motif is a pixel wipe in the dark slide ground.
 
 ## Voice
 
@@ -147,7 +147,7 @@ Plain, direct, peer-to-peer:
 
 ## Using it on slides
 
-- 16:9 canvas on `--bright-white`. Use Deep Blue full-bleed slides for section breaks or the title. Black is allowed as the platform ground.
+- 16:9 canvas on `--bright-white`. Use full-bleed dark slides for section breaks or the title. Their ground is Dark Blue `#1e6482` (`--ground` in `slides/deck.css`, chosen over Deep Blue, which read as grey on screen). Muted text, lines, pixels and slots on it are mixed from that colour. Black is allowed as the platform ground.
 - Title: brand headline sizes (64/48px at 1920 wide), Poppins Bold, −0.045em, with an orange square full stop. Body: Inter 24px or larger.
 - Keep the role colours as on screen:
   - teal for anything the agent does;

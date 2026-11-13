@@ -50,7 +50,7 @@ body.present .frame { border: 0; width: min(100vw, calc(100vh * 16 / 9)); cursor
   display: none; grid-template-columns: repeat(16, 120px); grid-auto-rows: 120px;
   transform: translate(-50%, -50%) scale(var(--s, 1)); }
 .wipe.is-on { display: grid; }
-.wipe > i { display: block; background: var(--deep-blue); transform: scale(0); }
+.wipe > i { display: block; background: var(--ground); transform: scale(0); }
 .wipe > i.teal { background: var(--agentic-teal); }
 .wipe > i.orange { background: var(--robotic-orange); }
 

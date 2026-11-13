@@ -10,6 +10,8 @@
   --agent-ink: var(--dark-blue);
   --line: var(--offset-grey);
   --pad-x: 112px;
+  /* the dark section ground; muted text, lines, pixels and slots are mixed from it */
+  --ground: var(--dark-blue);
 }
 
 * { box-sizing: border-box; }
@@ -40,7 +42,7 @@ html, body { margin: 0; background: var(--neutral-1); color: var(--ink); font-fa
   width: 1920px; height: 1080px; overflow: hidden; background: var(--bright-white);
   color: var(--ink); padding: 104px var(--pad-x) 140px; font-size: 28px; line-height: 1.45;
 }
-.slide--deep { background: var(--deep-blue); color: var(--bright-white); --pixel-fill: var(--slate-4); --ink: var(--bright-white); --ink-muted: var(--slate-1); --line: var(--slate-3); --people: var(--bright-white); }
+.slide--deep { background: var(--ground); color: var(--bright-white); --ground-2: color-mix(in srgb, var(--ground), #fff 9%); --pixel-fill: var(--ground-2); --ink: var(--bright-white); --ink-muted: color-mix(in srgb, var(--ground), #fff 70%); --line: color-mix(in srgb, var(--ground), #fff 22%); --people: var(--bright-white); }
 
 .h1 { font-family: var(--font-display); font-weight: 700; font-size: 64px; line-height: 1.115; letter-spacing: -0.045em; margin: 0; max-width: 1500px; }
 .h2 { font-family: var(--font-display); font-weight: 700; font-size: 48px; line-height: 1.115; letter-spacing: -0.045em; margin: 0; }
@@ -87,7 +89,7 @@ html, body { margin: 0; background: var(--neutral-1); color: var(--ink); font-fa
 
 /* step number square */
 .num { display: inline-grid; place-items: center; width: 48px; height: 48px; background: var(--deep-blue); color: #fff; font-family: var(--font-display); font-weight: 700; font-size: 26px; letter-spacing: -0.03em; flex: none; }
-.slide--deep .num { background: var(--bright-white); color: var(--deep-blue); }
+.slide--deep .num { background: var(--bright-white); color: var(--ground); }
 
 /* screenshot frame: square, 1px line, no shadow */
 .shot { display: block; border: 1px solid var(--line); background: #fff; overflow: hidden; position: relative; }
@@ -99,7 +101,7 @@ html, body { margin: 0; background: var(--neutral-1); color: var(--ink); font-fa
 .dp__l { display: block; font-size: 24px; margin-top: 14px; line-height: 1.35; }
 /* an empty slot is a flat grey block the size of a number; the dash stays for readers */
 .slot .dp__n { display: block; width: 200px; height: 64px; background: var(--neutral-1); color: transparent; }
-.slide--deep .slot .dp__n { background: var(--slate-4); }
+.slide--deep .slot .dp__n { background: var(--ground-2); }
 .slot__src { display: block; font-size: 18px; margin-top: 8px; color: var(--ink-muted); }
 
 /* notes: tinted strip with a 3px left edge */

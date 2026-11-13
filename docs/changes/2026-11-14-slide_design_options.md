@@ -8,7 +8,8 @@
 - `slides/index.html` is an HTML deck with 20 design options (1A to 9B) for a 5-minute pitch: title, problem, the loop, approvals, stack, lab, live test, demo and close.
 - On a phone the options stack for review; tap one, or press Present, to show them one at a time.
 - The design system extracted from the console is now in `design/DESIGN.md`, and the slides follow it with local fonts, square line icons and role colours.
-- The deck has its own slide engine (`slides/deck.js`, `slides/motion.css`). Moving between a white slide and a Deep Blue one plays a pixel wipe; slides on the same ground crossfade. Headline words rise in turn, the orange stop lands last, and the rest of the slide builds in reading order. Swipe, tap or use the arrow keys; `#n` opens slide n.
+- The deck has its own slide engine (`slides/deck.js`, `slides/motion.css`). Moving between a white slide and a dark one plays a pixel wipe; slides on the same ground crossfade. Headline words rise in turn, the orange stop lands last, and the rest of the slide builds in reading order. Swipe, tap or use the arrow keys; `#n` opens slide n.
+- Dark slides now use Dark Blue `#1e6482` instead of Deep Blue, which looked grey. One variable, `--ground`, sets it, and muted text, lines and slots follow it.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
