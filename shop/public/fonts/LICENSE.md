@@ -2,7 +2,6 @@
 
 Self-hosted woff2 subsets (latin + latin-ext for Romanian diacritics), taken from the Fontsource npm packages.
 
-- Archivo (variable: weight 100–900, width 62–125%) — © The Archivo Project Authors, SIL Open Font License 1.1.
-- Instrument Serif Italic — © The Instrument Serif Project Authors, SIL Open Font License 1.1.
+- Barlow 400/500/600 and Barlow Semi Condensed 700 — © The Barlow Project Authors (Jeremy Tribby), SIL Open Font License 1.1. Barlow takes its shapes from road and park signage, which is why the shop uses it.
 
 OFL text: https://openfontlicense.org
