@@ -1,0 +1,200 @@
+/* UiPath components. Loads after tokens.css; every colour, size and radius is a token. */
+
+/* ---------- Grounds: a panel in a brand colour re-points the role tokens ---------- */
+[class*="uip-ground--"] { background: var(--surface); color: var(--ink); }
+.uip-ground--white {
+  --surface: var(--bright-white); --surface-raised: var(--neutral-1);
+  --ink: var(--deep-blue); --ink-muted: var(--neutral-4); --people: var(--black);
+  --rule: var(--offset-grey); --pixel-fill: var(--offset-grey); --uip-pixel-2: var(--offset-grey);
+  --focus: var(--deep-blue);
+}
+.uip-ground--deep {
+  --surface: var(--deep-blue); --surface-raised: var(--slate-4);
+  --ink: var(--bright-white); --ink-muted: var(--slate-1); --people: var(--bright-white);
+  --rule: var(--slate-3); --pixel-fill: var(--slate-4); --uip-pixel-2: var(--slate-4);
+  --focus: var(--bright-white);
+}
+.uip-ground--black {
+  --surface: var(--black); --surface-raised: var(--neutral-6);
+  --ink: var(--bright-white); --ink-muted: var(--neutral-2); --people: var(--bright-white);
+  --rule: var(--neutral-5); --pixel-fill: var(--neutral-6); --uip-pixel-2: var(--neutral-6);
+  --focus: var(--bright-white);
+}
+.uip-ground--orange {
+  --surface: var(--robotic-orange); --surface-raised: var(--orange-4);
+  --ink: var(--bright-white); --ink-muted: var(--bright-white); --people: var(--bright-white);
+  --rule: var(--orange-4); --pixel-fill: var(--orange-4); --uip-pixel-2: var(--orange-3);
+  --focus: var(--deep-blue);
+}
+.uip-ground--teal {
+  --surface: var(--agentic-teal); --surface-raised: var(--teal-4);
+  --ink: var(--deep-blue); --ink-muted: var(--deep-blue); --people: var(--bright-white);
+  --rule: var(--teal-4); --pixel-fill: var(--teal-4); --uip-pixel-2: var(--teal-3);
+  --focus: var(--deep-blue);
+}
+.uip-ground--bright-blue {
+  --surface: var(--bright-blue); --surface-raised: var(--teal-1);
+  --ink: var(--deep-blue); --ink-muted: var(--dark-blue); --people: var(--black);
+  --rule: var(--teal-1); --pixel-fill: var(--teal-1); --uip-pixel-2: var(--teal-1);
+  --focus: var(--deep-blue);
+}
+
+/* ---------- Type ---------- */
+.uip-headline {
+  margin: 0; color: var(--ink);
+  font-family: var(--font-display, Poppins, Arial, sans-serif); font-weight: 700;
+  font-size: 48px; line-height: 1.115; letter-spacing: -0.045em;
+}
+.uip-headline--xl { font-size: 64px; }
+.uip-headline--md { font-size: 32px; }
+.uip-headline--sm { font-size: 24px; }
+.uip-headline--campaign { font-weight: 900; font-size: 64px; line-height: 0.857; text-transform: uppercase; }
+.uip-headline--campaign.uip-headline--xl { font-size: 96px; }
+.uip-headline--campaign.uip-headline--md { font-size: 40px; }
+
+.uip-subheadline {
+  margin: 0; color: var(--ink);
+  font-family: var(--font-rounded, Poppins, Arial, sans-serif); font-weight: 500;
+  font-size: 24px; line-height: 1.2;
+}
+.uip-subheadline--alt { font-family: var(--font-display, Poppins, Arial, sans-serif); font-weight: 600; }
+
+.uip-body {
+  margin: 0; color: var(--ink);
+  font-family: var(--font-body, Inter, Arial, sans-serif); font-weight: 400;
+  font-size: 16px; line-height: 1.5;
+}
+.uip-body--sm { font-size: 14px; }
+.uip-body--muted { color: var(--ink-muted); }
+
+/* Role colours: headlines and key phrases only, 24px+ */
+.uip-robots { color: var(--robots); }
+.uip-agents { color: var(--agents); }
+.uip-people { color: var(--people); }
+.uip-ink { color: var(--ink); }
+.uip-deep { color: var(--deep-blue); }
+.uip-white { color: var(--bright-white); }
+
+/* The square full stop. The "." stays in the markup for readers and copy-paste. */
+.uip-stop {
+  display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.03em;
+  background: currentColor; overflow: hidden; text-indent: -99em; white-space: nowrap;
+  vertical-align: baseline; letter-spacing: 0;
+}
+.uip-headline--campaign .uip-stop { width: 0.24em; height: 0.24em; }
+
+/* The one brand gradient */
+.uip-gradient { background: linear-gradient(180deg, var(--robotic-orange) 0%, var(--bright-white) 50%, var(--agentic-teal) 100%); }
+
+/* ---------- CTAButton ---------- */
+.uip-cta {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  margin: 0; padding: 0.55em 0.7em; /* 1x of cap height on every side of the label */
+  border: 1px solid var(--robotic-orange); border-radius: var(--radius-none, 0);
+  background: var(--robotic-orange); color: var(--bright-white);
+  font-family: var(--font-display, Poppins, Arial, sans-serif); font-weight: 600;
+  font-size: 16px; line-height: 1; letter-spacing: -0.025em;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.uip-cta--white { background: var(--bright-white); border-color: var(--bright-white); color: var(--deep-blue); }
+.uip-cta--dark { background: var(--deep-blue); border-color: var(--deep-blue); color: var(--bright-white); }
+.uip-cta--outline { background: none; border-color: var(--bright-white); color: var(--bright-white); }
+.uip-cta--inter { font-family: var(--font-body, Inter, Arial, sans-serif); font-weight: 700; }
+.uip-cta--lg { font-size: 20px; }
+.uip-cta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.uip-cta--white:focus-visible, .uip-cta--dark:focus-visible { outline-color: var(--deep-blue); }
+.uip-cta--outline:focus-visible { outline-color: var(--bright-white); }
+
+/* ---------- MessageBlock ---------- */
+.uip-message { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); max-width: 640px; }
+.uip-message > .uip-cta { margin-top: var(--space-2); }
+
+/* ---------- Pixels ---------- */
+.uip-pixels {
+  display: grid;
+  grid-template-columns: repeat(var(--uip-cols, 8), var(--uip-px, var(--pixel-unit)));
+  grid-auto-rows: var(--uip-px, var(--pixel-unit));
+}
+.uip-pixels > i {
+  display: block; background: var(--pixel-fill);
+  grid-column: var(--c, auto) / span var(--w, 1); grid-row: var(--r, auto) / span var(--h, 1);
+}
+.uip-pixels > i.alt { background: var(--uip-pixel-2, var(--pixel-fill)); }
+.uip-pixels > i.orange { background: var(--robotic-orange); }
+.uip-pixels > i.teal { background: var(--agentic-teal); }
+.uip-pixels > i.deep { background: var(--deep-blue); }
+.uip-pixels--tl, .uip-pixels--tr, .uip-pixels--bl, .uip-pixels--br { position: absolute; }
+.uip-pixels--tl { top: 0; left: 0; }
+.uip-pixels--tr { top: 0; right: 0; }
+.uip-pixels--bl { bottom: 0; left: 0; }
+.uip-pixels--br { bottom: 0; right: 0; }
+
+/* ---------- OutlinedPixels ---------- */
+.uip-outlined {
+  display: grid; color: var(--ink);
+  grid-template-columns: repeat(var(--uip-cols, 4), var(--uip-px, 96px));
+  grid-auto-rows: var(--uip-px, 96px);
+  font-family: var(--font-display, Poppins, Arial, sans-serif); font-weight: 700;
+  font-size: 28px; line-height: 1; letter-spacing: -0.045em;
+}
+.uip-outlined > * {
+  box-sizing: border-box; margin: 0 -1px -1px 0; /* neighbours share one hairline */
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  grid-column: var(--c, auto) / span var(--w, 1); grid-row: var(--r, auto) / span var(--h, 1);
+  border: 1px solid currentColor;
+}
+.uip-outlined > .text { border: 0; justify-content: flex-start; padding: 0 var(--space-3); text-align: left; white-space: nowrap; }
+.uip-outlined--orange { color: var(--robotic-orange); }
+.uip-outlined--gradient > :not(.text) {
+  border-image: linear-gradient(180deg, var(--robotic-orange) 0%, var(--bright-white) 50%, var(--agentic-teal) 100%) 1;
+}
+
+/* ---------- RoleTile ---------- */
+.uip-role {
+  box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-3);
+  aspect-ratio: 1; padding: var(--space-4);
+  font-family: var(--font-display, Poppins, Arial, sans-serif); font-weight: 700;
+  font-size: 24px; line-height: 1; letter-spacing: -0.045em;
+}
+.uip-role--agents { background: var(--agentic-teal); color: var(--bright-white); }
+.uip-role--robots { background: var(--robotic-orange); color: var(--bright-white); }
+.uip-role--people { background: var(--neutral-1); color: var(--black); }
+.uip-role__icon { display: block; width: 48px; height: 48px; }
+.uip-role__icon:empty { border: 1px dashed currentColor; box-sizing: border-box; }
+
+/* ---------- DataPoint ---------- */
+.uip-data {
+  display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); row-gap: var(--space-2);
+  align-items: center; color: var(--ink);
+}
+.uip-data__value {
+  font-family: var(--font-display, Poppins, Arial, sans-serif); font-weight: 700;
+  font-size: 64px; line-height: 1; letter-spacing: -0.045em;
+}
+.uip-data__label { font-family: var(--font-body, Inter, Arial, sans-serif); font-size: 16px; line-height: 1.25; max-width: 16em; }
+.uip-data__bar { grid-column: 1 / -1; height: var(--space-3); background: var(--rule); }
+.uip-data__bar > i { display: block; height: 100%; width: var(--value, 0%); background: var(--robotic-orange); }
+.uip-data--agents .uip-data__bar > i { background: var(--agentic-teal); }
+
+/* ---------- AdTile ---------- */
+.uip-ad {
+  position: relative; box-sizing: border-box; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: var(--space-4);
+  aspect-ratio: 1; padding: var(--space-8);
+}
+.uip-ad > * { position: relative; }
+.uip-ad > .uip-pixels { position: absolute; }
+.uip-ad__logo { position: absolute; top: var(--space-8); right: var(--space-8); }
+.uip-ad__logo--tl { right: auto; left: var(--space-8); }
+.uip-ad__logo--tc { right: auto; left: 50%; transform: translateX(-50%); }
+.uip-ad__logo--bl { top: auto; right: auto; bottom: var(--space-8); left: var(--space-8); }
+.uip-ad__logo--br { top: auto; bottom: var(--space-8); }
+.uip-ad__logo--bc { top: auto; right: auto; bottom: var(--space-8); left: 50%; transform: translateX(-50%); }
+.uip-ad--logo-bottom { justify-content: flex-start; padding-bottom: calc(var(--space-8) * 3); }
+
+/* Plain-type stand-in until the official logo file is added to assets/Logos */
+.uip-logo-slot {
+  display: inline-block; min-width: 80px; color: var(--ink);
+  font-family: var(--font-body, Inter, Arial, sans-serif); font-weight: 700; font-size: 20px; line-height: 1;
+}
+.uip-logo-slot > img { display: block; width: 100%; min-width: 80px; }

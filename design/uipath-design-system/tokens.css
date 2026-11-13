@@ -1,0 +1,108 @@
+/* UiPath — generated from tokens.json */
+@font-face { font-family: "Poppins"; src: url("fonts/Poppins-SemiBold.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("fonts/Poppins-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("fonts/Poppins-Black.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/Inter-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/Inter-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/Inter-ExtraBold.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+:root, [data-theme="light"] {
+  --robotic-orange: #fa4616;
+  --deep-blue: #182126;
+  --bright-white: #ffffff;
+  --agentic-teal: #0ba2b3;
+  --bright-blue: #ccf2ff;
+  --dark-blue: #1e6482;
+  --offset-orange: #a32200;
+  --black: #000000;
+  --testing-purple: #8b288a;
+  --offset-grey: #d9d9d9;
+  --orange-1: #fcc0c5;
+  --orange-2: #fa7678;
+  --orange-3: #fb6b45;
+  --orange-4: #ce340b;
+  --teal-1: #a5e2f0;
+  --teal-2: #5bcbde;
+  --teal-3: #3cb5c2;
+  --teal-4: #15839a;
+  --slate-1: #a0aab9;
+  --slate-2: #646e78;
+  --slate-3: #3c464b;
+  --slate-4: #2d373c;
+  --purple-1: #ffcbff;
+  --purple-2: #c862c8;
+  --purple-3: #721472;
+  --purple-4: #5a005a;
+  --neutral-1: #f6f6f6;
+  --neutral-2: #b9b9b9;
+  --neutral-3: #9d9d9d;
+  --neutral-4: #616161;
+  --neutral-5: #484848;
+  --neutral-6: #343434;
+  --surface: var(--bright-white);
+  --surface-raised: var(--neutral-1);
+  --ink: var(--deep-blue);
+  --ink-muted: var(--neutral-4);
+  --rule: var(--offset-grey);
+  --robots: var(--robotic-orange);
+  --agents: var(--agentic-teal);
+  --people: var(--black);
+  --pixel-fill: var(--offset-grey);
+  --focus: var(--deep-blue);
+}
+[data-theme="deep"] {
+  --surface: var(--deep-blue);
+  --surface-raised: var(--slate-4);
+  --ink: var(--bright-white);
+  --ink-muted: var(--slate-1);
+  --rule: var(--slate-3);
+  --people: var(--bright-white);
+  --pixel-fill: var(--slate-4);
+  --focus: var(--bright-white);
+}
+[data-theme="black"] {
+  --surface: var(--black);
+  --surface-raised: var(--neutral-6);
+  --ink: var(--bright-white);
+  --ink-muted: var(--neutral-2);
+  --rule: var(--neutral-5);
+  --people: var(--bright-white);
+  --pixel-fill: var(--neutral-6);
+  --focus: var(--bright-white);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --pixel-unit: 32px;
+  --radius-none: 0px;
+  --font-display: Poppins, Arial, sans-serif;
+  --font-rounded: "urbane-rounded", "Urbane Rounded", Poppins, Arial, sans-serif;
+  --font-body: Inter, Arial, sans-serif;
+  --font-arial: Arial, Helvetica, sans-serif;
+  --font-arial-black: "Arial Black", Arial, sans-serif;
+}
+.campaign-xl { font-family: var(--font-display); font-size: 96px; line-height: 0.857; font-weight: 900; letter-spacing: -0.045em; }
+.campaign-lg { font-family: var(--font-display); font-size: 64px; line-height: 0.857; font-weight: 900; letter-spacing: -0.045em; }
+.campaign-md { font-family: var(--font-display); font-size: 40px; line-height: 0.857; font-weight: 900; letter-spacing: -0.045em; }
+.headline-xl { font-family: var(--font-display); font-size: 64px; line-height: 1.115; font-weight: 700; letter-spacing: -0.045em; }
+.headline-lg { font-family: var(--font-display); font-size: 48px; line-height: 1.115; font-weight: 700; letter-spacing: -0.045em; }
+.headline-md { font-family: var(--font-display); font-size: 32px; line-height: 1.115; font-weight: 700; letter-spacing: -0.045em; }
+.headline-sm { font-family: var(--font-display); font-size: 24px; line-height: 1.115; font-weight: 700; letter-spacing: -0.045em; }
+.subheadline { font-family: var(--font-rounded); font-size: 24px; line-height: 1.2; font-weight: 500; }
+.subheadline-alt { font-family: var(--font-display); font-size: 24px; line-height: 1.2; font-weight: 600; }
+.body-lg { font-family: var(--font-body); font-size: 18px; line-height: 1.5; font-weight: 400; }
+.body { font-family: var(--font-body); font-size: 16px; line-height: 1.5; font-weight: 400; }
+.body-bold { font-family: var(--font-body); font-size: 16px; line-height: 1.5; font-weight: 700; }
+.body-sm { font-family: var(--font-body); font-size: 14px; line-height: 1.5; font-weight: 400; }
+.caption { font-family: var(--font-body); font-size: 12px; line-height: 1.4; font-weight: 400; }
+.cta { font-family: var(--font-display); font-size: 16px; line-height: 1; font-weight: 600; letter-spacing: -0.025em; }
+.cta-fallback { font-family: var(--font-body); font-size: 16px; line-height: 1; font-weight: 700; letter-spacing: -0.025em; }
+.data-point { font-family: var(--font-display); font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -0.045em; }
+.ppt-data { font-family: var(--font-arial-black); font-size: 96px; line-height: 1; font-weight: 900; }
+.ppt-headline { font-family: var(--font-arial); font-size: 40px; line-height: 0.8; font-weight: 700; }
+.ppt-body { font-family: var(--font-arial); font-size: 18px; line-height: 1; font-weight: 400; }

@@ -1,0 +1,54 @@
+<!-- @dsCard group="Graphics" height=200 width=960 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixels — preview</title>
+<style>
+  html, body { margin: 0; }
+  body { background: var(--surface); color: var(--ink); font-family: var(--font-body); }
+  .row { display: grid; grid-template-columns: repeat(4, 240px); }
+  .cell { height: 200px; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="row">
+  <!-- a composition: large Robotic Orange pixels stepping down a white ground -->
+  <div class="cell uip-ground--white">
+    <div class="uip-pixels" style="--uip-cols: 6; --uip-px: 40px">
+      <i class="orange" style="--c: 5; --r: 1; --w: 2; --h: 2"></i>
+      <i class="orange" style="--c: 4; --r: 3"></i>
+      <i class="orange" style="--c: 3; --r: 4"></i>
+      <i class="orange" style="--c: 2; --r: 5"></i>
+      <i style="--c: 6; --r: 4"></i>
+      <i style="--c: 4; --r: 5"></i>
+    </div>
+  </div>
+  <!-- corner clusters, filled for the ground they sit on -->
+  <div class="cell uip-ground--deep">
+    <div class="uip-pixels" style="--uip-cols: 12; --uip-px: 20px">
+      <i style="--c: 1; --r: 1"></i><i style="--c: 4; --r: 1"></i>
+      <i style="--c: 2; --r: 2; --h: 2"></i><i style="--c: 3; --r: 4"></i>
+      <i style="--c: 9; --r: 9"></i><i style="--c: 12; --r: 9; --h: 2"></i>
+      <i style="--c: 8; --r: 10"></i><i style="--c: 10; --r: 10; --w: 2"></i>
+    </div>
+  </div>
+  <div class="cell uip-ground--teal">
+    <div class="uip-pixels" style="--uip-cols: 12; --uip-px: 20px">
+      <i style="--c: 1; --r: 1"></i><i class="alt" style="--c: 4; --r: 1"></i>
+      <i style="--c: 2; --r: 2; --h: 2"></i><i class="alt" style="--c: 3; --r: 4"></i>
+      <i class="alt" style="--c: 9; --r: 9"></i><i style="--c: 12; --r: 9; --h: 2"></i>
+      <i style="--c: 8; --r: 10"></i><i class="alt" style="--c: 10; --r: 10; --w: 2"></i>
+    </div>
+  </div>
+  <div class="cell uip-ground--orange">
+    <div class="uip-pixels" style="--uip-cols: 12; --uip-px: 20px">
+      <i style="--c: 1; --r: 1"></i><i class="alt" style="--c: 4; --r: 1"></i>
+      <i style="--c: 2; --r: 2; --h: 2"></i><i class="alt" style="--c: 3; --r: 4"></i>
+      <i class="alt" style="--c: 9; --r: 9"></i><i style="--c: 12; --r: 9; --h: 2"></i>
+      <i style="--c: 8; --r: 10"></i><i class="alt" style="--c: 10; --r: 10; --w: 2"></i>
+    </div>
+  </div>
+</div>
+</body>
+</html>

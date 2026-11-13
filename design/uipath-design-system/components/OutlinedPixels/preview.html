@@ -1,0 +1,40 @@
+<!-- @dsCard group="Graphics" height=256 width=960 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OutlinedPixels — preview</title>
+<style>
+  html, body { margin: 0; }
+  body { background: var(--surface); color: var(--ink); font-family: var(--font-body); }
+  .row { display: grid; grid-template-columns: repeat(3, 320px); }
+  .cell { box-sizing: border-box; height: 256px; padding: var(--space-8); display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="row">
+  <div class="cell uip-ground--white">
+    <div class="uip-outlined uip-outlined--orange" style="--uip-cols: 3; --uip-px: 64px; font-size: 20px">
+      <div style="--c: 2; --r: 1"></div>
+      <div class="text" style="--c: 3; --r: 1"><span>Scaling</span></div>
+      <div class="text" style="--c: 1; --r: 2; --w: 2; justify-content: flex-end; text-align: right"><span>tomorrow’s<br>workflows</span></div>
+      <div style="--c: 3; --r: 2"></div>
+      <div style="--c: 2; --r: 3"></div>
+      <div class="text" style="--c: 3; --r: 3"><span>today<span class="uip-stop">.</span></span></div>
+    </div>
+  </div>
+  <div class="cell uip-ground--deep">
+    <div class="uip-outlined" style="--uip-cols: 3; --uip-px: 64px">
+      <div style="--c: 1; --r: 1"><span>Go</span></div>
+      <div style="--c: 2; --r: 2; --w: 2; --h: 2"><span>boldly<span class="uip-stop">.</span></span></div>
+    </div>
+  </div>
+  <div class="cell uip-ground--black">
+    <div class="uip-outlined uip-outlined--gradient" style="--uip-cols: 3; --uip-px: 64px">
+      <div style="--c: 1; --r: 1"><span>Go</span></div>
+      <div style="--c: 2; --r: 2; --w: 2; --h: 2"><span>boldly<span class="uip-stop">.</span></span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
