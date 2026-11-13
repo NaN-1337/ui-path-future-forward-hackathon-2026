@@ -14,3 +14,4 @@ prod-e2e-shots/
 shops/*/variants/
 shops/*/runtime/
 .publish/
+shop/test/shots/packs/

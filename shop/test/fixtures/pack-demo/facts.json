@@ -1,0 +1,31 @@
+{
+  "name": "Circuit",
+  "currency": "RON",
+  "free_shipping_threshold": 250,
+  "return_days": 14,
+  "reviews": {
+    "lamp": {
+      "rating": 4.7,
+      "count": 32
+    }
+  },
+  "stock": {
+    "lamp": 7
+  },
+  "discounts": [
+    {
+      "label": "Ofert\u0103 demo",
+      "percent": 15,
+      "products": [
+        "lamp"
+      ]
+    }
+  ],
+  "store_rating": {
+    "rating": 4.8,
+    "count": 220
+  },
+  "loyalty": {
+    "name": "Circuit Club"
+  }
+}

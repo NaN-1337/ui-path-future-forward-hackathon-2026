@@ -1,0 +1,10 @@
+{
+  "id": "banner",
+  "pattern_id": "banner",
+  "pattern_type": "banner",
+  "slots": {
+    "global.top": "snippet.html"
+  },
+  "css": "style.css",
+  "js": "script.js"
+}

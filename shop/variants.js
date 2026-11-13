@@ -1,19 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {packRoot} from './pack.js';
 export const SHOP = path.dirname(fileURLToPath(import.meta.url));
 export const slots = ['global.top','global.header_after','global.body_end','home.hero_after','home.grid_before','category.grid_before','category.card_badge','product.price_after','product.atc_after','cart.summary_after'];
 const warned = new Set();
-export function registry() {
-  const root = path.resolve(process.env.SHOP_VARIANTS_DIR || path.join(SHOP, 'variants'));
+export function registry(builtin = false) {
+  const root = builtin ? (packRoot && path.join(packRoot,'builtins')) : path.resolve(process.env.SHOP_VARIANTS_DIR || path.join(packRoot || SHOP, 'variants'));
   const found = new Map();
-  if (!fs.existsSync(root)) return found;
+  if (!root || !fs.existsSync(root)) return found;
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue; // skip builder staging dirs
     try {
       const dir = path.join(root, entry.name);
       const meta = JSON.parse(fs.readFileSync(path.join(dir, 'variant.json'), 'utf8'));
-      if (!/^[a-zA-Z0-9_-]+$/.test(meta.id) || meta.id !== entry.name || meta.id === 'control' || typeof meta.pattern_id !== 'string' || !meta.slots || typeof meta.slots !== 'object' || Array.isArray(meta.slots)) throw Error('Invalid metadata');
+      if (!/^[a-zA-Z0-9_-]+$/.test(meta.id) || meta.id !== entry.name || meta.id === 'control' || (!builtin && typeof meta.pattern_id !== 'string') || !meta.slots || typeof meta.slots !== 'object' || Array.isArray(meta.slots)) throw Error('Invalid metadata');
       if (meta.disabled === true) continue;
       function read(file) {
         if (typeof file !== 'string' || path.isAbsolute(file)) throw Error('Invalid filename');
@@ -35,7 +36,17 @@ export function registry() {
   return found;
 }
 export const escape = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function slotHtml(variant, name, facts, product) {
-  const snippet = variant?.snippets[name] || '';
-  return `<div data-slot="${name}">${snippet.replace(/{{\s*(shop|product)\.([\w]+)\s*}}/g, (_, source, field) => escape((source === 'shop' ? facts : product)?.[field]))}</div>`;
+export function fill(snippet, facts, product) {
+  const review=facts.reviews?.[product?.slug];
+  const discount=product && facts.discounts?.find(d=>d.products==='all'||d.products?.includes(product.slug));
+  const p=product?{...product,rating:review?.rating??'',review_count:review?.count??'',stock:facts.stock?.[product.slug]??'',discount_percent:discount?.percent??'',sale_price:discount?Math.round(product.price*(1-discount.percent/100)*100)/100:''}:undefined;
+  return snippet.replace(/{{\s*(shop|product)\.([\w.-]+)\s*}}/g, (_,source,field)=>{
+    let value=source==='shop'?facts:p;
+    for(const key of field.split('.')) value=value!=null&&Object.hasOwn(Object(value),key)?value[key]:undefined;
+    return escape(value);
+  });
+}
+export function slotHtml(variant, name, facts, product, builtins=[]) {
+  const base=builtins.filter(b=>b.snippets[name]).map(b=>`<div data-builtin="${escape(b.pattern_type||b.pattern_id)}">${fill(b.snippets[name],facts,product)}</div>`).join('');
+  return `<div data-slot="${name}">${base}${fill(variant?.snippets[name]||'',facts,product)}</div>`;
 }

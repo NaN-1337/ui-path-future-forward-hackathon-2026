@@ -1,0 +1,26 @@
+{
+  "id": "pack-demo",
+  "name": "Circuit",
+  "tagline": "Obiecte pentru fiecare zi",
+  "language": "ro",
+  "currency": "RON",
+  "theme": {
+    "layout": "dense",
+    "palette": {
+      "bg": "#ffffff",
+      "surface": "#edf2f6",
+      "ink": "#142332",
+      "muted": "#536170",
+      "accent": "#1456ba",
+      "accent_ink": "#ffffff",
+      "line": "#ccd6df"
+    },
+    "radius": 4
+  },
+  "hero": {
+    "title": "Un birou pe m\u0103sura ta.",
+    "text": "Exploreaz\u0103 accesoriile \u0219i lumina pentru spa\u021biul t\u0103u.",
+    "image": "images/lamp.svg",
+    "cta": "Vezi colec\u021bia"
+  }
+}

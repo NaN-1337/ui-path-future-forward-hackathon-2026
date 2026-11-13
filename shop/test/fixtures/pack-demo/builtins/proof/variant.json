@@ -1,0 +1,9 @@
+{
+  "id": "proof",
+  "pattern_id": "proof",
+  "slots": {
+    "product.price_after": "snippet.html"
+  },
+  "css": "style.css",
+  "js": "script.js"
+}

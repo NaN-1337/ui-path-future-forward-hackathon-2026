@@ -7,19 +7,39 @@ import { DatabaseSync } from 'node:sqlite';
 import QRCode from 'qrcode';
 import { wilson } from '../lib/stats.js';
 import { SHOP, registry, escape as e } from './variants.js';
-import { render } from './views.js';
+import { render as renderPoteca } from './views.js';
+import {render as renderPack} from './pack-views.js';
+import {packRoot, identity, dataRoot, publicRoot, runtimeRoot} from './pack.js';
+const render=packRoot?renderPack:renderPoteca;
 const app = express();
-const catalog = JSON.parse(fs.readFileSync(path.join(SHOP,'data/catalog.json')));
-const facts = JSON.parse(fs.readFileSync(path.join(SHOP,'data/facts.json')));
-const experimentFile = path.resolve(process.env.EXPERIMENT_FILE || path.join(SHOP,'data/experiment.json'));
-const dbFile = process.env.SHOP_DB || path.join(SHOP,'data/events.sqlite');
+const catalog = JSON.parse(fs.readFileSync(path.join(dataRoot,'catalog.json')));
+const facts = JSON.parse(fs.readFileSync(path.join(dataRoot,'facts.json')));
+const experimentFile = path.resolve(process.env.EXPERIMENT_FILE || path.join(runtimeRoot,'experiment.json'));
+const dbFile = process.env.SHOP_DB || path.join(runtimeRoot,'events.sqlite');
 if(dbFile!==':memory:') fs.mkdirSync(path.dirname(path.resolve(dbFile)),{recursive:true});
+if(packRoot) {
+  fs.mkdirSync(path.dirname(experimentFile),{recursive:true});
+  if(!fs.existsSync(experimentFile))fs.writeFileSync(experimentFile,JSON.stringify({status:'off',run_id:null,arms:[]}));
+  fs.mkdirSync(path.resolve(process.env.SHOP_VARIANTS_DIR||path.join(packRoot,'variants')),{recursive:true});
+}
 const db = new DatabaseSync(dbFile);
 db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, ts TEXT, visitor_id TEXT, variant TEXT, type TEXT CHECK(type IN ('view','add_to_cart','checkout')), path TEXT, run_id TEXT); CREATE INDEX IF NOT EXISTS events_run ON events(run_id, variant, visitor_id); CREATE TABLE IF NOT EXISTS errors(id INTEGER PRIMARY KEY, ts TEXT, visitor_id TEXT, variant TEXT, path TEXT, run_id TEXT, message TEXT);`);
 app.disable('x-powered-by');
 app.use(express.json({limit:'20kb'}));
 app.use(express.urlencoded({extended:false,limit:'20kb'}));
-app.use(express.static(path.join(SHOP,'public')));
+if(packRoot) {
+  app.use('/static',express.static(publicRoot));
+  app.use(express.static(publicRoot));
+  app.get('/pack-engine.css',(req,res)=>res.sendFile(path.join(SHOP,'public/pack.css')));
+  app.get('/app.js',(req,res)=>res.sendFile(path.join(SHOP,'public/app.js')));
+  app.get('/style.css',(req,res)=>res.sendFile(path.join(SHOP,'public/pack.css')));
+} else app.use(express.static(publicRoot));
+app.get('/builtin-assets/:id/:file',(req,res)=>{
+ const builtin=registry(true).get(req.params.id);
+ const content=req.params.file==='style.css'?builtin?.cssText:req.params.file==='script.js'?builtin?.jsText:undefined;
+ if(content===undefined)return res.sendStatus(404);
+ res.type(req.params.file==='style.css'?'css':'js').send(content);
+});
 function experiment() {
   try {
     const exp=JSON.parse(fs.readFileSync(experimentFile,'utf8'));
@@ -141,7 +161,8 @@ app.get('/dashboard',async(req,res,next)=>{
       const p=(a.rate+control.rate)/2,delta=Math.abs(a.rate-control.rate);
       return `${e(a.variant_id)}: ${delta>0&&a.visitors&&control.visitors?Math.ceil(2*(1.96+0.84)**2*p*(1-p)/delta**2).toLocaleString('ro-RO')+' vizitatori / braț':'mai multe date necesare (rate egale sau fără vizitatori)'}`;
     });
-    res.send(`<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="5"><title>Rezultate live | Poteca</title><link rel="stylesheet" href="/style.css"></head><body><main class="dashboard"><a href="/">Poteca</a><h1>Experiment live</h1><p>Run: ${e(exp.run_id||'—')} · ${e(exp.status)} · Actualizare la 5 secunde</p><div class="dashboard-layout"><section><div class="table-scroll"><table><thead><tr><th>Braț</th><th>Vizitatori</th><th>Vizualizări</th><th>Adăugări în coș</th><th>Checkout</th><th>Rată / IC 95%</th><th>Stare</th></tr></thead><tbody>${data.arms.map(a=>`<tr><td>${e(a.variant_id)}</td><td>${a.visitors}</td><td>${a.views}</td><td>${a.add_to_cart}</td><td>${a.checkout}</td><td>${pct(a.rate)} (${pct(a.ci_low)}–${pct(a.ci_high)})<div class="ci-bar"><span style="left:${a.ci_low*100}%;width:${(a.ci_high-a.ci_low)*100}%"></span><b style="left:${a.rate*100}%"></b></div></td><td>${exp.arms.find(arm=>arm.variant_id===a.variant_id)?.paused?'Pauzat · erori':'Activ'}</td></tr>`).join('')}</tbody></table></div><p>Adăugări și checkout: vizitatori unici. Interval Wilson 95%.</p><h2>Estimare de trafic</h2><p>${estimates.join('<br>')||'Așteptăm un braț variantă.'}</p><p>Estimare orientativă la ratele observate: test bilateral, α=0,05, putere 80%. Nu este o declarație de semnificație.</p><h2>Protecție la erori</h2><p>Fereastră: 5 minute. Pauză automată de la 5 vizitatori, minimum 3 cu erori, rată ≥30% și cu 20 puncte procentuale peste control.</p>${exp.arms.map(a=>{const s=errorStats(exp,a.variant_id);return `<p>${e(a.variant_id)}: ${s.errors}/${s.visitors} vizitatori cu erori${a.paused?' · Pauzat':''}</p>`;}).join('')}</section><aside><img width="220" height="220" src="${qr}" alt="Cod QR pentru magazin"><p>Scanează și vizitează magazinul</p><a href="${e(process.env.PUBLIC_SHOP_URL||'/')}">Deschide magazinul</a></aside></div></main></body></html>`);
+    const brand=identity?.name||'Poteca';
+    res.send(`<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="5"><title>Rezultate live | ${e(brand)}</title><link rel="stylesheet" href="/style.css"></head><body><main class="dashboard"><a href="/">${e(brand)}</a><h1>Experiment live</h1><p>Run: ${e(exp.run_id||'—')} · ${e(exp.status)} · Actualizare la 5 secunde</p><div class="dashboard-layout"><section><div class="table-scroll"><table><thead><tr><th>Braț</th><th>Vizitatori</th><th>Vizualizări</th><th>Adăugări în coș</th><th>Checkout</th><th>Rată / IC 95%</th><th>Stare</th></tr></thead><tbody>${data.arms.map(a=>`<tr><td>${e(a.variant_id)}</td><td>${a.visitors}</td><td>${a.views}</td><td>${a.add_to_cart}</td><td>${a.checkout}</td><td>${pct(a.rate)} (${pct(a.ci_low)}–${pct(a.ci_high)})<div class="ci-bar"><span style="left:${a.ci_low*100}%;width:${(a.ci_high-a.ci_low)*100}%"></span><b style="left:${a.rate*100}%"></b></div></td><td>${exp.arms.find(arm=>arm.variant_id===a.variant_id)?.paused?'Pauzat · erori':'Activ'}</td></tr>`).join('')}</tbody></table></div><p>Adăugări și checkout: vizitatori unici. Interval Wilson 95%.</p><h2>Estimare de trafic</h2><p>${estimates.join('<br>')||'Așteptăm un braț variantă.'}</p><p>Estimare orientativă la ratele observate: test bilateral, α=0,05, putere 80%. Nu este o declarație de semnificație.</p><h2>Protecție la erori</h2><p>Fereastră: 5 minute. Pauză automată de la 5 vizitatori, minimum 3 cu erori, rată ≥30% și cu 20 puncte procentuale peste control.</p>${exp.arms.map(a=>{const s=errorStats(exp,a.variant_id);return `<p>${e(a.variant_id)}: ${s.errors}/${s.visitors} vizitatori cu erori${a.paused?' · Pauzat':''}</p>`;}).join('')}</section><aside><img width="220" height="220" src="${qr}" alt="Cod QR pentru magazin"><p>Scanează și vizitează magazinul</p><a href="${e(process.env.PUBLIC_SHOP_URL||'/')}">Deschide magazinul</a></aside></div></main></body></html>`);
   } catch(err) { next(err); }
 });
 app.post('/cart',context,(req,res)=>{
@@ -164,7 +185,7 @@ function page(name) {return (req,res)=>{
   const category=name==='category'?catalog.categories.find(c=>c.slug===req.params.slug):null;
   if((name==='product'&&!product)||(name==='category'&&!category)) return res.status(404).send('Pagina nu a fost găsită.');
   log(req,'view');
-  res.set('Cache-Control','no-store').send(render({page:name,product,category,catalog,facts,variant:req.variant,variantId:req.variantId,cart:req.cart,forced:req.forced,track:req.track,visitorId:req.visitorId}));
+  res.set('Cache-Control','no-store').send(render({page:name,product,category,catalog,facts,identity,builtins:[...registry(true).values()],variant:req.variant,variantId:req.variantId,cart:req.cart,forced:req.forced,track:req.track,visitorId:req.visitorId,popupsOff:req.jar.ab_popups==='off'}));
 };}
 app.get('/',context,page('home'));
 app.get('/c/:slug',context,page('category'));

@@ -1,0 +1,64 @@
+{
+  "categories": [
+    {
+      "slug": "lumina",
+      "name": "Lumin\u0103",
+      "description": "Pentru birou."
+    },
+    {
+      "slug": "accesorii",
+      "name": "Accesorii",
+      "description": "Pentru lucrurile tale."
+    }
+  ],
+  "products": [
+    {
+      "slug": "lamp",
+      "name": "Lamp\u0103",
+      "category": "lumina",
+      "type": "Accesoriu de birou",
+      "price": 100,
+      "sizes": [
+        "Unic\u0103"
+      ],
+      "image": "images/lamp.svg",
+      "description": "O form\u0103 simpl\u0103 pentru spa\u021biul t\u0103u de lucru."
+    },
+    {
+      "slug": "light",
+      "name": "Lumin\u0103 de birou",
+      "category": "lumina",
+      "type": "Accesoriu de birou",
+      "price": 130,
+      "sizes": [
+        "Unic\u0103"
+      ],
+      "image": "images/light.svg",
+      "description": "O form\u0103 simpl\u0103 pentru spa\u021biul t\u0103u de lucru."
+    },
+    {
+      "slug": "stand",
+      "name": "Suport",
+      "category": "accesorii",
+      "type": "Accesoriu de birou",
+      "price": 160,
+      "sizes": [
+        "Unic\u0103"
+      ],
+      "image": "images/stand.svg",
+      "description": "O form\u0103 simpl\u0103 pentru spa\u021biul t\u0103u de lucru."
+    },
+    {
+      "slug": "tray",
+      "name": "Tav\u0103",
+      "category": "accesorii",
+      "type": "Accesoriu de birou",
+      "price": 190,
+      "sizes": [
+        "Unic\u0103"
+      ],
+      "image": "images/tray.svg",
+      "description": "O form\u0103 simpl\u0103 pentru spa\u021biul t\u0103u de lucru."
+    }
+  ]
+}
