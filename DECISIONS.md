@@ -10,3 +10,4 @@ One line per choice the team did not make: what · why · how to undo.
 - 2026-11-13 Chromium system libs unpacked to ~/.local/chromelibs (no sudo on VPS); lib/env.js sets LD_LIBRARY_PATH · no root access · `sudo npx playwright install-deps` then delete the folder.
 - 2026-11-13 Ports: shop 3000, console 3100 on the same VPS (uipath-fwd-hack) · one machine per brief · env SHOP_URL / CONSOLE_URL.
 - 2026-11-13 Team checkpoints (after skeleton, after first lab pass, before deploy) handled by the lead without stopping: the user asked for no interruptions and authorised deploying on this VPS · results summarised to the team at the end.
+- 2026-11-13 Discovery caches the assembled competitor list; bump VERSION in agent/discovery/discover.js or pass refresh to invalidate · reruns are free and replayable · delete .cache/discovery. Reference sites (marketplaces) sit outside the 3–5 competitor cap.
