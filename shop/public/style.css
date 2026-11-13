@@ -109,11 +109,10 @@ main{max-width:1360px;margin:auto;padding:0 var(--pad)}
 
 /* Product page */
 .product-layout{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(30px,5vw,72px);padding:0 0 64px;align-items:start}
-.product-gallery{display:grid;gap:12px}
-.product-gallery figure{margin:0;background:var(--card);border-radius:0;overflow:hidden}
-.product-gallery img{width:100%;height:auto;display:block;object-fit:cover}
-.gallery-main img{aspect-ratio:12/11}
-.gallery-scene img{aspect-ratio:4/3}
+.product-gallery figure{margin:0;background:var(--card);overflow:hidden}
+.product-gallery img{width:100%;height:auto;display:block;object-fit:cover;aspect-ratio:12/11}
+.product-scene{width:100vw;margin:0 0 0 calc(50% - 50vw);height:clamp(240px,32vw,440px);overflow:hidden;background:var(--card)}
+.product-scene img{width:100%;height:100%;object-fit:cover;object-position:center 40%}
 .product-info{padding-top:4px;max-width:470px;position:sticky;top:24px}
 .product-category{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:500;color:var(--stone);text-decoration:none}
 .product-category:hover{color:var(--forest)}
@@ -121,7 +120,7 @@ main{max-width:1360px;margin:auto;padding:0 var(--pad)}
 .product-info .intro{margin:0 0 14px}
 .product-description{color:var(--stone)}
 .product-details{margin-top:8px}
-.related{border-top:1px solid var(--rule)}
+
 @media(min-width:1001px){.related .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1000px){.related .product-card:nth-child(3){display:none}}
 .price{font-size:26px;font-weight:600;margin-bottom:22px}
@@ -142,6 +141,15 @@ summary{cursor:pointer;font-weight:600}
 .cart-item img{width:110px;aspect-ratio:12/11;object-fit:cover;border-radius:0;background:var(--card)}
 .cart-item p{font-size:15px;color:var(--stone);margin-bottom:6px}
 .cart-item strong{margin-left:auto;white-space:nowrap}
+.cart-item-actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.qty-form{display:flex;align-items:center;gap:10px}
+.qty-form label{margin:0;font-size:14px;font-weight:500;color:var(--stone)}
+.qty-form select{width:auto;min-width:78px;min-height:44px;padding:9px 36px 9px 12px;font-size:16px}
+/* Add-to-cart confirmation: the button reads "Adăugat" and the cart count lifts once */
+#add-to-cart.is-added{background:var(--forest-dark)}
+.cart-link span.bump{animation:bump .5s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes bump{40%{transform:scale(1.35);background:var(--sun);color:var(--ink)}}
+@media(prefers-reduced-motion:reduce){.cart-link span.bump{animation:none}}
 .cart-summary{background:var(--mist);padding:28px;align-self:start;border-radius:0}
 .cart-summary h2{font-size:24px;margin-bottom:18px}
 .cart-summary p{display:flex;justify-content:space-between;font-size:16px;gap:16px}
@@ -209,9 +217,6 @@ th,td{text-align:left;padding:14px 10px;border-bottom:1px solid var(--rule)}
   .collection-banner{height:140px}
   .collection-title{flex-direction:column;align-items:start;gap:6px}
   .product-layout{grid-template-columns:1fr;gap:20px;padding-bottom:32px}
-  .product-gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;margin:0 calc(-1*var(--pad));padding:0 var(--pad);scroll-padding:0 var(--pad)}
-  .product-gallery figure{flex:0 0 88%;scroll-snap-align:center}
-  .gallery-scene img{aspect-ratio:12/11}
   .product-info{max-width:none;position:static}
   .cart-layout{grid-template-columns:1fr}
   .cart-item{gap:12px}
