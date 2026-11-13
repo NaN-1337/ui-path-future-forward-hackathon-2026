@@ -149,6 +149,12 @@ app.post('/cart',context,(req,res)=>{
   log(req,'add_to_cart');
   res.redirect('/cart'+(req.forced?`?variant=${encodeURIComponent(req.variantId)}${req.track?'&track=1':''}`:''));
 });
+app.post('/cart/update',context,(req,res)=>{
+  // Quantity change from the cart page. Not an add_to_cart event: the metric counts visitors who add, not units.
+  const qty=Number.parseInt(req.body.qty,10), item=req.cart.find(i=>i.slug===req.body.slug&&i.size===req.body.size);
+  if(item&&Number.isInteger(qty)&&qty>=0&&qty<=10) { if(qty===0) req.cart=req.cart.filter(i=>i!==item); else item.qty=qty; saveCart(req,res); }
+  res.redirect('/cart'+(req.forced?`?variant=${encodeURIComponent(req.variantId)}${req.track?'&track=1':''}`:''));
+});
 app.post('/cart/remove',context,(req,res)=>{
   req.cart=req.cart.filter(i=>i.slug!==req.body.slug||i.size!==req.body.size); saveCart(req,res);
   res.redirect('/cart'+(req.forced?`?variant=${encodeURIComponent(req.variantId)}${req.track?'&track=1':''}`:''));
