@@ -36,3 +36,9 @@ Facts the shop can back are in `shop/data/facts.json` (free shipping threshold, 
 Rules: an element with attribute `data-pattern="<pattern_id>"` must wrap the visible pattern (the visibility check looks for it). Add-to-cart button `#add-to-cart` and cart form must keep working. No external URLs, no competitor text, images or brand assets.
 
 Registry: the shop discovers variants by scanning `shop/variants/*/variant.json` at request time (no restart needed).
+
+## Rules the builder enforces (added after the builder delivery)
+- CSS must be scoped under `html[data-variant="<id>"]`.
+- No `?variant=` or `track=` in variant links (they would push live visitors into preview mode).
+- "Free" only for shipping above `free_shipping_threshold`; no free returns, discounts, stock, reviews, urgency or guarantees unless facts.json adds keys for them (`reviews`/`review_count`/`rating`, `stock`, `free_returns`, `discounts`).
+- Dot-directories in the variants dir are ignored (builder staging).

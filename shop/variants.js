@@ -9,7 +9,7 @@ export function registry() {
   const found = new Map();
   if (!fs.existsSync(root)) return found;
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue; // skip builder staging dirs
     try {
       const dir = path.join(root, entry.name);
       const meta = JSON.parse(fs.readFileSync(path.join(dir, 'variant.json'), 'utf8'));
