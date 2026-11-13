@@ -1,0 +1,14 @@
+{
+  "$id": "log-entry.schema.json", "title": "One line of log.jsonl — written only by runner (via lib/log.js), read by console",
+  "type": "object", "additionalProperties": false, "required": ["ts", "step", "decision", "reason"],
+  "properties": {
+    "ts": { "type": "string", "format": "date-time" },
+    "step": { "enum": ["start", "discovery", "approval", "capture", "patterns", "build", "lab", "decide", "revise", "golive", "live", "winner", "done", "error"] },
+    "input": { "description": "Short summary of what the decision was based on (ids, numbers), not whole files" },
+    "decision": { "type": "string", "description": "Machine-readable verb, e.g. wait_approval, retry_build, promote, drop, revise, skip_blocked_site" },
+    "reason": { "type": "string", "description": "One human sentence shown on the timeline" },
+    "variant_id": { "type": "string" },
+    "level": { "enum": ["info", "warn", "error"] },
+    "data": { "type": "object" }
+  }
+}

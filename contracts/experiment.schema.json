@@ -1,0 +1,12 @@
+{
+  "$id": "experiment.schema.json", "title": "shop/data/experiment.json — written by runner after go-live approval, read by shop",
+  "type": "object", "additionalProperties": false, "required": ["run_id", "status", "arms", "updated_at"],
+  "properties": {
+    "run_id": { "type": ["string", "null"] },
+    "status": { "enum": ["off", "live", "paused", "ended"] },
+    "arms": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["variant_id", "weight"],
+      "properties": { "variant_id": { "type": "string" }, "weight": { "type": "number", "minimum": 0 }, "paused": { "type": "boolean" } } } },
+    "winner": { "type": ["string", "null"] },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

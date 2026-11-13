@@ -1,0 +1,25 @@
+{
+  "$id": "lab-result.schema.json", "title": "lab/<variant_id>.json (and lab/aa.json) — written by lab, read by runner and console",
+  "type": "object", "additionalProperties": false,
+  "required": ["variant_id", "revision", "kind", "page", "probability", "persona_count", "mean_diff", "std_error", "top_reasons", "decision", "model", "created_at"],
+  "properties": {
+    "variant_id": { "type": "string" },
+    "revision": { "type": "integer", "minimum": 0 },
+    "kind": { "enum": ["ab", "aa"] },
+    "page": { "enum": ["home", "category", "product", "cart"], "description": "Page whose screenshots were compared" },
+    "probability": { "type": "number", "minimum": 0, "maximum": 1, "description": "P(variant better than control)" },
+    "persona_count": { "type": "integer", "description": "Valid votes counted" },
+    "invalid_votes": { "type": "integer" },
+    "mean_diff": { "type": "number", "description": "Mean relative rating difference (variant - control) / 10" },
+    "std_error": { "type": "number" },
+    "picks": { "type": "object", "additionalProperties": false, "properties": { "variant": { "type": "integer" }, "control": { "type": "integer" }, "neither": { "type": "integer" } } },
+    "top_reasons": { "type": "object", "additionalProperties": false, "required": ["for", "against"],
+      "properties": { "for": { "type": "array", "items": { "type": "string" } }, "against": { "type": "array", "items": { "type": "string" } } } },
+    "decision": { "enum": ["promote", "revise", "drop", "ask"] },
+    "thresholds": { "type": "object", "properties": { "promote": { "type": "number" }, "drop": { "type": "number" } } },
+    "model": { "type": "string" },
+    "cost_usd": { "type": "number" },
+    "history": { "type": "array", "description": "Earlier revisions' results, oldest first", "items": { "type": "object" } },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

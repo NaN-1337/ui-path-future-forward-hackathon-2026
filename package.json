@@ -1,0 +1,24 @@
+{
+  "name": "agentic-ab",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node scripts/start.js",
+    "shop": "node shop/server.js",
+    "console": "node console/server.js",
+    "run": "node agent/runner/run.js",
+    "approve": "node scripts/approve.js",
+    "validate": "node scripts/validate-run.js",
+    "smoke:fake": "node scripts/fake-e2e.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "express": "^4.22.3",
+    "playwright": "^1.65.0"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$id": "competitors.schema.json", "title": "competitors.json — written by discovery, read by patterns and console",
+  "type": "object", "additionalProperties": false, "required": ["sites", "generated_at", "source"],
+  "properties": {
+    "generated_at": { "type": "string", "format": "date-time" },
+    "source": { "enum": ["exa", "user", "mixed", "stub"] },
+    "sites": { "type": "array", "maxItems": 12, "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "url", "name", "reason", "kind", "approved"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$", "description": "Slug; also the captures/<site>/ directory name. 'self' is reserved for our shop" },
+        "url": { "type": "string", "format": "uri" },
+        "name": { "type": "string" },
+        "reason": { "type": "string", "description": "Why it matches our shop, in one sentence" },
+        "kind": { "enum": ["competitor", "reference"], "description": "reference = marketplace or big-brand site kept only for inspiration" },
+        "approved": { "type": ["boolean", "null"], "description": "null until the user decides; set by console from approvals.json" },
+        "score": { "type": "number" },
+        "capture_status": { "enum": ["pending", "ok", "partial", "blocked", "failed"] }
+      } } }
+  }
+}

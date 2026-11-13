@@ -1,0 +1,12 @@
+# Decisions
+
+One line per choice the team did not make: what · why · how to undo.
+
+- 2026-11-13 Stack: Node 22 ESM JavaScript everywhere (no TypeScript, no build step), Express 4, node:sqlite, Ajv · one language, OpenCode/Playwright/Exa/Firecrawl are all JS, nothing to compile so builder checks are fast · swap per directory; contracts are language-neutral JSON Schema.
+- 2026-11-13 Variants are folders `shop/variants/<id>/` with HTML snippets injected into fixed slots (contracts/SHOP.md) · the builder (OpenCode) edits one folder only, so a failed build can never break control or another variant · move to code-level flags if a pattern needs it.
+- 2026-11-13 Runner is plain code with file state, no LangGraph/UiPath SDK · fewer moving parts in 24h; brief allows it · wrap advance() in a graph later.
+- 2026-11-13 Primary metric = add_to_cart (visitors with ≥1 add_to_cart / visitors, Wilson 95% CI) · brief default · change in shop results API.
+- 2026-11-13 Lab thresholds promote ≥0.80, drop ≤0.20, else revise (1 round) then ask · brief default, not from research · env LAB_PROMOTE / LAB_DROP.
+- 2026-11-13 Chromium system libs unpacked to ~/.local/chromelibs (no sudo on VPS); lib/env.js sets LD_LIBRARY_PATH · no root access · `sudo npx playwright install-deps` then delete the folder.
+- 2026-11-13 Ports: shop 3000, console 3100 on the same VPS (uipath-fwd-hack) · one machine per brief · env SHOP_URL / CONSOLE_URL.
+- 2026-11-13 Team checkpoints (after skeleton, after first lab pass, before deploy) handled by the lead without stopping: the user asked for no interruptions and authorised deploying on this VPS · results summarised to the team at the end.

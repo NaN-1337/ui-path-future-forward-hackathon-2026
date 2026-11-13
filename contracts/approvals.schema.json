@@ -1,0 +1,18 @@
+{
+  "$id": "approvals.schema.json", "title": "approvals.json — written by console (or scripts/approve.js as the user), read by runner. The runner never writes it",
+  "type": "object", "additionalProperties": false,
+  "$defs": { "approval": { "type": "object", "additionalProperties": false, "required": ["approved", "by", "at", "items"],
+    "properties": {
+      "approved": { "type": "boolean", "description": "false = rejected; runner logs and stops that branch" },
+      "by": { "type": "string" }, "at": { "type": "string", "format": "date-time" },
+      "items": { "type": "array", "items": { "type": "string" }, "description": "competitors: site ids; patterns: pattern ids; golive: variant ids; winner: one variant id or 'control'" },
+      "split": { "type": "object", "additionalProperties": { "type": "number" }, "description": "golive only: variant id (incl. control) -> weight" },
+      "overrides": { "type": "object", "additionalProperties": { "enum": ["promote", "drop"] }, "description": "golive only: user overrides of lab decisions" },
+      "comment": { "type": "string" } } } },
+  "properties": {
+    "competitors": { "$ref": "#/$defs/approval" },
+    "patterns": { "$ref": "#/$defs/approval" },
+    "golive": { "$ref": "#/$defs/approval" },
+    "winner": { "$ref": "#/$defs/approval" }
+  }
+}
