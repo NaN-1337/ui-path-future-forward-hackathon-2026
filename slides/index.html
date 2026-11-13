@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../design/uipath-design-system/tokens.css">
 <link rel="stylesheet" href="../design/uipath-design-system/components/bundle.css">
 <link rel="stylesheet" href="deck.css">
+<link rel="stylesheet" href="motion.css">
 </head>
 <body>
 
@@ -120,8 +121,8 @@
   <div class="legend mt-s"><span><i class="role role--agent"></i>Agent</span><span><i class="role role--test"></i>Lab and live test</span><span><i class="role role--people"></i>You approve</span></div>
   <div style="position:relative;margin-top:96px">
     <!-- revise loop: step 5 back to step 3 -->
-    <div style="position:absolute;left:574px;width:604px;top:-44px;height:28px;border:2px solid var(--agentic-teal);border-bottom:0"></div>
-    <div class="small" style="position:absolute;left:600px;top:-86px;color:var(--agent-ink);font-weight:700">Revise: back to build with the shoppers' reasons</div>
+    <div data-k="draw-x" data-late style="position:absolute;left:574px;width:604px;top:-44px;height:28px;border:2px solid var(--agentic-teal);border-bottom:0"></div>
+    <div class="small" data-late style="position:absolute;left:600px;top:-86px;color:var(--agent-ink);font-weight:700">Revise: back to build with the shoppers' reasons</div>
     <div class="grid" style="grid-template-columns:repeat(6,1fr);gap:24px">
       <div class="col" style="border-top:6px solid var(--agentic-teal);padding-top:24px"><span class="row" style="align-items:center;gap:16px"><span class="num">1</span><svg class="ic agents"><use href="#i-search"/></svg></span><h3 class="h4 mt-s">Find competitors</h3><p class="small muted" style="margin:8px 0 0">Audit our shop, find 3 to 5 rivals.</p></div>
       <div class="col" style="border-top:6px solid var(--agentic-teal);padding-top:24px"><span class="row" style="align-items:center;gap:16px"><span class="num">2</span><svg class="ic agents"><use href="#i-grid"/></svg></span><h3 class="h4 mt-s">Extract patterns</h3><p class="small muted" style="margin:8px 0 0">Rank what they have and we lack.</p></div>
@@ -172,7 +173,7 @@
     .box--test { background:var(--test-tint); box-shadow:inset 3px 0 0 var(--testing-purple); }
     .box--people { background:var(--bright-white); box-shadow:inset 0 0 0 2px var(--black); }
   </style>
-  <div class="lanes">
+  <div class="lanes" data-order="x">
     <div class="lab"><i class="role role--agent"></i>Agent</div>
     <div class="cell"><div class="box box--agent"><svg class="ic ic--sm agents"><use href="#i-search"/></svg>Find rivals</div></div>
     <div class="cell"></div>
@@ -468,31 +469,6 @@
 
 </main>
 
-<script>
-  // Scale every 1920x1080 slide to its frame; tag each item; simple present mode.
-  const items = [...document.querySelectorAll('.item')];
-  items.forEach((it) => {
-    const p = document.createElement('p'); p.className = 'item__tag'; p.innerHTML = it.dataset.tag; it.prepend(p);
-  });
-  const fit = () => document.querySelectorAll('.frame').forEach((f) => f.style.setProperty('--s', f.clientWidth / 1920));
-  new ResizeObserver(fit).observe(document.body); fit();
-
-  let cur = 0;
-  const show = (i) => { cur = Math.max(0, Math.min(items.length - 1, i)); items.forEach((it, k) => it.classList.toggle('is-on', k === cur)); fit(); };
-  const present = (i) => { document.body.classList.add('present'); show(i); document.documentElement.requestFullscreen?.().catch(() => {}); };
-  const leave = () => { document.body.classList.remove('present'); items.forEach((it) => it.classList.remove('is-on')); fit(); items[cur].scrollIntoView({ block: 'center' }); };
-  document.getElementById('present').onclick = () => present(0);
-  items.forEach((it, i) => it.querySelector('.frame').addEventListener('click', (e) => {
-    if (!document.body.classList.contains('present')) return present(i);
-    show(cur + (e.clientX > innerWidth / 2 ? 1 : -1));
-  }));
-  addEventListener('keydown', (e) => {
-    if (!document.body.classList.contains('present')) return;
-    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(cur + 1);
-    if (['ArrowLeft', 'PageUp'].includes(e.key)) show(cur - 1);
-    if (e.key === 'Escape') leave();
-  });
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('present')) leave(); });
-</script>
+<script src="deck.js"></script>
 </body>
 </html>

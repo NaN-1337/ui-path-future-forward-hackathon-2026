@@ -33,13 +33,7 @@ html, body { margin: 0; background: var(--neutral-1); color: var(--ink); font-fa
 .frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); background: #fff; cursor: pointer; }
 .frame > .slide { position: absolute; top: 0; left: 0; transform-origin: 0 0; transform: scale(var(--s, 0.5)); }
 
-/* ---------- present mode ---------- */
-body.present { background: #000; overflow: hidden; }
-body.present .review-bar, body.present .item__tag { display: none; }
-body.present .deck { padding: 0; gap: 0; max-width: none; }
-body.present .item { display: none; }
-body.present .item.is-on { display: grid; place-items: center; width: 100vw; height: 100vh; }
-body.present .frame { border: 0; width: min(100vw, calc(100vh * 16 / 9)); cursor: default; }
+/* present mode and all motion live in motion.css */
 
 /* ---------- slide base ---------- */
 .slide {

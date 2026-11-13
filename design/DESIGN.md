@@ -133,7 +133,8 @@ Rules:
 
 - Motion is sparse and functional: the running-pixel loader, hover colour shifts, and `--ease: cubic-bezier(0.2, 0.7, 0.2, 1)` for panels.
 - `prefers-reduced-motion` turns it off.
-- No entrance animations.
+- No entrance animations in the console.
+- Slides are the exception (`slides/motion.css`). Builds animate transform and opacity only, with ease-out `cubic-bezier(0.16, 1, 0.3, 1)`. The only transition motif is a Deep Blue pixel wipe between grounds.
 
 ## Voice
 
