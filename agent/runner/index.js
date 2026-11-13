@@ -132,6 +132,11 @@ async function advanceLocked(runDir, opts) {
   const split = a3.split ?? Object.fromEntries(['control', ...allowed].map((id) => [id, 1]));
   if (Object.entries(split).some(([id, w]) => (id !== 'control' && !allowed.has(id)) || !Number.isFinite(w) || w < 0) || !Object.values(split).some((w) => w > 0)) throw new Error('Go-live split must contain only approved arms and positive total traffic');
   let exp = readExperiment();
+  // One live test per shop: never take over another run's live split (it would mix both tests' visitors).
+  if (exp.run_id && exp.run_id !== brief.run_id && ['live', 'paused'].includes(exp.status)) {
+    once(`blocked_live:${exp.run_id}`, { step: 'golive', decision: 'wait_other_live_test', level: 'warn', reason: `Another test (${exp.run_id}) is still live on this shop. Pick its winner to end it, and this test goes live automatically.`, input: { live_run: exp.run_id, arms: exp.arms.map((a) => a.variant_id) } });
+    return { state: 'waiting', waiting: 'other_live_test' };
+  }
   if (exp.run_id !== brief.run_id || exp.status === 'off') {
     exp = { run_id: brief.run_id, status: 'live', arms: Object.entries(split).map(([variant_id, weight]) => ({ variant_id, weight })), winner: null, updated_at: now() };
     writeExperiment(exp);

@@ -15,6 +15,8 @@ process.env.EXPERIMENT_FILE = path.join(tmp, 'experiment.json');
 const { advance, readExperiment } = await import('../index.js');
 const { acquireLock } = await import('../lock.js');
 let seq = 0;
+// Each test models a fresh shop: no live test left over from the previous one.
+test.beforeEach(() => fs.rmSync(process.env.EXPERIMENT_FILE, { force: true }));
 function setup(config = {}) {
   const id = `test-${++seq}`, dir = path.join(tmp, id);
   writeJson(dir, 'brief.json', { run_id: id, shop_url: 'http://127.0.0.1:4999', country: 'RO', language: 'ro', category: 'gifts', price_positioning: 'mid', known_competitors: [], created_at: now() });
@@ -181,4 +183,23 @@ test('result persisted before crash is logged before a resumed revision', async 
   const revision = entries.findIndex((e) => e.step === 'revise');
   assert.ok(result >= 0 && revision > result);
   unique(dir);
+});
+
+test('one live test per shop: a second go-live waits until the first ends', async () => {
+  const first = await ready({}, ['p1']); await advance(first);
+  const v1 = readLog(first).find((e) => e.decision === 'verified').variant_id;
+  approve(first, 'golive', [v1]); await advance(first);
+  assert.equal(readExperiment().run_id, path.basename(first));
+  const second = await ready({}, ['p1']); await advance(second);
+  const v2 = readLog(second).find((e) => e.decision === 'verified').variant_id;
+  approve(second, 'golive', [v2]);
+  assert.equal((await advance(second)).waiting, 'other_live_test');
+  assert.equal((await advance(second)).waiting, 'other_live_test');
+  assert.equal(readExperiment().run_id, path.basename(first), 'the first live test is untouched');
+  assert.equal(readLog(second).filter((e) => e.decision === 'wait_other_live_test').length, 1, 'logged once');
+  approve(first, 'winner', ['control']); await advance(first);
+  assert.equal(readExperiment().status, 'ended');
+  assert.equal((await advance(second)).waiting, 'winner');
+  assert.equal(readExperiment().run_id, path.basename(second), 'the second test went live after the first ended');
+  unique(second);
 });

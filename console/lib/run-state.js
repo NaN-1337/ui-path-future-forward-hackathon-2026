@@ -7,6 +7,7 @@ import { ROOT, SHOP_URL, PUBLIC_SHOP_URL } from '../../lib/env.js';
 import { RUNS_DIR, runDir, ensureDir, listRuns, rel } from '../../lib/paths.js';
 import { readJson, writeJson, validate, exists, now } from '../../lib/contracts.js';
 import { readLog } from '../../lib/log.js';
+import { shopForBrief, shopPaths, listShops } from '../../lib/shops.js';
 
 const EXPERIMENT_FILE = process.env.EXPERIMENT_FILE || path.join(ROOT, 'shop/data/experiment.json');
 export const PERSONAS_FILE = path.join(ROOT, 'agent/lab/personas.json');
@@ -37,9 +38,21 @@ export function readJsonCached(abs, fallback = null, transform = (x) => x) {
 }
 const readRunJson = (dir, relPath, fallback = null, transform) => readJsonCached(path.join(dir, relPath), fallback, transform);
 
-export function readExperiment() {
+/** The test shop a run targets (contracts/SHOP-PACKS.md). Poteca keeps the env defaults (tests override them). */
+export function runShop(runId) {
+  let brief = null;
+  try { brief = runId ? JSON.parse(fs.readFileSync(path.join(runDir(runId), 'brief.json'), 'utf8')) : null; } catch {}
+  const shop = shopForBrief(brief || {});
+  const p = shopPaths(shop);
+  return p.pack
+    ? { id: shop.id, name: shop.name, url: p.localUrl, publicUrl: p.publicUrl, experimentFile: p.experimentFile }
+    : { id: shop.id, name: shop.name, url: SHOP_URL, publicUrl: PUBLIC_SHOP_URL, experimentFile: EXPERIMENT_FILE };
+}
+export { listShops };
+
+export function readExperiment(runId) {
   const off = { run_id: null, status: 'off', arms: [], winner: null, updated_at: null };
-  return readJsonCached(EXPERIMENT_FILE, off) || off;
+  return readJsonCached(runShop(runId).experimentFile, off) || off;
 }
 
 // ---------- runner process ----------
@@ -560,7 +573,7 @@ export function getRunState(runId, { withFiles = true } = {}) {
   const labResults = Object.fromEntries(readDirJson(dir, 'lab', ['aa.json']).filter((r) => r.variant_id).map((r) => [r.variant_id, r]));
   const captures = readCaptures(dir);
   const phases = variantPhases({ log, approvals, patterns, variants, labResults });
-  const experiment = readExperiment();
+  const experiment = readExperiment(runId);
   const stages = computeStages({ runId, log, approvals, competitors, captures, patterns, aa, phases, pendingGate, runner, status, experiment });
   const cost = computeCost({ log, variants, labResults, aa });
 
@@ -594,8 +607,9 @@ export function getRunState(runId, { withFiles = true } = {}) {
     endedAt: ['done', 'stopped', 'error'].includes(status) ? last?.ts ?? null : null,
     experiment: experiment.run_id === runId ? experiment : null,
     files,
-    shopUrl: SHOP_URL,
-    publicShopUrl: PUBLIC_SHOP_URL,
+    shopUrl: runShop(runId).url,
+    publicShopUrl: runShop(runId).publicUrl,
+    shop: { id: runShop(runId).id, name: runShop(runId).name },
   };
 }
 /** Older name kept for callers outside the console. */
@@ -742,7 +756,7 @@ export function saveApproval(runId, gate, body) {
 
 // ---------- live results ----------
 export async function fetchShopResults(runId) {
-  const url = `${SHOP_URL.replace(/\/$/, '')}/api/results?run_id=${encodeURIComponent(runId)}`;
+  const url = `${runShop(runId).url.replace(/\/$/, '')}/api/results?run_id=${encodeURIComponent(runId)}`;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2500);

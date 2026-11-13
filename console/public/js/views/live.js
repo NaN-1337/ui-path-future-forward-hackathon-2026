@@ -89,7 +89,7 @@ export function renderLive(run, S) {
         ${run.pendingGate === 'winner' ? `<div class="live-summary__cta"><p>Seen enough? End the test and keep the version that works best.</p><button type="button" class="uip-cta btn-cta" data-action="open-gate" data-gate="winner">Pick winner</button></div>` : ''}
       </div>
       <div class="card qr-card">
-        <img src="/api/qr.svg" width="132" height="132" alt="QR code for ${esc(pub)}">
+        <img src="/api/qr.svg?run=${encodeURIComponent(run.run_id || run.brief?.run_id || "")}" width="132" height="132" alt="QR code for ${esc(pub)}">
         <div>
           <p class="h4">Try it from your phone</p>
           <p class="muted small">Scan to visit the shop. You get one of the live versions.</p>

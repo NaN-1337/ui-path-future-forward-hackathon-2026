@@ -16,6 +16,7 @@ import {
   saveApproval,
   resolveRunFile,
   fetchShopResults,
+  runShop,
   readExperiment,
   readPersonas,
   suggestRunId,
@@ -46,7 +47,7 @@ const runExists = (id) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(id) && fs.existsSync(
 /** Live results joined with the experiment's weights and kill-switch state. */
 async function liveResults(runId) {
   const results = await fetchShopResults(runId);
-  const exp = readExperiment();
+  const exp = readExperiment(runId);
   const arms = exp.run_id === runId ? exp.arms : [];
   return {
     ...results,
@@ -137,7 +138,8 @@ export function createApp() {
 
   // QR code for the public shop, generated locally.
   app.get('/api/qr.svg', async (req, res) => {
-    const svg = await QRCode.toString(PUBLIC_SHOP_URL, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#182126', light: '#ffffff' } });
+    const target = /^[a-z0-9][a-z0-9-]{0,63}$/.test(String(req.query.run || '')) ? runShop(String(req.query.run)).publicUrl : PUBLIC_SHOP_URL;
+    const svg = await QRCode.toString(target, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#182126', light: '#ffffff' } });
     res.type('image/svg+xml').send(svg);
   });
 
