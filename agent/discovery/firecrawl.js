@@ -1,0 +1,79 @@
+// Firecrawl over plain fetch (REST v2). One scrape = markdown + links + full-page screenshot.
+// The screenshot is downloaded immediately (Firecrawl URLs expire) into cacheDir('screenshots').
+// Deterministic outcomes (blocked, 404) are cached; transient ones (402/429/5xx, timeouts) throw and are not.
+import fs from 'node:fs';
+import path from 'node:path';
+import '../../lib/env.js';
+import { cached, cacheDir, hashKey } from '../../lib/cache.js';
+import { VIEWPORT, MAX_SHOT_HEIGHT, MAX_MARKDOWN, CONSENT_JS, countNet, politely, hostOf, detectBlock, clip } from './util.js';
+import { cropPng, pngInfo, isPng } from './png.js';
+
+const BASE = 'https://api.firecrawl.dev/v2';
+export const hasFirecrawl = () => Boolean(process.env.FIRECRAWL_API_KEY);
+const headers = () => ({ Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, 'content-type': 'application/json' });
+const VERSION = 1;
+
+const scrollActions = Array.from({ length: 4 }, () => [{ type: 'scroll', direction: 'down' }, { type: 'wait', milliseconds: 500 }]).flat();
+
+/**
+ * scrape(url, opts) -> { status: 'ok'|'blocked'|'failed', error?, title, markdown, links[], screenshot (file name in cache dir) | null, statusCode, captured_at, cache_key }
+ */
+export async function scrape(url, opts = {}) {
+  const input = { v: VERSION, url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT };
+  const cache_key = hashKey(input);
+  const value = await cached('firecrawl', input, async () => {
+    if (!hasFirecrawl()) throw new Error('FIRECRAWL_API_KEY not set');
+    await politely(hostOf(url));
+    countNet('firecrawl');
+    const body = {
+      url,
+      formats: ['markdown', 'links', { type: 'screenshot', fullPage: true, quality: 85, viewport: VIEWPORT }],
+      onlyMainContent: false, blockAds: true, waitFor: 1500, timeout: 60000,
+      actions: [{ type: 'wait', milliseconds: 800 }, { type: 'executeJavascript', script: CONSENT_JS }, { type: 'wait', milliseconds: 700 }, ...scrollActions],
+    };
+    const res = await fetch(`${BASE}/scrape`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+    const data = await res.json().catch(() => ({}));
+    const captured_at = new Date().toISOString();
+    if (res.status === 402 || res.status === 429 || res.status >= 500) throw new Error(`firecrawl ${res.status}: ${String(data.error || '').slice(0, 160)}`); // transient / ours: not cached
+    const d = data.data || {};
+    const statusCode = d.metadata?.statusCode ?? null;
+    if (!res.ok || data.success === false) {
+      const msg = String(data.error || `HTTP ${res.status}`).slice(0, 200);
+      // Firecrawl reports target-side refusals in the error text; those are deterministic, so cache them as outcomes.
+      if (/403|forbidden|blocked|captcha|denied|not supported|robots/i.test(msg)) return { status: 'blocked', error: `Firecrawl could not read the page: ${msg}`, statusCode, captured_at, title: '', markdown: '', links: [], screenshot: null };
+      throw new Error(`firecrawl ${res.status}: ${msg}`);
+    }
+    const markdown = clip(d.markdown || '', MAX_MARKDOWN);
+    const title = d.metadata?.title || '';
+    const block = detectBlock({ statusCode, text: d.markdown || '', title });
+    let screenshot = null;
+    if (d.screenshot) {
+      const img = await fetch(d.screenshot, { signal: AbortSignal.timeout(60000) });
+      const buf = Buffer.from(await img.arrayBuffer());
+      if (img.ok && isPng(buf)) {
+        const out = cropPng(buf, MAX_SHOT_HEIGHT);
+        screenshot = `fc-${cache_key}.png`;
+        fs.writeFileSync(path.join(cacheDir('screenshots'), screenshot), out);
+      }
+    }
+    if (block.blocked) return { status: 'blocked', error: block.reason, statusCode, captured_at, title, markdown, links: d.links || [], screenshot };
+    if (statusCode >= 400) return { status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}`, statusCode, captured_at, title, markdown, links: d.links || [], screenshot };
+    if (!screenshot) return { status: 'failed', error: 'Firecrawl returned no screenshot', statusCode, captured_at, title, markdown, links: d.links || [], screenshot: null };
+    return { status: 'ok', statusCode, captured_at, title, markdown, links: d.links || [], screenshot };
+  }, opts);
+  return { ...value, cache_key, size: value.screenshot ? pngInfo(fs.readFileSync(path.join(cacheDir('screenshots'), value.screenshot))) : null };
+}
+
+/** Firecrawl map: URLs on a site, optionally filtered by a search term. Used when home-page links reveal no category/product. */
+export async function map(url, search, opts = {}) {
+  const input = { v: VERSION, endpoint: 'map', url, search, limit: 100 };
+  return cached('firecrawl', input, async () => {
+    if (!hasFirecrawl()) throw new Error('FIRECRAWL_API_KEY not set');
+    await politely(hostOf(url));
+    countNet('firecrawl');
+    const res = await fetch(`${BASE}/map`, { method: 'POST', headers: headers(), body: JSON.stringify({ url, search, limit: 100 }), signal: AbortSignal.timeout(60000) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`firecrawl map ${res.status}: ${String(data.error || '').slice(0, 160)}`);
+    return { links: (data.links || []).map((l) => (typeof l === 'string' ? l : l.url)).filter(Boolean) };
+  }, opts);
+}

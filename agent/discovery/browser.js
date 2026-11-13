@@ -1,0 +1,95 @@
+// Local Playwright capture: the fallback for competitors and the only path for our own shop.
+// Same result shape as firecrawl.scrape(). Chromium libs load via lib/env.js (import it first).
+import fs from 'node:fs';
+import path from 'node:path';
+import '../../lib/env.js';
+import { cached, cacheDir, hashKey } from '../../lib/cache.js';
+import { VIEWPORT, MAX_SHOT_HEIGHT, MAX_MARKDOWN, CONSENT_JS, countNet, politely, hostOf, detectBlock, clip } from './util.js';
+import { pngInfo } from './png.js';
+
+const VERSION = 1;
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ab-research-bot';
+
+let browserPromise = null;
+async function getBrowser() {
+  if (!browserPromise) browserPromise = import('playwright').then((pw) => pw.chromium.launch({ headless: true }));
+  return browserPromise;
+}
+export async function closeBrowser() {
+  if (!browserPromise) return;
+  const b = await browserPromise.catch(() => null);
+  browserPromise = null;
+  await b?.close();
+}
+
+/**
+ * capture(url, { key?, addToCart?, refresh?, offline? }) -> same shape as firecrawl.scrape()
+ * key: stable cache identity (default the URL). Our own shop passes a key without host so replays survive a port change.
+ * addToCartFrom: a product URL; visit it, click add-to-cart (best effort), then capture `url` (the cart) in the same session.
+ */
+export async function capture(url, opts = {}) {
+  const input = { v: VERSION, key: opts.key || url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT, addToCart: Boolean(opts.addToCartFrom) };
+  const cache_key = hashKey(input);
+  const value = await cached('browser', input, async () => {
+    await politely(hostOf(url));
+    countNet('playwright');
+    const browser = await getBrowser();
+    const ctx = await browser.newContext({ viewport: VIEWPORT, userAgent: UA, locale: 'ro-RO', ignoreHTTPSErrors: false });
+    const page = await ctx.newPage();
+    const captured_at = new Date().toISOString();
+    try {
+      let statusCode = null;
+      let added = null;
+      if (opts.addToCartFrom) {
+        try { await page.goto(opts.addToCartFrom, { waitUntil: 'domcontentloaded', timeout: 30000 }); await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {}); await page.evaluate(CONSENT_JS).catch(() => {}); added = await tryAddToCart(page); } catch { added = false; }
+      }
+      try {
+        const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        statusCode = resp?.status() ?? null;
+      } catch (e) {
+        return { status: 'failed', error: `navigation failed: ${e.message.split('\n')[0].slice(0, 160)}`, statusCode, captured_at, title: '', markdown: '', links: [], screenshot: null };
+      }
+      await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+      let consent = await page.evaluate(CONSENT_JS).catch(() => 'none');
+      await page.waitForTimeout(400);
+      // Scroll through the page so lazy-loaded images render, then return to the top.
+      await page.evaluate(async (max) => {
+        const h = Math.min(document.documentElement.scrollHeight, max);
+        for (let y = 0; y < h; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 150)); }
+        window.scrollTo(0, 0);
+      }, MAX_SHOT_HEIGHT).catch(() => {});
+      if (consent === 'none') consent = await page.evaluate(CONSENT_JS).catch(() => 'none'); // banners that appear after scroll
+      await page.waitForTimeout(500);
+      const title = await page.title().catch(() => '');
+      const text = await page.evaluate(() => document.body?.innerText || '').catch(() => '');
+      const block = detectBlock({ statusCode, text, title });
+      const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.href)).catch(() => []);
+      const structure = await page.locator('body').ariaSnapshot({ timeout: 8000 }).catch(() => '');
+      const height = await page.evaluate(() => document.documentElement.scrollHeight).catch(() => VIEWPORT.height);
+      const buf = await page.screenshot({ fullPage: true, clip: { x: 0, y: 0, width: VIEWPORT.width, height: Math.max(200, Math.min(height, MAX_SHOT_HEIGHT)) }, timeout: 30000 }).catch(() => null);
+      let screenshot = null;
+      if (buf) { screenshot = `pw-${cache_key}.png`; fs.writeFileSync(path.join(cacheDir('screenshots'), screenshot), buf); }
+      const base = { statusCode, captured_at, title, markdown: clip(text), links, screenshot, structure: clip(structure), consent, added_to_cart: added };
+      if (block.blocked) return { ...base, status: 'blocked', error: block.reason };
+      if (statusCode >= 400) return { ...base, status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}` };
+      if (!buf) return { ...base, status: 'failed', error: 'screenshot failed' };
+      return { ...base, status: 'ok' };
+    } finally {
+      await ctx.close().catch(() => {});
+    }
+  }, opts);
+  return { ...value, cache_key, size: value.screenshot ? pngInfo(fs.readFileSync(path.join(cacheDir('screenshots'), value.screenshot))) : null };
+}
+
+async function tryAddToCart(page) {
+  const sel = ['#add-to-cart', 'button[name="add-to-cart"]', 'button.add-to-cart', '[data-action="add-to-cart"]', 'button:has-text("Adaugă în coș")', 'button:has-text("Add to cart")'];
+  for (const s of sel) {
+    const el = page.locator(s).first();
+    if (await el.count().catch(() => 0)) {
+      await el.click({ timeout: 4000 }).catch(() => {});
+      await page.waitForTimeout(800);
+      return true;
+    }
+  }
+  return false;
+}
