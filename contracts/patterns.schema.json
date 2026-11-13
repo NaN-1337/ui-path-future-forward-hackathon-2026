@@ -231,7 +231,9 @@
                   "proposed_only",
                   "dropped",
                   "inconclusive",
+                  "promoted_not_live",
                   "lost_live",
+                  "beat_control_not_picked",
                   "won_live",
                   "adopted"
                 ]

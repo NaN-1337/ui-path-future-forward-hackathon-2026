@@ -84,7 +84,9 @@ export const STRENGTH_COPY = {
 export const OUTCOME_COPY = {
   adopted: { label: 'Adopted', tone: 'people' },
   won_live: { label: 'Won live', tone: 'done' },
+  beat_control_not_picked: { label: 'Beat current shop, not picked', tone: 'done' },
   lost_live: { label: 'Lost live', tone: 'fail' },
+  promoted_not_live: { label: 'Promoted, not sent live', tone: 'done' },
   inconclusive: { label: 'Inconclusive', tone: 'warn' },
   dropped: { label: 'Dropped', tone: 'fail' },
   proposed_only: { label: 'Suggested only', tone: 'neutral' },

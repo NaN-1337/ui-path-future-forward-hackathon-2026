@@ -8,7 +8,9 @@ export const historyBranchUrl = (shopId) => `${HISTORY_REPO}/tree/history/${enco
 export const OUTCOMES = {
   adopted: { label: 'Adopted', tone: 'people', order: 0 },
   won_live: { label: 'Won live', tone: 'done', order: 1 },
+  beat_control_not_picked: { label: 'Beat current shop, not picked', tone: 'done', order: 2 },
   lost_live: { label: 'Lost live', tone: 'fail', order: 2 },
+  promoted_not_live: { label: 'Promoted, not sent live', tone: 'done', order: 3 },
   inconclusive: { label: 'Inconclusive', tone: 'warn', order: 3 },
   dropped: { label: 'Dropped', tone: 'fail', order: 4 },
   proposed_only: { label: 'Suggested only', tone: 'neutral', order: 5 },
