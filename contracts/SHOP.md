@@ -42,3 +42,8 @@ Registry: the shop discovers variants by scanning `shop/variants/*/variant.json`
 - No `?variant=` or `track=` in variant links (they would push live visitors into preview mode).
 - "Free" only for shipping above `free_shipping_threshold`; no free returns, discounts, stock, reviews, urgency or guarantees unless facts.json adds keys for them (`reviews`/`review_count`/`rating`, `stock`, `free_returns`, `discounts`).
 - Dot-directories in the variants dir are ignored (builder staging).
+
+## Formatted placeholders and test traffic (engine, all shops)
+- Raw values stay as before ({{product.price}} etc.). Romanian-formatted versions (no currency suffix): `{{product.price_fmt}}`, `{{product.sale_price_fmt}}`, `{{shop.free_shipping_threshold_fmt}}` (27,90 / 1.196), `{{product.rating_fmt}}`, `{{shop.store_rating.rating_fmt}}` (4,7). `{{product.discount_label}}` / `{{product.discount_ends_label}}` from the matching facts.discounts entry. Prefer the `_fmt` forms in visible text.
+- Cart and checkout apply facts.discounts.
+- Requests with cookie `ab_internal=1` (our automated tests) are tracked with `internal=1` and excluded from /api/results and the dashboard unless `?include_internal=1`.

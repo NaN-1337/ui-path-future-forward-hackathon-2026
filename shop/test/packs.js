@@ -29,7 +29,7 @@ const demoCatalog=JSON.parse(fs.readFileSync(path.join(fixture,'catalog.json')))
 const basePage={page:'product',product:demoCatalog.products[0],catalog:demoCatalog,identity:demoShop,builtins:[],variantId:'control',cart:[]};
 assert.equal(render({...basePage,facts:{}}),render({...basePage,facts:{reviews:{lamp:{rating:4.7,count:32}},stock:{lamp:7},discounts:[{percent:15,products:'all'}]}}),'Base templates must not reveal conversion facts without a builtin');
 const browser=await chromium.launch({headless:true});
-let port=4394;
+let port=4500;
 async function runPack(pack,layout,demo=false) {
  const currentPort=port++,base=`http://localhost:${currentPort}`;
  const runtime=path.join(temp,'runtime-'+currentPort);fs.mkdirSync(runtime);
@@ -97,6 +97,11 @@ async function runPack(pack,layout,demo=false) {
     await page.goto(base+url+'?variant=control');await page.waitForLoadState('networkidle');await page.evaluate(()=>document.fonts.ready);
     for(const slot of ['global.top','global.header_after','global.body_end',...({home:['home.hero_after','home.grid_before'],category:['category.grid_before'],product:['product.price_after','product.atc_after'],cart:['cart.summary_after']}[name])])assert.equal(await page.locator(`[data-slot="${slot}"]`).count(),1);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${shop.id} ${layout} ${device} ${name} overflow`);
+    if(name==='cart') {
+     const styles=await page.locator('.cart-item button').first().evaluate(el=>({background:getComputedStyle(el).backgroundColor,accent:getComputedStyle(document.documentElement).getPropertyValue('--accent'),height:el.getBoundingClientRect().height}));
+     assert.ok(styles.height>=44,`${shop.id} cart controls have usable targets`);
+     assert.notEqual(styles.background,'rgba(0, 0, 0, 0)');assert.ok(styles.accent.trim());
+    }
     const broken=await page.locator('img').evaluateAll(async imgs=>{
      imgs.forEach(i=>{i.loading='eager';});
      await Promise.all(imgs.map(i=>i.decode().catch(()=>{})));

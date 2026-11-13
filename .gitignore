@@ -16,3 +16,4 @@ shops/*/runtime/
 .publish/
 shop/test/shots/packs/
 shops/*/shots/
+shop/test/shots/pack-review/

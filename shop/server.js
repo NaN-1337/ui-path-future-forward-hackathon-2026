@@ -24,6 +24,10 @@ if(packRoot) {
 }
 const db = new DatabaseSync(dbFile);
 db.exec(`PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, ts TEXT, visitor_id TEXT, variant TEXT, type TEXT CHECK(type IN ('view','add_to_cart','checkout')), path TEXT, run_id TEXT); CREATE INDEX IF NOT EXISTS events_run ON events(run_id, variant, visitor_id); CREATE TABLE IF NOT EXISTS errors(id INTEGER PRIMARY KEY, ts TEXT, visitor_id TEXT, variant TEXT, path TEXT, run_id TEXT, message TEXT);`);
+// Existing databases retain the event type CHECK and historical rows default to external.
+for(const table of ['events','errors']) {
+  if(!db.prepare(`PRAGMA table_info(${table})`).all().some(c=>c.name==='internal')) db.exec(`ALTER TABLE ${table} ADD COLUMN internal INTEGER DEFAULT 0`);
+}
 app.disable('x-powered-by');
 app.use(express.json({limit:'20kb'}));
 app.use(express.urlencoded({extended:false,limit:'20kb'}));
@@ -88,7 +92,7 @@ function context(req,res,next) {
 }
 function log(req,type,eventPath=req.path) {
   if(!req.track) return;
-  db.prepare('INSERT INTO events(ts,visitor_id,variant,type,path,run_id) VALUES(?,?,?,?,?,?)').run(new Date().toISOString(),req.visitorId,req.variantId,type,eventPath,req.exp.run_id);
+  db.prepare('INSERT INTO events(ts,visitor_id,variant,type,path,run_id,internal) VALUES(?,?,?,?,?,?,?)').run(new Date().toISOString(),req.visitorId,req.variantId,type,eventPath,req.exp.run_id,req.jar.ab_internal==='1'?1:0);
 }
 app.get('/healthz',(req,res)=>res.json({ok:true,variants:['control',...registry().keys()]}));
 app.get('/variant-assets/:id/:file',(req,res)=>{
@@ -114,15 +118,16 @@ app.post('/api/event',context,(req,res)=>{
   log(req,req.body.type,typeof req.body.path==='string'?req.body.path.slice(0,300):req.path);
   res.json({ok:true,tracked:req.track,variant:req.variantId,cart_count:req.cart.reduce((s,i)=>s+i.qty,0)});
 });
-function errorStats(exp,variant) {
+function errorStats(exp,variant,includeInternal=true) {
   const since=new Date(Date.now()-300000).toISOString();
-  const visitors=db.prepare("SELECT COUNT(DISTINCT visitor_id) AS n FROM events WHERE run_id IS ? AND variant=? AND type='view' AND ts>=?").get(exp.run_id,variant,since).n;
-  const errors=db.prepare('SELECT COUNT(DISTINCT visitor_id) AS n FROM errors WHERE run_id IS ? AND variant=? AND ts>=?').get(exp.run_id,variant,since).n;
+  const filter=includeInternal?'':' AND internal=0';
+  const visitors=db.prepare(`SELECT COUNT(DISTINCT visitor_id) AS n FROM events WHERE run_id IS ? AND variant=? AND type='view' AND ts>=?${filter}`).get(exp.run_id,variant,since).n;
+  const errors=db.prepare(`SELECT COUNT(DISTINCT visitor_id) AS n FROM errors WHERE run_id IS ? AND variant=? AND ts>=?${filter}`).get(exp.run_id,variant,since).n;
   return {visitors,errors,rate:visitors?errors/visitors:0};
 }
 app.post('/api/error',context,(req,res)=>{
   if(!req.track) return res.json({ok:true,tracked:false});
-  db.prepare('INSERT INTO errors(ts,visitor_id,variant,path,run_id,message) VALUES(?,?,?,?,?,?)').run(new Date().toISOString(),req.visitorId,req.variantId,String(req.body.path||'/').slice(0,300),req.exp.run_id,String(req.body.message||'Client error').slice(0,1000));
+  db.prepare('INSERT INTO errors(ts,visitor_id,variant,path,run_id,message,internal) VALUES(?,?,?,?,?,?,?)').run(new Date().toISOString(),req.visitorId,req.variantId,String(req.body.path||'/').slice(0,300),req.exp.run_id,String(req.body.message||'Client error').slice(0,1000),req.jar.ab_internal==='1'?1:0);
   const stats=errorStats(req.exp,req.variantId), baseline=errorStats(req.exp,'control');
   if(req.variantId!=='control'&&stats.visitors>=5&&stats.errors>=3&&stats.rate>=0.3&&stats.rate>=baseline.rate+0.2) {
     const exp=experiment();
@@ -138,11 +143,12 @@ app.post('/api/error',context,(req,res)=>{
   }
   res.json({ok:true});
 });
-function results(runId) {
+function results(runId,includeInternal=false) {
   const exp=experiment();
-  const where=runId!==undefined?' WHERE run_id IS ?':'';
+  const conditions=[...(runId!==undefined?['run_id IS ?']:[]),...(!includeInternal?['internal=0']:[])];
+  const filter=conditions.length?' WHERE '+conditions.join(' AND '):'';
   const args=runId!==undefined?[runId]:[];
-  const rows=db.prepare(`SELECT variant,COUNT(DISTINCT visitor_id) visitors,SUM(type='view') views,COUNT(DISTINCT CASE WHEN type='add_to_cart' THEN visitor_id END) add_to_cart,COUNT(DISTINCT CASE WHEN type='checkout' THEN visitor_id END) checkout FROM events${where} GROUP BY variant`).all(...args);
+  const rows=db.prepare(`SELECT variant,COUNT(DISTINCT visitor_id) visitors,SUM(type='view') views,COUNT(DISTINCT CASE WHEN type='add_to_cart' THEN visitor_id END) add_to_cart,COUNT(DISTINCT CASE WHEN type='checkout' THEN visitor_id END) checkout FROM events${filter} GROUP BY variant`).all(...args);
   const ids=new Set(['control',...(runId===undefined||runId===exp.run_id?exp.arms.map(a=>a.variant_id):[]),...rows.map(r=>r.variant)]);
   return {arms:[...ids].map(id=>{
     const row=rows.find(r=>r.variant===id)||{visitors:0,views:0,add_to_cart:0,checkout:0};
@@ -150,7 +156,7 @@ function results(runId) {
     return {variant_id:id,visitors:row.visitors,views:row.views,add_to_cart:row.add_to_cart,checkout:row.checkout,rate:ci.rate,ci_low:ci.low,ci_high:ci.high};
   }),metric:'add_to_cart',updated_at:new Date().toISOString()};
 }
-app.get('/api/results',(req,res)=>res.json(results(typeof req.query.run_id==='string'?req.query.run_id:undefined)));
+app.get('/api/results',(req,res)=>res.json(results(typeof req.query.run_id==='string'?req.query.run_id:undefined,req.query.include_internal==='1')));
 app.get('/dashboard',async(req,res,next)=>{
   try {
     const exp=experiment(), data=results(typeof req.query.run_id==='string'?req.query.run_id:exp.run_id??undefined);
@@ -162,7 +168,7 @@ app.get('/dashboard',async(req,res,next)=>{
       return `${e(a.variant_id)}: ${delta>0&&a.visitors&&control.visitors?Math.ceil(2*(1.96+0.84)**2*p*(1-p)/delta**2).toLocaleString('ro-RO')+' vizitatori / braț':'mai multe date necesare (rate egale sau fără vizitatori)'}`;
     });
     const brand=identity?.name||'Poteca';
-    res.send(`<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="5"><title>Rezultate live | ${e(brand)}</title><link rel="stylesheet" href="/style.css"></head><body><main class="dashboard"><a href="/">${e(brand)}</a><h1>Experiment live</h1><p>Run: ${e(exp.run_id||'—')} · ${e(exp.status)} · Actualizare la 5 secunde</p><div class="dashboard-layout"><section><div class="table-scroll"><table><thead><tr><th>Braț</th><th>Vizitatori</th><th>Vizualizări</th><th>Adăugări în coș</th><th>Checkout</th><th>Rată / IC 95%</th><th>Stare</th></tr></thead><tbody>${data.arms.map(a=>`<tr><td>${e(a.variant_id)}</td><td>${a.visitors}</td><td>${a.views}</td><td>${a.add_to_cart}</td><td>${a.checkout}</td><td>${pct(a.rate)} (${pct(a.ci_low)}–${pct(a.ci_high)})<div class="ci-bar"><span style="left:${a.ci_low*100}%;width:${(a.ci_high-a.ci_low)*100}%"></span><b style="left:${a.rate*100}%"></b></div></td><td>${exp.arms.find(arm=>arm.variant_id===a.variant_id)?.paused?'Pauzat · erori':'Activ'}</td></tr>`).join('')}</tbody></table></div><p>Adăugări și checkout: vizitatori unici. Interval Wilson 95%.</p><h2>Estimare de trafic</h2><p>${estimates.join('<br>')||'Așteptăm un braț variantă.'}</p><p>Estimare orientativă la ratele observate: test bilateral, α=0,05, putere 80%. Nu este o declarație de semnificație.</p><h2>Protecție la erori</h2><p>Fereastră: 5 minute. Pauză automată de la 5 vizitatori, minimum 3 cu erori, rată ≥30% și cu 20 puncte procentuale peste control.</p>${exp.arms.map(a=>{const s=errorStats(exp,a.variant_id);return `<p>${e(a.variant_id)}: ${s.errors}/${s.visitors} vizitatori cu erori${a.paused?' · Pauzat':''}</p>`;}).join('')}</section><aside><img width="220" height="220" src="${qr}" alt="Cod QR pentru magazin"><p>Scanează și vizitează magazinul</p><a href="${e(process.env.PUBLIC_SHOP_URL||'/')}">Deschide magazinul</a></aside></div></main></body></html>`);
+    res.send(`<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="5"><title>Rezultate live | ${e(brand)}</title><link rel="stylesheet" href="/style.css"></head><body><main class="dashboard"><a href="/">${e(brand)}</a><h1>Experiment live</h1><p>Run: ${e(exp.run_id||'—')} · ${e(exp.status)} · Actualizare la 5 secunde</p><div class="dashboard-layout"><section><div class="table-scroll"><table><thead><tr><th>Braț</th><th>Vizitatori</th><th>Vizualizări</th><th>Adăugări în coș</th><th>Checkout</th><th>Rată / IC 95%</th><th>Stare</th></tr></thead><tbody>${data.arms.map(a=>`<tr><td>${e(a.variant_id)}</td><td>${a.visitors}</td><td>${a.views}</td><td>${a.add_to_cart}</td><td>${a.checkout}</td><td>${pct(a.rate)} (${pct(a.ci_low)}–${pct(a.ci_high)})<div class="ci-bar"><span style="left:${a.ci_low*100}%;width:${(a.ci_high-a.ci_low)*100}%"></span><b style="left:${a.rate*100}%"></b></div></td><td>${exp.arms.find(arm=>arm.variant_id===a.variant_id)?.paused?'Pauzat · erori':'Activ'}</td></tr>`).join('')}</tbody></table></div><p>Adăugări și checkout: vizitatori unici. Interval Wilson 95%.</p><h2>Estimare de trafic</h2><p>${estimates.join('<br>')||'Așteptăm un braț variantă.'}</p><p>Estimare orientativă la ratele observate: test bilateral, α=0,05, putere 80%. Nu este o declarație de semnificație.</p><h2>Protecție la erori</h2><p>Fereastră: 5 minute. Pauză automată de la 5 vizitatori, minimum 3 cu erori, rată ≥30% și cu 20 puncte procentuale peste control.</p>${exp.arms.map(a=>{const s=errorStats(exp,a.variant_id,false);return `<p>${e(a.variant_id)}: ${s.errors}/${s.visitors} vizitatori cu erori${a.paused?' · Pauzat':''}</p>`;}).join('')}</section><aside><img width="220" height="220" src="${qr}" alt="Cod QR pentru magazin"><p>Scanează și vizitează magazinul</p><a href="${e(process.env.PUBLIC_SHOP_URL||'/')}">Deschide magazinul</a></aside></div></main></body></html>`);
   } catch(err) { next(err); }
 });
 app.post('/cart',context,(req,res)=>{
@@ -193,5 +199,5 @@ app.get('/p/:slug',context,page('product'));
 app.get('/cart',context,page('cart'));
 app.get('/checkout',context,page('checkout'));
 app.use((err,req,res,next)=>{console.error('Shop request failed:',err.message);res.status(500).json({error:'Shop request failed'});});
-const server=app.listen(Number(process.env.SHOP_PORT||3000),()=>console.log(`Poteca shop listening on ${process.env.SHOP_PORT||3000}`));
+const server=app.listen(Number(process.env.SHOP_PORT||3000),()=>console.log(`${identity?.name||'Poteca'} shop listening on ${process.env.SHOP_PORT||3000}`));
 for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>server.close(()=>{db.close();process.exit(0);}));

@@ -22,7 +22,7 @@ export function fontCss() {
     const files=fs.readdirSync(folder).filter(f=>/\.(woff2?|ttf|otf)$/i.test(f)&&norm(f).startsWith(norm(name)));
     return files.map(f=>{
       const weight=f.match(/(?:^|[-_])(100|200|300|400|500|600|700|800|900)(?:[-_.]|$)/)?.[1]||(/bold/i.test(f)?'700':'400');
-      return `@font-face{font-family:${JSON.stringify(name)};src:url(${JSON.stringify('/static/fonts/'+encodeURIComponent(f))});font-weight:${/wght|variable/i.test(f)?'100 900':weight};font-style:${/italic/i.test(f)?'italic':'normal'};font-display:swap}`;
+      return `@font-face{font-family:${JSON.stringify(name)};src:url(${JSON.stringify('/static/fonts/'+encodeURIComponent(f))});font-weight:${(files.length===1||/wght|variable/i.test(f))?'100 900':weight};font-style:${/italic/i.test(f)?'italic':'normal'};font-display:swap}`;
     }).join('');
   }).join('');
 }

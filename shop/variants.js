@@ -1,3 +1,12 @@
+// Formatted placeholders (no currency suffix): {{product.price_fmt}},
+// {{product.sale_price_fmt}}, {{shop.free_shipping_threshold_fmt}} use Romanian
+// money numbers (27,90 / 1.196); {{product.rating_fmt}} and
+// {{shop.store_rating.rating_fmt}} use Romanian ratings (4,7).
+// {{product.discount_label}} / {{product.discount_ends_label}} come from the
+// first matching facts.discounts entry's label / ends_label. Missing facts are empty.
+// Raw {{product.price}}, {{product.sale_price}}, {{product.rating}} and shop facts
+// retain their original numeric values for variant scripts.
+import {discountFor,unitPrice,numberRo} from './pricing.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,10 +47,10 @@ export function registry(builtin = false) {
 export const escape = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function fill(snippet, facts, product) {
   const review=facts.reviews?.[product?.slug];
-  const discount=product && facts.discounts?.find(d=>d.products==='all'||d.products?.includes(product.slug));
-  const p=product?{...product,rating:review?.rating??'',review_count:review?.count??'',stock:facts.stock?.[product.slug]??'',discount_percent:discount?.percent??'',sale_price:discount?Math.round(product.price*(1-discount.percent/100)*100)/100:''}:undefined;
+  const discount=discountFor(facts,product);
+  const p=product?{...product,rating:review?.rating??'',review_count:review?.count??'',stock:facts.stock?.[product.slug]??'',discount_percent:discount?.percent??'',sale_price:discount?unitPrice(facts,product):'',price_fmt:numberRo(product.price),sale_price_fmt:discount?numberRo(unitPrice(facts,product)):'',rating_fmt:review?.rating==null?'':Number(review.rating).toLocaleString('ro-RO'),discount_label:discount?.label??'',discount_ends_label:discount?.ends_label??''}:undefined;
   return snippet.replace(/{{\s*(shop|product)\.([\w.-]+)\s*}}/g, (_,source,field)=>{
-    let value=source==='shop'?facts:p;
+    let value=source==='shop'?{...facts,free_shipping_threshold_fmt:facts.free_shipping_threshold==null?'':numberRo(facts.free_shipping_threshold),store_rating:{...facts.store_rating,rating_fmt:facts.store_rating?.rating==null?'':Number(facts.store_rating.rating).toLocaleString('ro-RO')}}:p;
     for(const key of field.split('.')) value=value!=null&&Object.hasOwn(Object(value),key)?value[key]:undefined;
     return escape(value);
   });
