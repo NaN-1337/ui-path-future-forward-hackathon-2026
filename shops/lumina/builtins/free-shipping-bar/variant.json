@@ -1,0 +1,1 @@
+{ "id": "free-shipping-bar", "pattern_id": "builtin-free-shipping-bar", "pattern_type": "banner", "title": "Bară de anunț: transport gratuit peste prag", "slots": { "global.top": "bar.html" }, "css": "style.css" }

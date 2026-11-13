@@ -1,0 +1,1 @@
+{ "id": "delivery-assembly", "pattern_id": "builtin-delivery-assembly", "pattern_type": "benefits", "title": "Beneficii: livrare programată, montaj inclus, retur (pe home și pe pagina produsului)", "slots": { "home.hero_after": "home.html", "product.atc_after": "product.html" }, "css": "style.css" }

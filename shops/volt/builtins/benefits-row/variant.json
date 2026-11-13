@@ -1,0 +1,1 @@
+{ "id": "benefits-row", "pattern_id": "builtin-benefits-row", "pattern_type": "benefits", "title": "Rând de beneficii: garanție, livrare, retur, transport gratuit", "slots": { "global.header_after": "benefits.html" }, "css": "style.css" }

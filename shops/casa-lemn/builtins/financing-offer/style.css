@@ -1,0 +1,6 @@
+/* Casa Lemn builtin: financing offer framing (facts.financing). */
+.cl-fin { margin: 2px 0 18px; padding: 12px 14px; border-left: 3px solid var(--wood, #a0673a); background: var(--surface, #fbf8f3); color: var(--ink, #2a2621); }
+.cl-fin p { margin: 0; }
+.cl-fin__main { font-size: 16px; }
+.cl-fin__note { margin-top: 4px !important; font-size: 13px; color: var(--muted, #6e655a); }
+.cl-fin--cart { margin: 16px 0 0; font-size: 14px; line-height: 1.5; }

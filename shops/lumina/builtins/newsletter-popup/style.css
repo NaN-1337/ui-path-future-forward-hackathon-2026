@@ -1,0 +1,24 @@
+/* Lumina builtin: newsletter popup. Opens on load without animation (deterministic for screenshots). */
+.lm-nl { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; }
+.lm-nl[hidden] { display: none; }
+.lm-nl__backdrop { position: absolute; inset: 0; background: rgba(43, 32, 36, .48); }
+.lm-nl__card { position: relative; display: grid; grid-template-columns: 300px minmax(0, 1fr); width: min(720px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--surface, #fff); color: var(--ink, #2b2024); border-radius: var(--radius, 2px); box-shadow: 0 24px 60px rgba(43, 32, 36, .25); }
+.lm-nl__img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 380px; }
+.lm-nl__body { padding: 40px 36px 28px; display: flex; flex-direction: column; gap: 12px; }
+.lm-nl__eyebrow { margin: 0; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent, #8c4a5a); }
+.lm-nl__body h2 { margin: 0; font-family: var(--font-heading, Georgia, serif); font-weight: 600; font-size: 34px; line-height: 1.1; }
+.lm-nl__text, .lm-nl__done { margin: 0; color: var(--muted, #7e6e6a); line-height: 1.55; font-size: 15px; }
+.lm-nl__done { color: var(--ink, #2b2024); font-weight: 500; }
+.lm-nl__form { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.lm-nl__label { font-size: 13px; color: var(--muted, #7e6e6a); }
+.lm-nl__form input { font: inherit; padding: 12px 14px; border: 1px solid var(--line, #eadfd8); border-radius: var(--radius, 2px); background: var(--bg, #fbf7f3); color: inherit; min-width: 0; }
+.lm-nl__form button { font: inherit; font-weight: 500; letter-spacing: .04em; padding: 13px 16px; border: 0; border-radius: var(--radius, 2px); background: var(--accent, #8c4a5a); color: var(--accent-ink, #fff); cursor: pointer; }
+.lm-nl__skip { align-self: flex-start; font: inherit; font-size: 14px; background: none; border: 0; padding: 4px 0; color: var(--ink, #2b2024); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lm-nl__fine { margin: 4px 0 0; font-size: 12px; color: var(--muted, #7e6e6a); }
+.lm-nl__x { position: absolute; top: 8px; right: 10px; width: 36px; height: 36px; border: 0; background: rgba(255, 255, 255, .85); border-radius: 50%; font-size: 24px; line-height: 1; color: var(--ink, #2b2024); cursor: pointer; z-index: 1; }
+@media (max-width: 640px) {
+  .lm-nl__card { grid-template-columns: 1fr; }
+  .lm-nl__img { min-height: 0; height: 150px; }
+  .lm-nl__body { padding: 22px 20px 18px; gap: 10px; }
+  .lm-nl__body h2 { font-size: 27px; }
+}

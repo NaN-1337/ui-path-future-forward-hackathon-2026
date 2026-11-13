@@ -1,0 +1,1 @@
+{ "id": "discount-badges", "pattern_id": "builtin-discount-badges", "pattern_type": "catalogue_highlight", "title": "Etichete de reducere pe cardurile de produs și preț redus pe pagina produsului", "slots": { "category.card_badge": "badge.html", "product.price_after": "price.html" }, "css": "style.css", "js": "script.js" }

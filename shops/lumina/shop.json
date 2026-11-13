@@ -1,0 +1,27 @@
+{
+  "id": "lumina",
+  "name": "Lumina",
+  "tagline": "Îngrijire atentă pentru ten, corp și ritualul de seară.",
+  "vertical": "beauty & skincare",
+  "language": "ro",
+  "country": "RO",
+  "currency": "RON",
+  "price_positioning": "premium",
+  "theme": {
+    "palette": { "bg": "#FBF7F3", "surface": "#FFFFFF", "ink": "#2B2024", "muted": "#7E6E6A", "accent": "#8C4A5A", "accent_ink": "#FFFFFF", "line": "#EADFD8" },
+    "font_heading": "Cormorant Garamond",
+    "font_body": "Jost",
+    "radius": 2,
+    "layout": "boutique"
+  },
+  "hero": {
+    "title": "Tenul tău, în cea mai bună lumină.",
+    "text": "Formule scurte, ingrediente alese cu rost și texturi pe care abia aștepți să le aplici, dimineața și seara.",
+    "image": "images/hero.webp",
+    "cta": "Descoperă îngrijirea tenului"
+  },
+  "brief": {
+    "category": "cosmetice premium și îngrijirea tenului",
+    "known_competitors": ["https://www.esteto.ro/", "https://www.makeup.ro/", "https://www.notino.ro/"]
+  }
+}

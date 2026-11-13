@@ -1,0 +1,1 @@
+{ "id": "hero-carousel", "pattern_id": "builtin-hero-carousel", "pattern_type": "carousel", "title": "Carusel de promoții sub hero (3 slide-uri, navigare cu săgeți și puncte)", "slots": { "home.hero_after": "carousel.html" }, "css": "style.css", "js": "script.js" }

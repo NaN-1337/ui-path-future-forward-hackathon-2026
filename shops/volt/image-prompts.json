@@ -1,0 +1,139 @@
+{
+  "model": "google/gemini-3.1-flash-lite-image",
+  "style": "Clean consumer-electronics e-commerce product photography, bright studio light, seamless cool light-grey background with a soft floor shadow, crisp reflections, photorealistic, high detail. Generic unbranded devices: no text, no letters, no logos, no brand marks, screens show only abstract colour gradients.",
+  "images": [
+    {
+      "file": "images/hero.webp",
+      "aspect": "4:3",
+      "width": 1200,
+      "height": 900,
+      "prompt": "Hero composition of modern gadgets floating in mid-air: a generic Android smartphone with a small centered punch-hole camera and a blue gradient screen, black wireless over-ear headphones, a round smartwatch and wireless earbuds with their case, against a gradient from electric blue to light grey, subtle glow. Absolutely no numbers, annotations or labels in the image."
+    },
+    {
+      "file": "images/slide-black-friday.webp",
+      "aspect": "16:9",
+      "width": 1200,
+      "height": 520,
+      "prompt": "Dark moody product banner photo: a smartphone, a smartwatch and over-ear headphones arranged on the right side on a matte black surface with dramatic electric-blue and warm yellow rim lights; empty dark space on the left half."
+    },
+    {
+      "file": "images/slide-audio.webp",
+      "aspect": "16:9",
+      "width": 1200,
+      "height": 520,
+      "prompt": "Lifestyle banner photo of beige wireless over-ear headphones and a small green portable speaker on a light oak desk next to a window, bright airy light, objects on the right side, empty soft background on the left half."
+    },
+    {
+      "file": "images/slide-casa-smart.webp",
+      "aspect": "16:9",
+      "width": 1200,
+      "height": 520,
+      "prompt": "Cosy modern living room in the evening lit by a smart bulb glowing soft purple and warm white, a small white security camera on a shelf, objects on the right side, calm empty wall on the left half."
+    },
+    {
+      "file": "images/cat-telefoane.webp",
+      "aspect": "4:3",
+      "width": 800,
+      "height": 600,
+      "prompt": "Three generic Android smartphones with a small centered punch-hole camera and flat edges, in graphite, ice blue and sage green, standing upright side by side, screens with abstract gradients, a round smartwatch lying in front."
+    },
+    {
+      "file": "images/cat-audio.webp",
+      "aspect": "4:3",
+      "width": 800,
+      "height": 600,
+      "prompt": "Audio gear group shot: over-ear headphones, an earbuds charging case open with earbuds, and a compact cube speaker."
+    },
+    {
+      "file": "images/cat-casa-smart.webp",
+      "aspect": "4:3",
+      "width": 800,
+      "height": 600,
+      "prompt": "Smart home accessories group shot: a smart LED bulb glowing softly, a small round white indoor security camera, a compact white wall charger and a black power bank."
+    },
+    {
+      "file": "images/nova-x5.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single graphite smartphone with thin bezels shown front and back side by side, front screen with an abstract blue-violet gradient wallpaper, triple camera module on the back, centered."
+    },
+    {
+      "file": "images/nova-x5-pro.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single premium black titanium smartphone with a large square camera bump with three lenses, shown at a three-quarter angle with the back facing camera, centered."
+    },
+    {
+      "file": "images/tableta-pagina-11.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single space-grey 11-inch tablet standing on a slim folding stand, screen showing an abstract teal gradient, centered."
+    },
+    {
+      "file": "images/ceas-orbit-44.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single round smartwatch with a black aluminium case and black silicone strap, watch face showing abstract colourful rings without numbers, centered at a slight angle."
+    },
+    {
+      "file": "images/casti-arc-anc.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single pair of beige over-ear noise cancelling headphones with soft cushions, three-quarter view, centered."
+    },
+    {
+      "file": "images/puls-buds.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single white true wireless earbuds charging case, lid open, with the two white earbuds lying in front of it, centered."
+    },
+    {
+      "file": "images/boxa-cub.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single compact cube-shaped portable bluetooth speaker covered in pine-green fabric with a short textile strap, centered."
+    },
+    {
+      "file": "images/soundbar-linia.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A long slim black soundbar lying horizontally in front of a matching black subwoofer box, centered."
+    },
+    {
+      "file": "images/bec-smart-e27.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single smart LED light bulb with an E27 screw base, glowing with a soft gradient of magenta and cyan light, centered."
+    },
+    {
+      "file": "images/camera-wifi-2k.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single small white indoor pan-tilt security camera with a round black lens dome on a white base, centered."
+    },
+    {
+      "file": "images/incarcator-gan-65.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single compact white wall charger with foldable prongs and three ports on its side, with a white braided USB-C cable coiled beside it, centered."
+    },
+    {
+      "file": "images/baterie-externa-20k.webp",
+      "aspect": "1:1",
+      "width": 800,
+      "height": 800,
+      "prompt": "A single slim matte black power bank with a small glowing digital percentage display showing only abstract bars, a USB-C cable beside it, centered."
+    }
+  ]
+}

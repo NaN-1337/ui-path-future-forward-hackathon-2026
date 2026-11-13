@@ -74,3 +74,9 @@ A builtin is rendered for **every** visitor and arm, including `control`, before
 ## Popups and automated checks (cookie `ab_popups=off`)
 Builtin popups/takeover overlays must not render (or must hide themselves immediately, before first paint where possible) when the request carries the cookie `ab_popups=off`. Real visitors never have it. The builder's smoke/visibility/mobile checks and the lab's screenshots set it so a shop's own popup does not cover the page being evaluated; the discovery self-capture does NOT set it, so the self-audit still sees the popup. Variant popups (built by the builder) ignore this cookie.
 The engine should implement it server-side for any builtin whose `pattern_type` is `popup` or `takeover` and that sits in `global.body_end` (skip rendering it), so builtins don't need their own JS for this.
+
+## Discount labels
+Each `facts.discounts[]` entry may carry `ends_label` (human date, e.g. "30 noiembrie, ora 23:59"). The engine exposes the matching discount per product as `{{product.discount_label}}` and `{{product.discount_ends_label}}`.
+
+## Running a shop
+`node scripts/run-shop.js <id>` starts the engine for a registered shop with the env from shops/registry.json. Deployed as user services `hackathon-shop@<id>` (ports 3001–3005); Poteca stays `hackathon-shop` on 3000.

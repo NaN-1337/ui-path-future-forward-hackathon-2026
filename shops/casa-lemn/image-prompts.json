@@ -1,0 +1,21 @@
+{
+  "model": "google/gemini-3.1-flash-lite-image",
+  "style": "Premium Scandinavian-Romanian furniture catalogue photography, solid natural wood with visible grain, warm natural daylight, calm interior with limewashed warm-white walls and linen textiles, muted earthy palette (olive, sand, walnut), editorial composition, photorealistic, high detail. No text, no letters, no logos, no artwork with writing.",
+  "images": [
+    { "file": "images/hero.webp", "aspect": "4:3", "width": 1200, "height": 900, "prompt": "Wide editorial interior: a bright living and dining space with a solid walnut dining table, wooden chairs, a linen sofa with oak legs and a round elm coffee table, afternoon sun through tall windows casting soft shadows on a limewashed wall." },
+    { "file": "images/cat-living.webp", "aspect": "4:3", "width": 800, "height": 600, "prompt": "Living room corner with a natural linen three-seat sofa on oak legs, a wooden armchair and a round elm coffee table with a ceramic vase." },
+    { "file": "images/cat-dining.webp", "aspect": "4:3", "width": 800, "height": 600, "prompt": "Dining room with a long solid walnut table set simply with ceramic plates, four curved maple chairs and a low carved hornbeam sideboard behind." },
+    { "file": "images/cat-dormitor.webp", "aspect": "4:3", "width": 800, "height": 600, "prompt": "Calm bedroom with a solid oak bed with a tall slatted headboard, white and sage linen bedding, a cherry wood bedside table with a small lamp." },
+    { "file": "images/canapea-arin.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single three-seat sofa upholstered in natural oatmeal linen with a visible solid alder wood base frame and short oak legs, front three-quarter view, in a minimal room, centered." },
+    { "file": "images/fotoliu-tei.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single lounge armchair with a curved light linden-wood frame and wide wooden armrests, sand-coloured fabric cushions, three-quarter view, centered." },
+    { "file": "images/masuta-ulm.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single round coffee table with a thick solid elm top showing strong wood grain, on three tapered legs, a small stack of books on it, centered." },
+    { "file": "images/comoda-tv-frasin.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single low long media console in pale ash wood with two vertically slatted doors and a central drawer, a ceramic vase and plant on top, centered." },
+    { "file": "images/masa-nuc-extensibila.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single solid walnut rectangular dining table with sturdy legs and traditional joinery, empty top with a linen runner, three-quarter view, centered." },
+    { "file": "images/scaun-paltin.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "Two identical light maple wooden dining chairs with curved backrests and solid wood seats, standing side by side at an angle, centered." },
+    { "file": "images/bufet-carpen.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single long wooden sideboard in pale hornbeam with four doors and finger-pull handles carved into the wood, a lamp and ceramics on top, centered." },
+    { "file": "images/pat-stejar.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single solid oak double bed with a tall slatted headboard, dressed in rumpled white and sage linen bedding, front three-quarter view, centered." },
+    { "file": "images/noptiera-cires.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single small cherry-wood bedside table with one drawer and an open shelf below, a linen-shade lamp and a book on top, centered." },
+    { "file": "images/sifonier-brad.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single tall two-door wardrobe in waxed natural fir wood with simple wooden knobs, standing against a limewashed wall, front view, centered." },
+    { "file": "images/oglinda-salcie.webp", "aspect": "1:1", "width": 800, "height": 800, "prompt": "A single tall oval floor mirror with a slim light willow-wood frame leaning against a warm white wall, reflecting a soft blurred room, centered." }
+  ]
+}

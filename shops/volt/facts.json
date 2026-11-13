@@ -1,0 +1,29 @@
+{
+  "name": "Volt",
+  "free_shipping_threshold": 300,
+  "currency": "RON",
+  "return_days": 14,
+  "delivery_days": "1–2 zile lucrătoare",
+  "shipping_cost": 19,
+  "payment_methods": ["Card bancar", "Ramburs", "Transfer bancar"],
+  "contact_email": "comenzi@volt.example",
+  "warranty_months": 24,
+  "discounts": [
+    { "label": "Black Friday Volt", "percent": 20, "ends_at": "2026-11-30T23:59:00+02:00", "ends_label": "30 noiembrie, ora 23:59", "products": ["nova-x5", "ceas-orbit-44", "casti-arc-anc", "puls-buds", "incarcator-gan-65"] },
+    { "label": "Oferta săptămânii", "percent": 10, "ends_at": "2026-11-23T23:59:00+02:00", "ends_label": "23 noiembrie, ora 23:59", "products": ["tableta-pagina-11", "soundbar-linia"] }
+  ],
+  "stock": {
+    "nova-x5": 4,
+    "nova-x5-pro": 11,
+    "tableta-pagina-11": 17,
+    "ceas-orbit-44": 3,
+    "casti-arc-anc": 6,
+    "puls-buds": 28,
+    "boxa-cub": 35,
+    "soundbar-linia": 9,
+    "bec-smart-e27": 120,
+    "camera-wifi-2k": 22,
+    "incarcator-gan-65": 41,
+    "baterie-externa-20k": 2
+  }
+}

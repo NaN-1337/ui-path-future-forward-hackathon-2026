@@ -1,0 +1,11 @@
+/* Volt builtin: discount highlight (facts.discounts). Hidden for products without a discount. */
+.product-card .product-image { position: relative; }
+.vt-badge { position: absolute; top: 10px; left: 10px; z-index: 1; display: inline-flex; align-items: stretch; border-radius: 6px; overflow: hidden; font-size: 13px; line-height: 1; box-shadow: 0 2px 8px rgba(14,23,38,.18); }
+.vt-badge b { padding: 6px 8px; background: var(--sale, #e3262f); color: #fff; font-weight: 700; }
+.vt-badge > span { padding: 6px 8px; background: var(--highlight, #ffd23f); color: #0e1726; font-weight: 600; }
+.vt-badge[data-discount=""], .vt-sale[data-discount=""] { display: none; }
+.vt-sale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; padding: 10px 12px; border-radius: var(--radius, 8px); background: #fff4f4; border: 1px solid #f6c9cb; }
+.vt-sale__tag { padding: 4px 8px; border-radius: 6px; background: var(--sale, #e3262f); color: #fff; font-weight: 700; font-size: 14px; }
+.vt-sale__price { font-size: 15px; }
+.vt-sale__price strong { font-size: 20px; color: var(--sale, #e3262f); }
+.vt-sale__was { font-size: 14px; color: var(--muted, #566176); }

@@ -1,0 +1,29 @@
+/* Volt builtin: promo carousel. No autoplay: the first slide is always what loads (deterministic screenshots). */
+.vt-car { position: relative; margin: 0 3% 20px; }
+.vt-car__track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; border-radius: var(--radius, 8px); scrollbar-width: none; }
+.vt-car__track::-webkit-scrollbar { display: none; }
+.vt-car__slide { position: relative; flex: 0 0 100%; scroll-snap-align: start; min-height: 300px; display: flex; align-items: center; overflow: hidden; background: #e9edf3; }
+.vt-car__slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vt-car__slide::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,.75) 38%, rgba(255,255,255,0) 64%); z-index: 1; }
+.vt-car__slide--dark::before { background: linear-gradient(90deg, rgba(8,13,24,.92) 0%, rgba(8,13,24,.7) 40%, rgba(8,13,24,0) 68%); }
+.vt-car__copy { position: relative; z-index: 2; max-width: 560px; padding: 32px 48px 40px 84px; color: var(--ink, #0e1726); }
+.vt-car__slide--dark .vt-car__copy { color: #fff; }
+.vt-car__kicker { display: inline-block; margin: 0 0 10px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; background: var(--accent, #0b5fff); color: #fff; }
+.vt-car__slide--dark .vt-car__kicker { background: var(--highlight, #ffd23f); color: #0e1726; }
+.vt-car__copy h2 { margin: 0 0 8px; font-family: var(--font-heading, system-ui); font-size: 32px; line-height: 1.1; }
+.vt-car__copy p { margin: 0 0 16px; font-size: 15px; line-height: 1.45; opacity: .9; }
+.vt-car__cta { display: inline-block; padding: 11px 18px; border-radius: var(--radius, 8px); background: var(--accent, #0b5fff); color: #fff; font-weight: 600; text-decoration: none; }
+.vt-car__slide--dark .vt-car__cta { background: #fff; color: #0e1726; }
+.vt-car__nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line, #dce2ea); background: rgba(255,255,255,.92); color: var(--ink, #0e1726); font-size: 26px; line-height: 1; cursor: pointer; }
+.vt-car__nav--prev { left: 16px; }
+.vt-car__nav--next { right: 16px; }
+.vt-car__dots { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; display: flex; gap: 8px; }
+.vt-car__dots button { width: 9px; height: 9px; padding: 0; border-radius: 999px; border: 0; background: rgba(255,255,255,.6); box-shadow: 0 0 0 1px rgba(14,23,38,.25); cursor: pointer; }
+.vt-car__dots button[aria-selected="true"] { width: 24px; background: var(--accent, #0b5fff); }
+@media (max-width: 700px) {
+  .vt-car__slide { min-height: 340px; align-items: flex-end; }
+  .vt-car__slide::before, .vt-car__slide--dark::before { background: linear-gradient(0deg, rgba(8,13,24,.9) 0%, rgba(8,13,24,.55) 55%, rgba(8,13,24,0) 85%); }
+  .vt-car__copy, .vt-car__slide .vt-car__copy { color: #fff; padding: 20px 20px 40px; }
+  .vt-car__copy h2 { font-size: 24px; }
+  .vt-car__nav { display: none; }
+}

@@ -1,0 +1,20 @@
+<div class="lm-nl" data-pattern="builtin-newsletter-popup" role="dialog" aria-modal="true" aria-labelledby="lm-nl-title">
+  <div class="lm-nl__backdrop" data-lm-close></div>
+  <div class="lm-nl__card">
+    <button class="lm-nl__x" type="button" aria-label="Închide" data-lm-close>&times;</button>
+    <img class="lm-nl__img" src="/static/images/newsletter.webp" alt="" width="360" height="480">
+    <div class="lm-nl__body">
+      <p class="lm-nl__eyebrow">Scrisori de la {{shop.name}}</p>
+      <h2 id="lm-nl-title">{{shop.newsletter.discount_percent}}% reducere la prima comandă</h2>
+      <p class="lm-nl__text">Abonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi.</p>
+      <form class="lm-nl__form">
+        <label class="lm-nl__label" for="lm-nl-email">Adresa de e-mail</label>
+        <input id="lm-nl-email" type="email" name="email" required autocomplete="email" placeholder="nume@exemplu.ro">
+        <button type="submit">Trimite-mi codul</button>
+      </form>
+      <p class="lm-nl__done" hidden>Mulțumim! Codul de {{shop.newsletter.discount_percent}}% ajunge în câteva minute în căsuța ta de e-mail.</p>
+      <button class="lm-nl__skip" type="button" data-lm-close>Nu acum, mulțumesc</button>
+      <p class="lm-nl__fine">Te poți dezabona oricând, cu un clic din orice e-mail.</p>
+    </div>
+  </div>
+</div>

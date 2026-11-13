@@ -1,0 +1,27 @@
+{
+  "id": "volt",
+  "name": "Volt",
+  "tagline": "Telefoane, audio și casă smart, din stoc, cu garanție.",
+  "vertical": "electronics & gadgets",
+  "language": "ro",
+  "country": "RO",
+  "currency": "RON",
+  "price_positioning": "mid",
+  "theme": {
+    "palette": { "bg": "#F3F5F8", "surface": "#FFFFFF", "ink": "#0E1726", "muted": "#566176", "accent": "#0B5FFF", "accent_ink": "#FFFFFF", "line": "#DCE2EA", "sale": "#E3262F", "highlight": "#FFD23F" },
+    "font_heading": "Space Grotesk",
+    "font_body": "IBM Plex Sans",
+    "radius": 8,
+    "layout": "dense"
+  },
+  "hero": {
+    "title": "Tehnologie bună, la prețul corect.",
+    "text": "Telefoane, căști, boxe și gadgeturi pentru casă, alese de echipa Volt și livrate din stocul nostru.",
+    "image": "images/hero.webp",
+    "cta": "Vezi telefoanele"
+  },
+  "brief": {
+    "category": "electronice și gadgeturi (telefoane, audio, casă smart)",
+    "known_competitors": ["https://www.evomag.ro/", "https://www.forit.ro/", "https://www.flanco.ro/"]
+  }
+}

@@ -1,0 +1,14 @@
+/* Casa Lemn builtin: delivery & assembly benefits. */
+.cl-ben { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 24px 0 8px; padding: 0 8%; }
+.cl-ben > div { padding: 24px 28px; border-top: 1px solid var(--ink, #2a2621); border-right: 1px solid var(--line, #dcd3c5); }
+.cl-ben > div:last-child { border-right: 0; }
+.cl-ben__n { display: block; font-family: var(--font-heading, Georgia, serif); font-size: 14px; color: var(--wood, #a0673a); margin-bottom: 10px; }
+.cl-ben h3 { margin: 0 0 8px; font-family: var(--font-heading, Georgia, serif); font-weight: 400; font-size: 24px; line-height: 1.15; }
+.cl-ben p { margin: 0; color: var(--muted, #6e655a); line-height: 1.55; font-size: 15px; }
+.cl-ben-list { list-style: none; margin: 20px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line, #dcd3c5); display: grid; gap: 8px; font-size: 14px; color: var(--ink, #2a2621); }
+.cl-ben-list li { position: relative; padding-left: 22px; line-height: 1.45; }
+.cl-ben-list li::before { content: ""; position: absolute; left: 0; top: .45em; width: 10px; height: 6px; border-left: 2px solid var(--accent, #44573f); border-bottom: 2px solid var(--accent, #44573f); transform: rotate(-45deg); }
+@media (max-width: 760px) {
+  .cl-ben { grid-template-columns: 1fr; margin: 16px 0 0; }
+  .cl-ben > div { border-right: 0; padding: 18px 4px; }
+}

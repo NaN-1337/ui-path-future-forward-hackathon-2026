@@ -1,0 +1,26 @@
+{
+  "name": "Casa Lemn",
+  "free_shipping_threshold": 2500,
+  "currency": "RON",
+  "return_days": 30,
+  "delivery_days": "10–15 zile lucrătoare, cu programare telefonică",
+  "shipping_cost": 149,
+  "payment_methods": ["Card bancar", "Transfer bancar", "Rate prin card de credit"],
+  "contact_email": "atelier@casalemn.example",
+  "assembly": { "included": true, "cities": "București, Cluj-Napoca, Timișoara, Iași și Brașov" },
+  "financing": { "months": 12, "apr": 0, "min_order": 1500 },
+  "store_rating": { "rating": 4.7, "count": 612, "source": "evaluări trimise de clienți după livrare" },
+  "reviews": {
+    "canapea-arin": { "rating": 4.8, "count": 64 },
+    "fotoliu-tei": { "rating": 4.6, "count": 38 },
+    "masuta-ulm": { "rating": 4.7, "count": 51 },
+    "comoda-tv-frasin": { "rating": 4.5, "count": 29 },
+    "masa-nuc-extensibila": { "rating": 4.9, "count": 87 },
+    "scaun-paltin": { "rating": 4.6, "count": 112 },
+    "bufet-carpen": { "rating": 4.7, "count": 23 },
+    "pat-stejar": { "rating": 4.8, "count": 96 },
+    "noptiera-cires": { "rating": 4.6, "count": 74 },
+    "sifonier-brad": { "rating": 4.4, "count": 31 },
+    "oglinda-salcie": { "rating": 4.7, "count": 45 }
+  }
+}

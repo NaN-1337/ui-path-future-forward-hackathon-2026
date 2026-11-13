@@ -1,0 +1,1 @@
+{ "id": "sale-countdown", "pattern_id": "builtin-sale-countdown", "pattern_type": "offer_framing", "title": "Bară de ofertă limitată în timp cu data de încheiere (Black Friday)", "slots": { "global.top": "bar.html" }, "css": "style.css" }

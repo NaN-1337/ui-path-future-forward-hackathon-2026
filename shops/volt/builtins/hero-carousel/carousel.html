@@ -1,0 +1,38 @@
+<section class="vt-car" data-pattern="builtin-hero-carousel" aria-roledescription="carusel" aria-label="Promoții Volt">
+  <div class="vt-car__track" tabindex="0">
+    <article class="vt-car__slide vt-car__slide--dark" aria-roledescription="slide" aria-label="1 din 3">
+      <img src="/static/images/slide-black-friday.webp" alt="" width="1200" height="520">
+      <div class="vt-car__copy">
+        <p class="vt-car__kicker">{{shop.discounts.0.label}}</p>
+        <h2>-{{shop.discounts.0.percent}}% la Nova X5, Orbit și căștile Arc</h2>
+        <p>Ofertă valabilă până pe {{shop.discounts.0.ends_label}}.</p>
+        <a class="vt-car__cta" href="/c/telefoane">Vezi ofertele</a>
+      </div>
+    </article>
+    <article class="vt-car__slide" aria-roledescription="slide" aria-label="2 din 3">
+      <img src="/static/images/slide-audio.webp" alt="" width="1200" height="520" loading="lazy">
+      <div class="vt-car__copy">
+        <p class="vt-car__kicker">Audio</p>
+        <h2>Căști și boxe pentru fiecare zi</h2>
+        <p>Anulare activă a zgomotului, boxe rezistente la apă, soundbaruri pentru living.</p>
+        <a class="vt-car__cta" href="/c/audio">Descoperă audio</a>
+      </div>
+    </article>
+    <article class="vt-car__slide" aria-roledescription="slide" aria-label="3 din 3">
+      <img src="/static/images/slide-casa-smart.webp" alt="" width="1200" height="520" loading="lazy">
+      <div class="vt-car__copy">
+        <p class="vt-car__kicker">Casă smart</p>
+        <h2>Lumină și siguranță, din aplicație</h2>
+        <p>Becuri RGB, camere Wi‑Fi 2K și încărcătoare rapide, toate din stoc.</p>
+        <a class="vt-car__cta" href="/c/casa-smart">Vezi casa smart</a>
+      </div>
+    </article>
+  </div>
+  <button class="vt-car__nav vt-car__nav--prev" type="button" aria-label="Slide-ul anterior">&#8249;</button>
+  <button class="vt-car__nav vt-car__nav--next" type="button" aria-label="Slide-ul următor">&#8250;</button>
+  <div class="vt-car__dots" role="tablist" aria-label="Alege slide-ul">
+    <button type="button" role="tab" aria-selected="true" aria-label="Slide 1"></button>
+    <button type="button" role="tab" aria-selected="false" aria-label="Slide 2"></button>
+    <button type="button" role="tab" aria-selected="false" aria-label="Slide 3"></button>
+  </div>
+</section>

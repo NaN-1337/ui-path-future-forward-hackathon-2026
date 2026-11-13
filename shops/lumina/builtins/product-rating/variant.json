@@ -1,0 +1,1 @@
+{ "id": "product-rating", "pattern_id": "builtin-product-rating", "pattern_type": "proof", "title": "Stele de rating și număr de recenzii pe pagina de produs", "slots": { "product.price_after": "rating.html" }, "css": "style.css" }

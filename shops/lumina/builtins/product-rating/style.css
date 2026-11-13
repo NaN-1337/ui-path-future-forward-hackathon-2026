@@ -1,0 +1,6 @@
+/* Lumina builtin: product rating (facts.reviews). Stars are drawn in CSS from --lm-r (0–5). */
+.lm-rating { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 10px; color: var(--ink, #2b2024); text-decoration: none; font-size: 14px; }
+.lm-rating__stars { position: relative; display: inline-block; width: 86px; height: 16px; background: var(--line, #eadfd8); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 86 16'%3E%3Cg%3E%3Cpath id='s' d='M8 0l2.35 4.95 5.4.7-3.95 3.75 1 5.35L8 12.15 3.2 14.75l1-5.35L.25 5.65l5.4-.7z'/%3E%3Cuse href='%23s' x='17.5'/%3E%3Cuse href='%23s' x='35'/%3E%3Cuse href='%23s' x='52.5'/%3E%3Cuse href='%23s' x='70'/%3E%3C/g%3E%3C/svg%3E") no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 86 16'%3E%3Cg%3E%3Cpath id='s' d='M8 0l2.35 4.95 5.4.7-3.95 3.75 1 5.35L8 12.15 3.2 14.75l1-5.35L.25 5.65l5.4-.7z'/%3E%3Cuse href='%23s' x='17.5'/%3E%3Cuse href='%23s' x='35'/%3E%3Cuse href='%23s' x='52.5'/%3E%3Cuse href='%23s' x='70'/%3E%3C/g%3E%3C/svg%3E") no-repeat; }
+.lm-rating__fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--lm-r, 0) / 5 * 100%); background: #B8862B; }
+.lm-rating__value { font-weight: 500; }
+.lm-rating__count { color: var(--muted, #7e6e6a); text-decoration: underline; text-underline-offset: 3px; }

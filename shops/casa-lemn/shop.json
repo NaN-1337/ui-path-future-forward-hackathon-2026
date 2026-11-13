@@ -1,0 +1,27 @@
+{
+  "id": "casa-lemn",
+  "name": "Casa Lemn",
+  "tagline": "Mobilier din lemn masiv, lucrat în ateliere din România.",
+  "vertical": "furniture & home",
+  "language": "ro",
+  "country": "RO",
+  "currency": "RON",
+  "price_positioning": "premium",
+  "theme": {
+    "palette": { "bg": "#F4EFE7", "surface": "#FBF8F3", "ink": "#2A2621", "muted": "#6E655A", "accent": "#44573F", "accent_ink": "#F7F3EA", "line": "#DCD3C5", "wood": "#A0673A" },
+    "font_heading": "Fraunces",
+    "font_body": "Karla",
+    "radius": 0,
+    "layout": "editorial"
+  },
+  "hero": {
+    "title": "Lemn masiv, linii simple, făcut să rămână.",
+    "text": "Mese, canapele și paturi din stejar, nuc și frasin, finisate cu uleiuri naturale. Mobilier pe care îl alegi o dată și îl păstrezi ani la rând.",
+    "image": "images/hero.webp",
+    "cta": "Vezi colecția living"
+  },
+  "brief": {
+    "category": "mobilier și decorațiuni pentru casă (premium, lemn masiv)",
+    "known_competitors": ["https://mobexpert.ro/", "https://www.vivre.eu/ro", "https://jysk.ro/"]
+  }
+}

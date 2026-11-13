@@ -1,0 +1,6 @@
+/* Volt builtin: benefits row under the header (warranty, delivery, returns, free shipping). */
+.vt-ben { list-style: none; margin: 0; padding: 12px 3%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 16px; max-width: 1440px; margin-inline: auto; box-sizing: border-box; font-size: 13px; color: var(--ink, #0e1726); }
+.vt-ben li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vt-ben svg { flex: 0 0 22px; width: 22px; height: 22px; fill: none; stroke: var(--accent, #0b5fff); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.vt-ben strong { font-weight: 600; }
+@media (max-width: 900px) { .vt-ben { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 12px; padding: 8px 3%; } .vt-ben svg { flex-basis: 18px; width: 18px; height: 18px; } }

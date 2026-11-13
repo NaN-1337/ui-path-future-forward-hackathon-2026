@@ -1,0 +1,27 @@
+{
+  "name": "Lumina",
+  "free_shipping_threshold": 250,
+  "currency": "RON",
+  "return_days": 30,
+  "free_returns": true,
+  "delivery_days": "1–3 zile lucrătoare",
+  "shipping_cost": 17,
+  "payment_methods": ["Card bancar", "Ramburs"],
+  "contact_email": "salut@lumina.example",
+  "newsletter": { "discount_percent": 10 },
+  "store_rating": { "rating": 4.8, "count": 1873, "source": "recenzii verificate ale clienților Lumina" },
+  "reviews": {
+    "ser-lumina-c15": { "rating": 4.7, "count": 412 },
+    "crema-catifea": { "rating": 4.8, "count": 356 },
+    "apa-de-trandafir": { "rating": 4.6, "count": 198 },
+    "ulei-demachiant-calm": { "rating": 4.8, "count": 241 },
+    "masca-argila-roz": { "rating": 4.5, "count": 127 },
+    "lotiune-matase": { "rating": 4.7, "count": 163 },
+    "ulei-uscat-ambra": { "rating": 4.9, "count": 88 },
+    "exfoliant-smochine": { "rating": 4.6, "count": 104 },
+    "ruj-satin": { "rating": 4.4, "count": 276 },
+    "fond-de-ten-luminos": { "rating": 4.3, "count": 219 },
+    "balsam-buze-nuantat": { "rating": 4.7, "count": 145 },
+    "iluminator-roua": { "rating": 4.6, "count": 92 }
+  }
+}

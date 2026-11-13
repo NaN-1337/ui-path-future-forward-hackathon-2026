@@ -1,0 +1,2 @@
+/* Lumina builtin: free-shipping announcement bar. */
+.lm-bar { background: var(--ink, #2b2024); color: #f6ece6; text-align: center; padding: 9px 16px; font-size: 13px; letter-spacing: .08em; }

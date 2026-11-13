@@ -1,0 +1,1 @@
+{ "id": "newsletter-popup", "pattern_id": "builtin-newsletter-popup", "pattern_type": "popup", "title": "Pop-up newsletter la prima vizită (reducere la prima comandă)", "slots": { "global.body_end": "popup.html" }, "css": "style.css", "js": "script.js" }

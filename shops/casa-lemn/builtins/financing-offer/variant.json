@@ -1,0 +1,1 @@
+{ "id": "financing-offer", "pattern_id": "builtin-financing-offer", "pattern_type": "offer_framing", "title": "Plata în rate cu dobândă 0% (preț lunar pe pagina produsului și în coș)", "slots": { "product.price_after": "product.html", "cart.summary_after": "cart.html" }, "css": "style.css", "js": "script.js" }
