@@ -1,0 +1,65 @@
+{
+  "anthropic/claude-haiku-5.5": {
+    "valid": "80/80",
+    "first_try_valid": "80/80",
+    "aa": 0.5,
+    "broken_vs_clean": 0.001,
+    "clean_vs_broken": 0.999,
+    "popup": 0.001,
+    "popup_picks": {
+      "variant": 0,
+      "control": 20,
+      "neither": 0
+    },
+    "aa_picks": {
+      "variant": 0,
+      "control": 0,
+      "neither": 20
+    },
+    "avg_call_ms": 2310,
+    "cost_usd": 0.0493,
+    "checks_passed": "5/5"
+  },
+  "openai/gpt-6-luna": {
+    "valid": "80/80",
+    "first_try_valid": "80/80",
+    "aa": 0.5,
+    "broken_vs_clean": 0.001,
+    "clean_vs_broken": 0.999,
+    "popup": 0.001,
+    "popup_picks": {
+      "variant": 0,
+      "control": 20,
+      "neither": 0
+    },
+    "aa_picks": {
+      "variant": 0,
+      "control": 0,
+      "neither": 20
+    },
+    "avg_call_ms": 4556,
+    "cost_usd": 0.0533,
+    "checks_passed": "5/5"
+  },
+  "z-ai/glm-5.3-flash": {
+    "valid": "80/80",
+    "first_try_valid": "80/80",
+    "aa": 0.5,
+    "broken_vs_clean": 0.001,
+    "clean_vs_broken": 0.999,
+    "popup": 0.001,
+    "popup_picks": {
+      "variant": 0,
+      "control": 20,
+      "neither": 0
+    },
+    "aa_picks": {
+      "variant": 0,
+      "control": 0,
+      "neither": 20
+    },
+    "avg_call_ms": 4159,
+    "cost_usd": 0.057,
+    "checks_passed": "5/5"
+  }
+}
