@@ -1,0 +1,18 @@
+<div class="bn-popup" data-bn-popup role="dialog" aria-modal="true" aria-labelledby="bn-popup-title">
+  <div class="bn-popup__backdrop" data-bn-close></div>
+  <div class="bn-popup__card">
+    <button class="bn-popup__x" type="button" data-bn-close aria-label="Închide">×</button>
+    <svg class="bn-popup__pin" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path fill="#e4571b" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+    <h2 id="bn-popup-title">Unde livrăm cumpărăturile?</h2>
+    <p>Spune-ne codul poștal și îți arătăm intervalele de livrare pentru a doua zi. Îl poți schimba oricând din bara de sus.</p>
+    <form class="bn-popup__form" data-bn-popup-form novalidate>
+      <label for="bn-postcode-popup">Cod poștal</label>
+      <div class="bn-popup__row">
+        <input id="bn-postcode-popup" name="postcode" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[0-9]{6}" placeholder="ex. 010011">
+        <button type="submit">Salvează</button>
+      </div>
+      <p class="bn-popup__error" data-bn-error hidden>Introdu un cod poștal din 6 cifre.</p>
+    </form>
+    <button class="bn-popup__later" type="button" data-bn-close>Mai târziu, vreau doar să mă uit</button>
+  </div>
+</div>

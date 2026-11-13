@@ -1,0 +1,1 @@
+{ "id": "b-school-carousel", "pattern_type": "carousel", "title": "Carusel de campanie: Înapoi la școală", "slots": { "home.grid_before": "carousel.html" }, "css": "style.css", "js": "script.js" }

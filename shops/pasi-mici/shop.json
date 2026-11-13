@@ -1,0 +1,39 @@
+{
+  "id": "pasi-mici",
+  "name": "Pași Mici",
+  "tagline": "Hăinuțe moi și jucării care cresc odată cu ei.",
+  "vertical": "kids clothing & toys",
+  "language": "ro",
+  "country": "RO",
+  "currency": "RON",
+  "price_positioning": "mid",
+  "theme": {
+    "palette": {
+      "bg": "#fbf6ee",
+      "surface": "#ffffff",
+      "ink": "#2e2a4f",
+      "muted": "#6f6a86",
+      "accent": "#e2705a",
+      "accent_ink": "#ffffff",
+      "line": "#ece2d2"
+    },
+    "font_heading": "Fredoka",
+    "font_body": "Nunito",
+    "radius": 18,
+    "layout": "boutique"
+  },
+  "hero": {
+    "title": "Haine moi, jucării de povestit.",
+    "text": "Bumbac care rezistă la joacă, culori calde și jucării din lemn alese cu grijă, pentru copii de la 1 la 10 ani.",
+    "image": "hero.webp",
+    "cta": "Vezi hăinuțele"
+  },
+  "brief": {
+    "category": "îmbrăcăminte și jucării pentru copii",
+    "known_competitors": [
+      "https://www.bebebrands.ro/",
+      "https://www.babyneeds.ro/",
+      "https://www.smyk.com/ro/ro/"
+    ]
+  }
+}

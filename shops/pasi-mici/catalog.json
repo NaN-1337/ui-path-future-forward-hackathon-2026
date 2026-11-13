@@ -1,0 +1,168 @@
+{
+  "categories": [
+    {
+      "slug": "hainute",
+      "name": "Hăinuțe",
+      "description": "Bumbac moale, cusături care nu zgârie și croieli lejere, pentru zile lungi de joacă.",
+      "image": "images/cat-hainute.webp"
+    },
+    {
+      "slug": "jucarii",
+      "name": "Jucării",
+      "description": "Jucării din lemn și pluș, simple și durabile, care lasă loc imaginației.",
+      "image": "images/cat-jucarii.webp"
+    },
+    {
+      "slug": "scoala",
+      "name": "Școală",
+      "description": "Ghiozdane ușoare, penare și sticle de apă pentru drumul zilnic la școală.",
+      "image": "images/cat-scoala.webp"
+    }
+  ],
+  "products": [
+    {
+      "slug": "hanorac-norisor",
+      "name": "Hanorac Norișor",
+      "price": 129,
+      "category": "hainute",
+      "type": "Hanorac cu glugă, bumbac organic",
+      "color": "#8eaed0",
+      "image": "images/hanorac-norisor.webp",
+      "badge": "",
+      "description": "Hanorac din molton de bumbac organic, periat pe interior, cu un norișor brodat pe piept. Manșetele elastice nu strâng, iar gluga are căptușeală dublă.",
+      "sizes": ["92 (2 ani)", "98 (3 ani)", "104 (4 ani)", "110 (5 ani)", "116 (6 ani)", "122 (7 ani)", "128 (8 ani)"]
+    },
+    {
+      "slug": "salopeta-catifea",
+      "name": "Salopetă din catifea reiată",
+      "price": 149,
+      "category": "hainute",
+      "type": "Salopetă, catifea de bumbac",
+      "color": "#d9a640",
+      "image": "images/salopeta-catifea.webp",
+      "badge": "",
+      "description": "Salopetă din catifea reiată moale, cu bretele reglabile și nasturi din lemn. Buzunarul din față e destul de mare pentru comori găsite în parc.",
+      "sizes": ["80 (12 luni)", "86 (18 luni)", "92 (2 ani)", "98 (3 ani)", "104 (4 ani)"]
+    },
+    {
+      "slug": "pijama-stelute",
+      "name": "Pijama Steluțe",
+      "price": 89,
+      "category": "hainute",
+      "type": "Set pijama, 2 piese",
+      "color": "#e6dcc8",
+      "image": "images/pijama-stelute.webp",
+      "badge": "",
+      "description": "Pijama din bumbac interlock, cu steluțe mici bleumarin. Talia elastică acoperită și etichetele imprimate direct pe material, ca nimic să nu deranjeze somnul.",
+      "sizes": ["98 (3 ani)", "104 (4 ani)", "110 (5 ani)", "116 (6 ani)", "128 (8 ani)", "140 (10 ani)"]
+    },
+    {
+      "slug": "geaca-puf",
+      "name": "Geacă matlasată Brădut",
+      "price": 239,
+      "category": "hainute",
+      "type": "Geacă ușoară de iarnă, cu glugă",
+      "color": "#9cae8f",
+      "image": "images/geaca-puf.webp",
+      "badge": "Nou",
+      "description": "Geacă matlasată ușoară, cu umplutură sintetică și exterior care respinge stropii. Se strânge mic în rucsac când se încălzește afară.",
+      "sizes": ["98 (3 ani)", "104 (4 ani)", "110 (5 ani)", "116 (6 ani)", "128 (8 ani)", "140 (10 ani)"]
+    },
+    {
+      "slug": "caciula-tricotata",
+      "name": "Căciulă și mănuși Pufuleț",
+      "price": 69,
+      "category": "hainute",
+      "type": "Set tricotat, căciulă cu moț + mănuși",
+      "color": "#d6a3a3",
+      "image": "images/caciula-tricotata.webp",
+      "badge": "Nou",
+      "description": "Set tricotat gros, cu moț pufos și mănuși fără degete separate, ușor de pus și de scos. Interiorul e căptușit cu fleece moale.",
+      "sizes": ["1–3 ani", "4–6 ani", "7–10 ani"]
+    },
+    {
+      "slug": "cuburi-lemn",
+      "name": "Cuburi de construcție din lemn",
+      "price": 119,
+      "category": "jucarii",
+      "type": "Set 40 de piese, lemn de fag",
+      "color": "#d8c2a0",
+      "image": "images/cuburi-lemn.webp",
+      "badge": "",
+      "description": "Cuburi, arcade și cilindri din lemn de fag, cu muchii rotunjite și vopsele pe bază de apă. Vin într-un săculeț de bumbac pentru strâns jucăriile.",
+      "sizes": ["Unică"]
+    },
+    {
+      "slug": "iepuras-plus",
+      "name": "Iepurașul Tică",
+      "price": 89,
+      "category": "jucarii",
+      "type": "Jucărie de pluș tricotată, 35 cm",
+      "color": "#e3d6c3",
+      "image": "images/iepuras-plus.webp",
+      "badge": "",
+      "description": "Iepuraș tricotat din fir de bumbac, cu urechi lungi și fular roz-pudrat. Ochii sunt brodați, fără piese mici care se pot desprinde.",
+      "sizes": ["Unică"]
+    },
+    {
+      "slug": "tren-lemn",
+      "name": "Trenuleț de tras",
+      "price": 159,
+      "category": "jucarii",
+      "type": "Jucărie din lemn, locomotivă + 2 vagoane",
+      "color": "#b9a27f",
+      "image": "images/tren-lemn.webp",
+      "badge": "Nou",
+      "description": "Trenuleț din lemn masiv cu vagoane prinse magnetic și sfoară de tras. Roțile se învârt silențios, fără zgomot pe parchet.",
+      "sizes": ["Unică"]
+    },
+    {
+      "slug": "puzzle-animale",
+      "name": "Puzzle Animalele de la fermă",
+      "price": 79,
+      "category": "jucarii",
+      "type": "Puzzle cu butoni, lemn",
+      "color": "#c9b48d",
+      "image": "images/puzzle-animale.webp",
+      "badge": "",
+      "description": "Puzzle din lemn cu butoni mari, ușor de prins de mânuțe mici. Fiecare animal intră doar în locul lui, așa că micuțul învață formele jucându-se.",
+      "sizes": ["Unică"]
+    },
+    {
+      "slug": "ghiozdan-ergonomic",
+      "name": "Ghiozdan ergonomic Zbor",
+      "price": 279,
+      "category": "scoala",
+      "type": "Ghiozdan clasele 0–IV",
+      "color": "#93b3d1",
+      "image": "images/ghiozdan-ergonomic.webp",
+      "badge": "",
+      "description": "Ghiozdan cu spate rigid și bretele late căptușite, care împart greutatea pe umeri. Benzile reflectorizante se văd bine dimineața, pe drum spre școală.",
+      "sizes": ["Unică"]
+    },
+    {
+      "slug": "penar-dublu",
+      "name": "Penar dublu echipat",
+      "price": 59,
+      "category": "scoala",
+      "type": "Penar cu 2 fermoare",
+      "color": "#d9b34a",
+      "image": "images/penar-dublu.webp",
+      "badge": "",
+      "description": "Penar textil cu două compartimente, echipat cu creioane colorate, radieră și riglă. Fermoarele au trăgători mari, ușor de deschis.",
+      "sizes": ["Unică"]
+    },
+    {
+      "slug": "sticla-inox",
+      "name": "Sticlă de apă din inox",
+      "price": 69,
+      "category": "scoala",
+      "type": "Sticlă izotermă, 350 ml",
+      "color": "#8fb0cf",
+      "image": "images/sticla-inox.webp",
+      "badge": "",
+      "description": "Sticlă din inox cu pereți dubli și capac cu pai din silicon. Păstrează apa rece toată ziua și intră în buzunarul lateral al ghiozdanului.",
+      "sizes": ["Unică"]
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "categories": [
+    {
+      "slug": "proaspete",
+      "name": "Proaspete",
+      "description": "Legume, fructe, ouă și brânzeturi, aduse dimineața în depozit și livrate a doua zi.",
+      "image": "images/cat-proaspete.webp"
+    },
+    {
+      "slug": "camara",
+      "name": "Cămară",
+      "description": "Paste, ulei, conserve și dulciuri de bază, ca să nu rămâi niciodată fără ingrediente.",
+      "image": "images/cat-camara.webp"
+    },
+    {
+      "slug": "bauturi",
+      "name": "Băuturi",
+      "description": "Apă, sucuri și cafea pentru acasă și pentru birou, la prețuri de zi cu zi.",
+      "image": "images/cat-bauturi.webp"
+    }
+  ],
+  "products": [
+    {
+      "slug": "rosii-cherry",
+      "name": "Roșii cherry pe vrej",
+      "price": 9.49,
+      "category": "proaspete",
+      "type": "Caserolă 500 g",
+      "color": "#d8362b",
+      "image": "images/rosii-cherry.webp",
+      "badge": "",
+      "description": "Roșii cherry dulci, culese pe vrej și ambalate în caserolă. Bune la salată, la cuptor sau direct din bol, ca gustare.",
+      "sizes": ["500 g"]
+    },
+    {
+      "slug": "mere-ionatan",
+      "name": "Mere Ionatan",
+      "price": 4.99,
+      "category": "proaspete",
+      "type": "Vrac, la kilogram",
+      "color": "#b8412e",
+      "image": "images/mere-ionatan.webp",
+      "badge": "",
+      "description": "Mere românești cu gust acrișor și miez crocant. Le alegem pe calibru mediu, potrivit pentru pachetul de școală.",
+      "sizes": ["1 kg", "2 kg"]
+    },
+    {
+      "slug": "banane",
+      "name": "Banane",
+      "price": 6.49,
+      "category": "proaspete",
+      "type": "Vrac, la kilogram",
+      "color": "#e9c43b",
+      "image": "images/banane.webp",
+      "badge": "",
+      "description": "Banane coapte cât să le poți mânca de azi, dar care rezistă și câteva zile pe blat.",
+      "sizes": ["1 kg", "2 kg"]
+    },
+    {
+      "slug": "oua-tara",
+      "name": "Ouă de țară, mărime M",
+      "price": 15.99,
+      "category": "proaspete",
+      "type": "Cofraj 10 bucăți",
+      "color": "#c98d5c",
+      "image": "images/oua-tara.webp",
+      "badge": "",
+      "description": "Ouă de la găini crescute la sol, de la o fermă mică din Prahova. Coajă maronie, gălbenuș intens la culoare.",
+      "sizes": ["10 buc"]
+    },
+    {
+      "slug": "branza-telemea",
+      "name": "Telemea de oaie",
+      "price": 27.99,
+      "category": "proaspete",
+      "type": "Bucată 450 g, în saramură",
+      "color": "#f2efe4",
+      "image": "images/branza-telemea.webp",
+      "badge": "Nou",
+      "description": "Telemea de oaie maturată în saramură, cu gust sărat echilibrat. Se taie ușor cubulețe pentru salată sau mămăliguță.",
+      "sizes": ["450 g"]
+    },
+    {
+      "slug": "paste-penne",
+      "name": "Paste penne rigate",
+      "price": 5.49,
+      "category": "camara",
+      "type": "Pachet 500 g, grâu dur",
+      "color": "#e3b863",
+      "image": "images/paste-penne.webp",
+      "badge": "",
+      "description": "Paste din grâu dur, trase prin matriță de bronz ca sosul să se prindă mai bine. Timp de fierbere: cel de pe ambalaj.",
+      "sizes": ["500 g"]
+    },
+    {
+      "slug": "ulei-floarea-soarelui",
+      "name": "Ulei de floarea-soarelui",
+      "price": 9.99,
+      "category": "camara",
+      "type": "Sticlă 1 L, rafinat",
+      "color": "#e7b52c",
+      "image": "images/ulei-floarea-soarelui.webp",
+      "badge": "",
+      "description": "Ulei rafinat pentru gătit zilnic, prăjit și copt. Gust neutru, nu lasă miros în bucătărie.",
+      "sizes": ["1 L"]
+    },
+    {
+      "slug": "zacusca",
+      "name": "Zacuscă de vinete cu ardei copți",
+      "price": 13.49,
+      "category": "camara",
+      "type": "Borcan 300 g",
+      "color": "#b5432a",
+      "image": "images/zacusca.webp",
+      "badge": "Nou",
+      "description": "Zacuscă făcută după rețeta de casă: vinete și ardei copți pe jar, ceapă călită și puțin ulei. Fără conservanți adăugați.",
+      "sizes": ["300 g"]
+    },
+    {
+      "slug": "miere-salcam",
+      "name": "Miere de salcâm",
+      "price": 32.99,
+      "category": "camara",
+      "type": "Borcan 500 g",
+      "color": "#efc65a",
+      "image": "images/miere-salcam.webp",
+      "badge": "",
+      "description": "Miere de salcâm limpede, de la o stupină din Dobrogea. Rămâne lichidă mult timp și are gust delicat.",
+      "sizes": ["500 g"]
+    },
+    {
+      "slug": "apa-plata",
+      "name": "Apă plată de izvor",
+      "price": 13.99,
+      "category": "bauturi",
+      "type": "Bax 6 × 2 L",
+      "color": "#7fb6d9",
+      "image": "images/apa-plata.webp",
+      "badge": "",
+      "description": "Apă plată de izvor, slab mineralizată. Baxul ajunge direct în bucătărie, fără să-l mai cari de la magazin.",
+      "sizes": ["6 × 2 L"]
+    },
+    {
+      "slug": "suc-portocale",
+      "name": "Suc de portocale 100%",
+      "price": 11.49,
+      "category": "bauturi",
+      "type": "Sticlă 1 L, fără zahăr adăugat",
+      "color": "#f39a1e",
+      "image": "images/suc-portocale.webp",
+      "badge": "",
+      "description": "Suc de portocale din concentrat, fără zahăr adăugat. Se păstrează la frigider după deschidere.",
+      "sizes": ["1 L"]
+    },
+    {
+      "slug": "cafea-macinata",
+      "name": "Cafea măcinată Espresso",
+      "price": 24.99,
+      "category": "bauturi",
+      "type": "Pungă 250 g",
+      "color": "#5a3a25",
+      "image": "images/cafea-macinata.webp",
+      "badge": "Nou",
+      "description": "Amestec de arabica și robusta, prăjire medie-închisă. Merge la espressor, la ibric sau la filtru.",
+      "sizes": ["250 g"]
+    }
+  ]
+}

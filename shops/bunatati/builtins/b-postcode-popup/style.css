@@ -1,0 +1,14 @@
+/* Opens on load with no animation (deterministic for screenshots). Removed from the DOM once dismissed. */
+.bn-popup{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}
+.bn-popup__backdrop{position:absolute;inset:0;background:rgba(24,38,28,.55)}
+.bn-popup__card{position:relative;width:100%;max-width:420px;background:#fff;color:#18261c;border-radius:12px;padding:28px 24px 20px;box-shadow:0 20px 50px rgba(0,0,0,.25);text-align:center}
+.bn-popup__card h2{margin:6px 0 8px;font-size:22px;line-height:1.2}
+.bn-popup__card p{margin:0 0 16px;color:#5b6a5f;font-size:15px;line-height:1.45}
+.bn-popup__x{position:absolute;top:8px;right:10px;width:36px;height:36px;border:0;background:none;font-size:26px;line-height:1;color:#5b6a5f;cursor:pointer}
+.bn-popup__form{text-align:left}
+.bn-popup__form label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.bn-popup__row{display:flex;gap:8px}
+.bn-popup__row input{flex:1;min-width:0;padding:11px 12px;border:1px solid #cfd6c6;border-radius:8px;font:inherit;font-size:16px}
+.bn-popup__row button{padding:11px 18px;border:0;border-radius:8px;background:#e4571b;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.bn-popup__error{color:#b3261e!important;font-size:13px!important;margin:8px 0 0!important}
+.bn-popup__later{margin-top:14px;border:0;background:none;color:#18261c;text-decoration:underline;font:inherit;font-size:14px;cursor:pointer}

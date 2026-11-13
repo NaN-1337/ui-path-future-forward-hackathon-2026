@@ -1,0 +1,36 @@
+{
+  "name": "Bunătăți",
+  "free_shipping_threshold": 150,
+  "currency": "RON",
+  "return_days": 14,
+  "delivery_days": 1,
+  "delivery_note": "a doua zi, în intervalul orar ales la comandă",
+  "shipping_cost": 14.99,
+  "payment_methods": ["Card bancar", "Ramburs", "Tichete de masă (card)"],
+  "contact_email": "salut@bunatati.example",
+  "loyalty": { "name": "Puncte Bunătăți", "points_per_ron": 1, "ron_per_100_points": 2 },
+  "discounts": [
+    {
+      "label": "Promoția săptămânii",
+      "percent": 20,
+      "ends_at": "2026-11-19T23:59:00+02:00",
+      "products": ["banane", "ulei-floarea-soarelui", "paste-penne", "suc-portocale"]
+    }
+  ],
+  "new_arrivals": ["zacusca", "branza-telemea", "cafea-macinata"],
+  "stock": {
+    "rosii-cherry": 6,
+    "mere-ionatan": 40,
+    "banane": 55,
+    "oua-tara": 4,
+    "branza-telemea": 3,
+    "paste-penne": 120,
+    "ulei-floarea-soarelui": 80,
+    "zacusca": 9,
+    "miere-salcam": 5,
+    "apa-plata": 64,
+    "suc-portocale": 18,
+    "cafea-macinata": 7
+  },
+  "store_rating": { "rating": 4.7, "count": 3812, "source": "evaluări trimise de clienți după livrare, ultimele 12 luni" }
+}

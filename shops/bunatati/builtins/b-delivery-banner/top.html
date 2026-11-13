@@ -1,0 +1,11 @@
+<div class="bn-delivery" role="region" aria-label="Livrare">
+  <div class="bn-delivery__inner">
+    <svg class="bn-delivery__icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>
+    <p class="bn-delivery__text"><strong>Livrare {{shop.delivery_note}}.</strong> <span class="bn-delivery__where" data-bn-where>Verifică dacă livrăm la tine:</span></p>
+    <form class="bn-delivery__form" data-bn-postcode-form novalidate>
+      <label class="bn-visually-hidden" for="bn-postcode-top">Cod poștal</label>
+      <input id="bn-postcode-top" name="postcode" inputmode="numeric" autocomplete="postal-code" maxlength="6" pattern="[0-9]{6}" placeholder="Cod poștal">
+      <button type="submit">Verifică</button>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,1 @@
+{ "id": "b-postcode-popup", "pattern_type": "popup", "title": "Pop-up la prima vizită: unde livrăm?", "slots": { "global.body_end": "popup.html" }, "css": "style.css", "js": "script.js" }

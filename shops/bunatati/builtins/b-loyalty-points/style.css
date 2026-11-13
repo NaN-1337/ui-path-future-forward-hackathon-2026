@@ -1,0 +1,5 @@
+.bn-points{display:flex;gap:10px;align-items:flex-start;margin:10px 0 14px;padding:10px 12px;border:1px dashed #e9b949;border-radius:8px;background:#fff8e6;color:#18261c;font-size:14px;line-height:1.4}
+.bn-points p{margin:0}
+.bn-points span:not(.bn-points__coin){color:#5b6a5f;font-size:13px}
+.bn-points__coin{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#e9b949;color:#fff;font-size:14px}
+.bn-points--cart{margin:14px 0 0}

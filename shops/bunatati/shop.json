@@ -1,0 +1,39 @@
+{
+  "id": "bunatati",
+  "name": "Bunătăți",
+  "tagline": "Cumpărăturile săptămânii, la ușa ta de mâine.",
+  "vertical": "grocery delivery",
+  "language": "ro",
+  "country": "RO",
+  "currency": "RON",
+  "price_positioning": "budget",
+  "theme": {
+    "palette": {
+      "bg": "#f4f6ef",
+      "surface": "#ffffff",
+      "ink": "#18261c",
+      "muted": "#5b6a5f",
+      "accent": "#e4571b",
+      "accent_ink": "#ffffff",
+      "line": "#dfe4d6"
+    },
+    "font_heading": "Rubik",
+    "font_body": "Figtree",
+    "radius": 8,
+    "layout": "dense"
+  },
+  "hero": {
+    "title": "Coșul săptămânii, gata de mâine.",
+    "text": "Legume și fructe proaspete, cămara plină și băuturi pentru toată familia. Comanzi azi, alegi intervalul și primești totul la ușă.",
+    "image": "hero.webp",
+    "cta": "Vezi produsele proaspete"
+  },
+  "brief": {
+    "category": "livrare de cumpărături online (fresh, cămară, băuturi)",
+    "known_competitors": [
+      "https://www.freshful.ro/",
+      "https://www.auchan.ro/",
+      "https://carrefour.ro/"
+    ]
+  }
+}

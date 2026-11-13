@@ -1,0 +1,16 @@
+.pm-season{position:relative;margin:24px auto;max-width:1240px;min-height:440px;border-radius:24px;overflow:hidden;background:#e9e0cf;display:flex;align-items:center}
+.pm-season__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%}
+.pm-season::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(251,246,238,.96) 0%,rgba(251,246,238,.88) 34%,rgba(251,246,238,0) 62%);z-index:1}
+.pm-season__copy{position:relative;z-index:2;max-width:440px;padding:40px 48px;color:#2e2a4f}
+.pm-season__copy .pm-season__kicker{display:inline-block;margin:0 0 12px;padding:5px 12px;border-radius:999px;background:#2e2a4f;color:#fbf6ee;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.pm-season__copy h2{margin:0 0 12px;font-size:clamp(30px,4vw,46px);line-height:1.05}
+.pm-season__copy p{margin:0 0 22px;font-size:17px;line-height:1.5;color:#4a4566}
+.pm-season__cta{display:inline-block;padding:13px 24px;border-radius:999px;background:#e2705a;color:#fff;font-weight:700;text-decoration:none}
+.pm-season__cta:hover{background:#c95c47}
+@media (max-width:700px){
+  .pm-season{margin:16px;min-height:0;flex-direction:column;align-items:stretch;border-radius:18px}
+  .pm-season__img{position:static;height:220px}
+  .pm-season::before{display:none}
+  .pm-season__copy{padding:22px 20px 26px;max-width:none}
+  .pm-season__copy p{font-size:16px}
+}

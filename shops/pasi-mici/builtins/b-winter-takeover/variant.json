@@ -1,0 +1,1 @@
+{ "id": "b-winter-takeover", "pattern_type": "takeover", "title": "Takeover de sezon pe pagina principală: colecția de iarnă", "slots": { "home.hero_after": "takeover.html" }, "css": "style.css" }

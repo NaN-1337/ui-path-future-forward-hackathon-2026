@@ -1,0 +1,88 @@
+{
+  "model": "google/gemini-3.1-flash-lite-image",
+  "size": 800,
+  "quality": 0.86,
+  "style": "Style: bright, honest supermarket e-commerce product photo. Photorealistic, natural soft daylight from the left, plain very light warm-grey seamless background, gentle contact shadow, item centred and filling about 70% of the frame, sharp focus, true-to-life colours. Absolutely no text, no letters, no numbers, no labels with writing, no logos, no brand names, no watermark. Packaging, if any, is plain and unbranded.",
+  "images": [
+    {
+      "file": "images/rosii-cherry.webp",
+      "prompt": "A clear plastic punnet overflowing with glossy red cherry tomatoes on the vine, a few loose tomatoes beside it."
+    },
+    {
+      "file": "images/mere-ionatan.webp",
+      "prompt": "A small pile of red-and-yellow striped apples (Jonathan variety), one apple cut in half showing white flesh."
+    },
+    {
+      "file": "images/banane.webp",
+      "prompt": "A bunch of six ripe yellow bananas with a few small brown freckles."
+    },
+    {
+      "file": "images/oua-tara.webp",
+      "prompt": "A grey recycled-cardboard egg box, lid open, holding ten brown farm eggs of slightly different shades, with a single straw feather beside it."
+    },
+    {
+      "file": "images/branza-telemea.webp",
+      "prompt": "A rectangular block of white brined sheep cheese (feta-like telemea) on a small wooden board, one corner cut into cubes."
+    },
+    {
+      "file": "images/paste-penne.webp",
+      "prompt": "A clear unbranded cellophane bag of dry penne rigate pasta, with a handful of penne spilled in front of it."
+    },
+    {
+      "file": "images/ulei-floarea-soarelui.webp",
+      "prompt": "A one-litre clear plastic bottle of golden sunflower oil with a plain yellow cap and no label, next to a fresh sunflower head."
+    },
+    {
+      "file": "images/zacusca.webp",
+      "prompt": "A glass jar of Romanian vegetable spread (zacusca, a coarse orange-red roasted pepper and aubergine spread) with a plain gingham-patterned lid and a blank kraft paper label, a slice of rustic bread with spread next to it."
+    },
+    {
+      "file": "images/miere-salcam.webp",
+      "prompt": "A glass jar of clear pale golden acacia honey with a wooden honey dipper resting on top, a small drip of honey."
+    },
+    {
+      "file": "images/apa-plata.webp",
+      "prompt": "A pack of six clear plastic 2-litre water bottles with plain blue caps, wrapped in clear shrink film, no labels."
+    },
+    {
+      "file": "images/suc-portocale.webp",
+      "prompt": "A one-litre clear glass bottle of fresh orange juice with a plain cap and no label, two orange halves beside it."
+    },
+    {
+      "file": "images/cafea-macinata.webp",
+      "prompt": "A plain matte brown stand-up coffee pouch with a valve and no print, with a small heap of ground coffee and a few roasted beans in front."
+    },
+    {
+      "file": "images/cat-proaspete.webp",
+      "w": 1200,
+      "h": 700,
+      "aspect": "16:9",
+      "quality": 0.8,
+      "prompt": "Wide shot of a wooden crate full of fresh vegetables and fruit (tomatoes, peppers, cucumbers, apples, herbs) on a light kitchen counter."
+    },
+    {
+      "file": "images/cat-camara.webp",
+      "w": 1200,
+      "h": 700,
+      "aspect": "16:9",
+      "quality": 0.8,
+      "prompt": "Wide shot of a tidy pantry shelf with glass jars of pasta, rice, lentils, honey and preserves, all unlabelled, in warm light."
+    },
+    {
+      "file": "images/cat-bauturi.webp",
+      "w": 1200,
+      "h": 700,
+      "aspect": "16:9",
+      "quality": 0.8,
+      "prompt": "Wide shot of unlabelled bottles of water, orange juice and lemonade with ice and citrus slices on a light kitchen counter."
+    },
+    {
+      "file": "hero.webp",
+      "w": 1600,
+      "h": 800,
+      "aspect": "21:9",
+      "quality": 0.8,
+      "prompt": "Wide overhead shot of an open paper grocery bag and a reusable cloth bag on a light kitchen table, spilling fresh vegetables, fruit, bread, eggs and a bottle of milk, with generous empty table space on the left side. Morning light."
+    }
+  ]
+}

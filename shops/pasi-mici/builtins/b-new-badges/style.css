@@ -1,0 +1,3 @@
+.product-image{position:relative}
+.pm-new{position:absolute;top:12px;left:12px;padding:4px 12px;border-radius:999px;background:#2e2a4f;color:#fbf6ee;font-size:13px;font-weight:700;letter-spacing:.03em;pointer-events:none}
+.pm-new[data-v=""]{display:none}

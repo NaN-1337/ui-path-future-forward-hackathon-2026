@@ -1,0 +1,96 @@
+{
+  "model": "google/gemini-3.1-flash-lite-image",
+  "size": 800,
+  "quality": 0.86,
+  "style": "Style: soft, warm children's boutique catalogue photo. Photorealistic product-only shot, no people, no children, no hands. Neat flat-lay or gentle three-quarter view on a warm cream paper background, soft diffused daylight, subtle natural shadow, muted pastel palette (sage, oat, dusty rose, mustard, powder blue), item centred and filling about 70% of the frame. Absolutely no text, no letters, no numbers, no logos, no brand tags, no watermark.",
+  "images": [
+    {
+      "file": "images/hanorac-norisor.webp",
+      "prompt": "A small children's hooded sweatshirt in dusty-blue cotton with a tiny embroidered white cloud on the chest, laid flat with sleeves folded."
+    },
+    {
+      "file": "images/salopeta-catifea.webp",
+      "prompt": "A toddler's mustard-yellow corduroy dungaree with wooden buttons and a front pocket, laid flat."
+    },
+    {
+      "file": "images/pijama-stelute.webp",
+      "prompt": "A folded two-piece children's cotton pyjama set, oat colour with a small all-over print of tiny navy stars, top and trousers stacked."
+    },
+    {
+      "file": "images/geaca-puf.webp",
+      "prompt": "A lightweight quilted children's puffer jacket in sage green with a hood, laid flat, zipper closed."
+    },
+    {
+      "file": "images/caciula-tricotata.webp",
+      "prompt": "A chunky knitted children's beanie in dusty rose with a fluffy pompom, next to matching knitted mittens."
+    },
+    {
+      "file": "images/cuburi-lemn.webp",
+      "prompt": "A small stack of natural wooden toy building blocks in soft pastel colours (cubes, arches, cylinders), arranged as a little tower with a few blocks beside it. Blocks are plain, without letters."
+    },
+    {
+      "file": "images/iepuras-plus.webp",
+      "prompt": "A soft knitted plush bunny toy in oat colour with long floppy ears and a small dusty-rose scarf, sitting upright."
+    },
+    {
+      "file": "images/tren-lemn.webp",
+      "prompt": "A wooden pull-along toy train with three carriages in natural wood and muted pastel paint, round wooden wheels, a string pull cord."
+    },
+    {
+      "file": "images/puzzle-animale.webp",
+      "prompt": "A chunky wooden peg puzzle board with cut-out farm animal shapes (cow, sheep, pig, hen) in pastel colours, two pieces lifted out and lying beside it."
+    },
+    {
+      "file": "images/ghiozdan-ergonomic.webp",
+      "prompt": "A children's ergonomic school backpack in powder blue with sage green padded straps and a small reflective stripe, standing upright, three-quarter view."
+    },
+    {
+      "file": "images/penar-dublu.webp",
+      "prompt": "An open double-zip children's pencil case in mustard fabric, showing neatly arranged coloured pencils, an eraser and a small ruler without markings."
+    },
+    {
+      "file": "images/sticla-inox.webp",
+      "prompt": "A small stainless-steel children's water bottle with a powder-blue matte finish and a sage silicone straw lid, standing upright."
+    },
+    {
+      "file": "images/cat-hainute.webp",
+      "w": 1200,
+      "h": 700,
+      "aspect": "16:9",
+      "quality": 0.8,
+      "prompt": "Wide shot of small children's clothes hanging on wooden hangers on a low natural-wood clothes rail: knitted cardigan, corduroy dungaree, little puffer jacket, in pastel colours, cream wall behind."
+    },
+    {
+      "file": "images/cat-jucarii.webp",
+      "w": 1200,
+      "h": 700,
+      "aspect": "16:9",
+      "quality": 0.8,
+      "prompt": "Wide shot of wooden toys and soft plush toys arranged on a low white shelf and a woven basket in a calm, bright nursery corner, no people."
+    },
+    {
+      "file": "images/cat-scoala.webp",
+      "w": 1200,
+      "h": 700,
+      "aspect": "16:9",
+      "quality": 0.8,
+      "prompt": "Wide overhead flat-lay of children's school supplies on a cream desk: a backpack, a pencil case, coloured pencils, a water bottle, a lunch box and blank notebooks without any writing."
+    },
+    {
+      "file": "takeover-iarna.webp",
+      "w": 1600,
+      "h": 760,
+      "aspect": "21:9",
+      "quality": 0.8,
+      "prompt": "Wide cosy winter flat-lay on cream wool blanket: a child's knitted sweater, beanie with pompom, mittens, small boots, a wooden sled toy, pine sprigs and a few pine cones, generous empty cream space on the left third."
+    },
+    {
+      "file": "hero.webp",
+      "w": 1400,
+      "h": 800,
+      "aspect": "16:9",
+      "quality": 0.8,
+      "prompt": "Wide airy shot of a sunny children's boutique corner seen straight on: a low natural-wood clothes rail with small pastel children's clothes on wooden hangers, a knitted plush bunny on a little wooden chair, wooden toys on a round woven rug, a plant, a continuous plain warm-cream wall with no doors or panels, soft window light from the right. No people."
+    }
+  ]
+}

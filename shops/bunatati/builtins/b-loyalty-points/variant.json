@@ -1,0 +1,1 @@
+{ "id": "b-loyalty-points", "pattern_type": "rewards", "title": "Puncte de fidelitate pe produs și în coș", "slots": { "product.price_after": "product.html", "cart.summary_after": "cart.html" }, "css": "style.css", "js": "script.js" }

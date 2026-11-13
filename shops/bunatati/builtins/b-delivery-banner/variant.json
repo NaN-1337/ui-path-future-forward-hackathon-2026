@@ -1,0 +1,1 @@
+{ "id": "b-delivery-banner", "pattern_type": "banner", "title": "Bandă livrare a doua zi + cod poștal", "slots": { "global.top": "top.html" }, "css": "style.css", "js": "script.js" }

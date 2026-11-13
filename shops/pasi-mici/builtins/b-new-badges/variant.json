@@ -1,0 +1,1 @@
+{ "id": "b-new-badges", "pattern_type": "catalogue_highlight", "title": "Eticheta Nou pe cardurile de produs", "slots": { "category.card_badge": "badge.html" }, "css": "style.css" }
