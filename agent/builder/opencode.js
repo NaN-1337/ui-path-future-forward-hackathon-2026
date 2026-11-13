@@ -7,7 +7,10 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 export const OPENCODE_BIN = process.env.OPENCODE_BIN || path.join(os.homedir(), '.local/bin/opencode');
-export const BUILDER_MODEL = process.env.BUILDER_MODEL || 'anthropic/claude-haiku-5.5';
+// Default chosen by measurement (agent/builder/test/design-compare.js, 2026-11-13): Opus 5.5 passed the design
+// review first time on 2/3 patterns and fixed the third in one retry (6 -> 8); GPT-6.1-sol was 3x cheaper but its
+// retry regressed (6 -> 5 -> 7); Gemini-4-hydrogen was slowest and most expensive. Haiku output scored 4-5/10.
+export const BUILDER_MODEL = process.env.BUILDER_MODEL || 'anthropic/claude-opus-5.5';
 
 const CONFIG = {
   $schema: 'https://opencode.ai/config.json',
@@ -22,7 +25,7 @@ export function writeOpencodeConfig(scratch) {
 }
 
 /**
- * runOpencode({ scratch, prompt, model, timeoutMs }) -> { ok, cost_usd, tokens, steps, tools, text, error, events }
+ * runOpencode({ scratch, prompt, model, attach, timeoutMs }) -> { ok, cost_usd, tokens, steps, tools, text, error, events }
  * Only PATH/HOME/OPENROUTER_API_KEY reach the child; other secrets stay in this process.
  */
 export async function runOpencode(args) {
@@ -36,14 +39,15 @@ export async function runOpencode(args) {
   }
   return r;
 }
-function runOnce({ scratch, prompt, model = BUILDER_MODEL, timeoutMs = Number(process.env.BUILDER_TIMEOUT_MS || 300_000) }) {
+function runOnce({ scratch, prompt, model = BUILDER_MODEL, attach = [], timeoutMs = Number(process.env.BUILDER_TIMEOUT_MS || 600_000) }) {
   const cfg = writeOpencodeConfig(scratch);
   const env = {
     PATH: process.env.PATH, HOME: process.env.HOME, LANG: process.env.LANG || 'C.UTF-8',
     OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
     OPENCODE_CONFIG: cfg, OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_CLAUDE_CODE: '1', OPENCODE_DISABLE_LSP_DOWNLOAD: '1',
   };
-  const args = ['run', '--pure', '--format', 'json', '--dir', scratch, '-m', `openrouter/${model}`, prompt];
+  // attach: files (relative to scratch) sent with the message, e.g. control-page screenshots as images.
+  const args = ['run', '--pure', '--format', 'json', '--dir', scratch, '-m', `openrouter/${model}`, prompt, ...attach.flatMap((f) => ['-f', f])];
   return new Promise((resolve) => {
     const child = spawn(OPENCODE_BIN, args, { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';

@@ -1,0 +1,108 @@
+html[data-variant="v-p1-benefits"] .p1-benefits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 20px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+html[data-variant="v-p1-benefits"] .p1-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0 20px;
+  min-width: 0;
+}
+
+html[data-variant="v-p1-benefits"] .p1-item:not(:first-child) {
+  border-left: 1px solid var(--rule);
+}
+
+html[data-variant="v-p1-benefits"] .p1-item:first-child {
+  padding-left: 0;
+}
+
+html[data-variant="v-p1-benefits"] .p1-item:last-child {
+  padding-right: 0;
+}
+
+html[data-variant="v-p1-benefits"] .p1-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--forest);
+}
+
+html[data-variant="v-p1-benefits"] .p1-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+html[data-variant="v-p1-benefits"] .p1-label {
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  margin: 0;
+}
+
+html[data-variant="v-p1-benefits"] .p1-fact {
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--stone);
+  margin: 0;
+}
+
+@media (max-width: 1000px) {
+  html[data-variant="v-p1-benefits"] .p1-benefits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  html[data-variant="v-p1-benefits"] .p1-item:nth-child(odd) {
+    border-left: 0;
+    padding: 0 20px 16px 0;
+  }
+
+  html[data-variant="v-p1-benefits"] .p1-item:nth-child(even) {
+    border-left: 1px solid var(--rule);
+    padding: 0 0 16px 20px;
+  }
+
+  html[data-variant="v-p1-benefits"] .p1-item:nth-child(n+3) {
+    border-top: 1px solid var(--rule);
+    padding-top: 16px;
+    padding-bottom: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  html[data-variant="v-p1-benefits"] .p1-benefits {
+    gap: 16px;
+    padding: 16px 0;
+  }
+
+  html[data-variant="v-p1-benefits"] .p1-item:nth-child(n) {
+    border-left: 0;
+    border-top: 0;
+    padding: 0;
+    gap: 8px;
+  }
+
+  html[data-variant="v-p1-benefits"] .p1-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  html[data-variant="v-p1-benefits"] .p1-label {
+    font-size: 16px;
+  }
+
+  html[data-variant="v-p1-benefits"] .p1-fact {
+    font-size: 14px;
+  }
+}

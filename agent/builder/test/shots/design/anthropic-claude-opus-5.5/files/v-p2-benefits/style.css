@@ -1,0 +1,72 @@
+html[data-variant="v-p2-benefits"] .pb-benefits {
+  margin: 4px 0 0;
+  padding: 0 0 24px;
+}
+
+html[data-variant="v-p2-benefits"] .pb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+}
+
+html[data-variant="v-p2-benefits"] .pb-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+html[data-variant="v-p2-benefits"] .pb-item > div {
+  min-width: 0;
+}
+
+html[data-variant="v-p2-benefits"] .pb-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -1px;
+  color: var(--forest);
+}
+
+html[data-variant="v-p2-benefits"] .pb-label {
+  margin: 0 0 2px;
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--ink);
+  max-width: none;
+}
+
+html[data-variant="v-p2-benefits"] .pb-text {
+  margin: 0;
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--stone);
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  html[data-variant="v-p2-benefits"] .pb-benefits {
+    padding-bottom: 24px;
+  }
+  html[data-variant="v-p2-benefits"] .pb-list {
+    gap: 20px 16px;
+  }
+  html[data-variant="v-p2-benefits"] .pb-item {
+    flex-direction: column;
+    gap: 6px;
+  }
+  html[data-variant="v-p2-benefits"] .pb-icon {
+    margin-top: 0;
+  }
+  html[data-variant="v-p2-benefits"] .pb-text {
+    font-size: 14px;
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "v-p3-offer-framing",
+  "pattern_id": "p3",
+  "title": "Condiții de livrare și retur",
+  "slots": {
+    "product.price_after": "price-after.html"
+  },
+  "css": "style.css"
+}

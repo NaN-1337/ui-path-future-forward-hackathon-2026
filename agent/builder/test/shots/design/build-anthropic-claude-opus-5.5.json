@@ -1,0 +1,64 @@
+[
+  {
+    "model": "anthropic/claude-opus-5.5",
+    "variant": "v-p1-benefits",
+    "status": "verified",
+    "secs": 72,
+    "cost_usd": 0.252189,
+    "attempts": [
+      {
+        "n": 1,
+        "model": "anthropic/claude-opus-5.5",
+        "cost_usd": 0.252189,
+        "failed": [],
+        "design": 7,
+        "design_detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 7, layout 7, typography 7, craft 8, mobile 7\nreviewer: A clean four-column benefits strip under the header. It uses the shop's Barlow Semi Condensed headings, forest line icons, rule dividers and a white ground, so it looks native. Icons are consistent and meaningful. Remaining nits: the icon sits beside the title on desktop but above it on mobile, the grey support text is a bit light and small, the strip adds height that pushes the hero down, and the\nissues:\n- Support lines are set in --stone at about 15px with light weight, so contrast and legibility are low, especially in the 2-line wraps on the phone.\n- The desktop icons (about 20px) are small and thin next to 17px bold titles, and they sit slightly high of the title's optical center.\n- On mobile the 2x2 grid has uneven rows: cells with 2-line text and cells with 1-line text leave ragged empty space, and titles sit far below the icons (about 20px gap).\n- The bottom border of the strip is inset (starts at the 48px padding) while the top border runs full width, so the edges are inconsistent; the vertical dividers also stop short of the strip edges.\n- The first column has no left separator and its text starts at the icon, while the later columns have a divider plus padding, so the gutters look uneven (the icon to divider spacing differs from column to column).\n- The strip is 86px tall on desktop and about 520px tall on mobile, pushing the hero headline and CTA down. The weight is heavy for a secondary reassurance row.\nfixes to apply:\n- Set the .benefit p/small text to color var(--ink) at about 75% opacity, or darken to #4f5a54, with font-size 15px and font-weight 400, line-height 1.4, so the support lines pass contrast.\n- Enlarge .benefit svg to 24px with stroke-width 1.75, color var(--forest), and align-self:flex-start with margin-top:2px so it centers on the 17px title cap height.\n- On mobile, shrink the vertical gap: .benefit {padding:16px 0; gap:8px} and set the icon-to-title gap to 8px. Use grid-auto-rows:1fr and align-content:start so rows are even, or put the icon inline left of the title as on desktop.\n- Make the strip's border-bottom a full-width 1px solid var(--rule) on the wrapper (not on the inner container) and give the dividers a consistent height with padding-inline:var(--pad) on each cell except the first.\n- Reduce the mobile strip height: use padding:12px var(--pad) on the container, and show the mobile benefits as a 2x2 grid with shorter row padding (14px). Consider a compact row of 2 lines per cell so the hero stays closer to the fold."
+      }
+    ]
+  },
+  {
+    "model": "anthropic/claude-opus-5.5",
+    "variant": "v-p2-benefits",
+    "status": "verified",
+    "secs": 68,
+    "cost_usd": 0.245221,
+    "attempts": [
+      {
+        "n": 1,
+        "model": "anthropic/claude-opus-5.5",
+        "cost_usd": 0.245221,
+        "failed": [],
+        "design": 7,
+        "design_detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 7, layout 6, typography 7, craft 7, mobile 7\nreviewer: A clean 2x2 benefits grid in the shop's own Barlow Semi Condensed and forest tokens, with consistent outline icons. It looks native and does not compete with the add-to-cart button. Small slips: icons are undersized and not optically aligned with their titles, uneven description wraps make the rows ragged, and the Livrare and Întrebări items duplicate the accordions below. The mobile version stack\nissues:\n- Icons look small and uneven: the return arrow is visibly smaller and lighter than the truck, calendar and envelope, and they sit slightly off the first-line centre of the titles.\n- Descriptions wrap unevenly (\"Ai 30 de zile să te / răzgândești\", the email on its own line), so the second row is ragged and the cells have different heights.\n- Vertical spacing is uneven: ~16px between the button and the grid, while the gap from the grid to the first accordion rule is larger, so the block floats instead of reading as a group with the button.\n- Titles are bold condensed at ~16px and the descriptions are ~14px grey with loose leading, so the title/description contrast is only fine. The 22px description leading looks airy next to the tight title.\n- On mobile the icons stack above the titles, adding height and breaking the desktop icon-left pattern. The 24px gap above the grid is larger than the gap between the rows, which weakens grouping.\n- The block repeats content found in the collapsed 'Livrare și retur' accordion directly below, so the page feels redundant; the 'Livrare' item has a generic calendar icon.\nfixes to apply:\n- Draw all four SVG icons in one 24px box with stroke-width 1.75, stroke var(--forest), and align them with the title: .benefit svg {width:24px;height:24px;margin-top:-2px} or align-items:flex-start with a matching line-height.\n- Set .benefit p {text-wrap:pretty; line-height:1.4; font-size:14px; color:var(--stone)} and let the grid use grid-template-columns:1fr 1fr with column-gap:var(--pad) so the wraps balance; keep the email with overflow-wrap:anywhere as a fallback.\n- Normalise spacing: margin-top:24px between the button and the grid, row-gap:20px inside it, margin-bottom:24px before the accordion rule, so the block is tight inside and generous outside.\n- Tighten the title/description pair: title font:600 16px/1.2 var(--sign); gap 2px; description 14px/1.4 in var(--stone).\n- On ≤480px keep the icon-left layout (display:grid; grid-template-columns:24px 1fr; column-gap:12px) with row-gap:16px instead of stacking the icon above the text.\n- Use a more meaningful icon for 'Livrare' (a clock or a box) than a calendar, and keep the stroke weight identical to the other three."
+      }
+    ]
+  },
+  {
+    "model": "anthropic/claude-opus-5.5",
+    "variant": "v-p3-offer-framing",
+    "status": "verified",
+    "secs": 136,
+    "cost_usd": 0.462173,
+    "attempts": [
+      {
+        "n": 1,
+        "model": "anthropic/claude-opus-5.5",
+        "cost_usd": 0.250936,
+        "failed": [
+          "design"
+        ],
+        "design": 6,
+        "design_detail": "score 6/10 (pass needs ≥7) · brand 8, hierarchy 6, layout 6, typography 7, craft 8, mobile 6\nreviewer: A clean, on-brand definition-style table with consistent line icons, Barlow Semi Condensed labels and shop rules. It has visible baseline slips: icons and labels sit higher than the values. The first row is darker than the other three, which makes the emphasis arbitrary. The block also pushes the size selector and the add-to-cart button down the page, and on mobile the value column is cramped.\nissues:\n- Labels and icons sit higher than the values in each row: the 'Transport' label baseline is about 4px above 'Gratuit de la 350 RON…'. Each row reads as misaligned instead of sharing one baseline.\n- Only the Transport value is dark ink, while Livrare, Retur and Plată are grey. The emphasis looks arbitrary, and the three grey values are low-contrast at about 13px.\n- Four equal-weight rows push the size selector and 'Adaugă în coș' about 230px lower on desktop. The block competes with the price and the primary action instead of supporting them.\n- Icons are thin and about 18px, small next to the bold condensed labels. They sit slightly higher than the label's optical centre.\n- On mobile the fixed label column leaves the value column narrow, and 'Gratuit de la 350 RON, altfel 19 RON' nearly touches the right edge. Rows are about 50px tall with small grey text, so the layout feels like a squeezed desktop table.\n- The label column is a wide fixed width, leaving a large empty gap between short labels such as 'Retur' and their values. The pairing is loose, and the block looks heavier than the 'Despre produs' accordion beneath it.\nfixes to apply:\n- Make each row `display:grid; grid-template-columns:24px 96px 1fr; align-items:baseline` (or `center`), with the same `line-height:1.4` and `font-size:15px` on label and value. Set the icon to `align-self:center` and remove any `margin-top` hacks.\n- Use one value colour for all four rows, `color:var(--ink)` at `font-size:15px`. Alternatively use `var(--stone)` for all four. Do not style the first row differently.\n- Tighten the block: `padding:10px 0` per row, and `margin-bottom:20px` to separate it from the description. Drop to 3 visible rows if the facts allow, or set the block's text to 14px. This keeps the add-to-cart button nearer the fold.\n- Redraw the icons at 20px with `stroke-width:1.75; stroke:var(--forest)`, in one family, with `flex:none` and a `margin-top` that lines up their centre with the label's x-height.\n- On max-width:480px stack the pair: label and icon on one line, value below it at `padding-left:32px`, or use `grid-template-columns:24px 1fr`. Keep the value at 15px with `var(--ink)` or `var(--stone)` and `overflow-wrap:anywhere` so nothing clips.\n- Reduce the label column to `grid-template-columns:24px 80px 1fr` on desktop so each value sits closer to its label. Set labels to `font-family:var(--sign); font-weight:600; font-size:16px`.",
+        "error": "design check failed: score 6/10 (pass needs ≥7) · brand 8, hierarchy 6, layout 6, typography 7, craft 8, mobile 6"
+      },
+      {
+        "n": 2,
+        "model": "anthropic/claude-opus-5.5",
+        "cost_usd": 0.211237,
+        "failed": [],
+        "design": 8,
+        "design_detail": "score 8/10 (pass needs ≥7) · brand 9, hierarchy 7, layout 8, typography 8, craft 8, mobile 8\nreviewer: A clean, on-brand definition-style list with hairline rules, forest line icons, Barlow Semi Condensed bold labels and stone values. It reads like the shop's own accordion rows and never competes with the price or the add-to-cart button. Remaining nits: the icons are slightly small and stroke-light next to the labels, the label column leaves a wide gap, the block is long enough to push the size sel\nissues:\n- The four rows are all equally weighted and sit between the price and the description. They push the size selector and the Adaugă în coș button about 187px lower on desktop, which dilutes the path to the primary action.\n- The icons are about 18px with a thin stroke next to the bold 15-16px labels. They look a bit light and small, and the truck and return arrow sit visually higher than the label baseline.\n- The value column starts at a fixed offset (x=856), leaving a wide gap after short labels like Retur and Plată. Label and value feel loosely coupled on desktop.\n- The values are stone grey at about 14px on white, which is a bit faint for the key facts. The label is much heavier than the value, so the label is read first and the actual info second.\n- On the phone the rows are 134px apart, each row has tall padding, and the block takes about 540px of height before the description. The icon column leaves the stacked text indented with no touch or scan benefit.\n- The top and bottom rules fully frame the block, and it duplicates the Livrare și retur accordion below, so the page repeats itself. The bottom rule also nearly touches the description with only modest spacing.\nfixes to apply:\n- Reduce row padding to about 10px 0 (from ~13px) so the block is more compact, and keep the margin-bottom at 20px before the description so the size selector and button stay close to the fold.\n- Draw the icons at 20px with stroke-width 1.75 in var(--forest), and align them to the label's first-line centre with align-items:center (or a 1px translateY) so the baselines match.\n- Make the grid on each row grid-template-columns: 24px 88px 1fr with column-gap 12px, so the value column starts about 124px from the left and sits closer to its label.\n- Darken the value text to var(--ink) at opacity .8, or use a colour near #4a554f at 15px/1.4, and set labels to weight 600 so the value is legible and label and value balance.\n- On mobile (<=480px), set the rows to padding 12px 0, and keep the icon, label and value on one line where there is room (grid-template-columns: 24px auto 1fr, or the value on its own line only when it wraps) to cut the block height by about a third.\n- Add margin-bottom: 24px below the last rule and keep the same 1px var(--rule) hairline as the accordion, so the block's spacing rhythm matches the rest of the page."
+      }
+    ]
+  }
+]

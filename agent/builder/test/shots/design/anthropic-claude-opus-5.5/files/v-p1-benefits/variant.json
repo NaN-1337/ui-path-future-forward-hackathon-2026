@@ -1,0 +1,1 @@
+{"id": "v-p1-benefits", "pattern_id": "p1", "title": "Bară cu avantaje sub meniu", "slots": {"global.header_after": "benefits.html"}, "css": "style.css"}

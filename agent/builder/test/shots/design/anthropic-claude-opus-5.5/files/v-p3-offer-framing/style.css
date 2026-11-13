@@ -1,0 +1,60 @@
+html[data-variant="v-p3-offer-framing"] .pf-offer {
+  margin: -6px 0 20px;
+  padding: 0;
+  max-width: 100%;
+  border-bottom: 1px solid var(--rule);
+}
+html[data-variant="v-p3-offer-framing"] .pf-row {
+  display: grid;
+  grid-template-columns: 22px 76px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+html[data-variant="v-p3-offer-framing"] .pf-row dt {
+  display: contents;
+}
+html[data-variant="v-p3-offer-framing"] .pf-row svg {
+  grid-column: 1;
+  display: block;
+  width: 22px;
+  height: 22px;
+  color: var(--forest);
+}
+html[data-variant="v-p3-offer-framing"] .pf-row dt span {
+  grid-column: 2;
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--ink);
+}
+html[data-variant="v-p3-offer-framing"] .pf-row dd {
+  grid-column: 3;
+  margin: 0;
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--stone);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  html[data-variant="v-p3-offer-framing"] .pf-row {
+    grid-template-columns: 22px minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 2px;
+  }
+  html[data-variant="v-p3-offer-framing"] .pf-row svg {
+    grid-row: 1;
+  }
+  html[data-variant="v-p3-offer-framing"] .pf-row dt span {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  html[data-variant="v-p3-offer-framing"] .pf-row dd {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}

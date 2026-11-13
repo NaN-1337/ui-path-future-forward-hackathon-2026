@@ -16,19 +16,22 @@ const SLOT_NOTES = {
   'cart.summary_after': 'cart page, inside the order summary box',
 };
 
-export function buildPrompt({ variantId, pattern, facts, attempt, revision, feedback = [], previousFailure = null, hasBase = false }) {
+export function buildPrompt({ variantId, pattern, facts, attempt, revision, feedback = [], previousFailure = null, hasBase = false, design = null, vertical = 'outdoor and running gear', previousShots = false }) {
   const pid = pattern.id;
   const slotList = Object.entries(SLOTS).map(([s, pages]) => `  - ${s}: ${SLOT_NOTES[s]} [pages: ${pages.join(', ')}]`).join('\n');
-  const factLines = Object.entries(facts).map(([k, v]) => `  - ${k}: ${JSON.stringify(v)}${['name', 'free_shipping_threshold', 'currency', 'return_days'].includes(k) ? `  → write {{shop.${k}}}` : ''}`).join('\n');
+  const scalar = (v) => typeof v === 'string' || typeof v === 'number';
+  const factLines = Object.entries(facts).map(([k, v]) => `  - ${k}: ${JSON.stringify(v)}${scalar(v) ? `  → write {{shop.${k}}}` : ''}`).join('\n');
+  const placeholders = Object.entries(facts).filter(([, v]) => scalar(v)).map(([k]) => `{{shop.${k}}}`).join(', ');
   const fold = pattern.visibility >= 3
     ? `It MUST be visible above the fold: inside the first 800px of a 1280x800 window on first load of the ${pattern.page} page, without scrolling or clicking.`
     : `It must be visible on the ${pattern.page} page on first load (no click needed); it may sit below the fold.`;
 
   const parts = [];
-  parts.push(`You are building ONE A/B-test variant for "${facts.name}", a small Romanian online shop (outdoor and running gear, prices in ${facts.currency}).
+  parts.push(`You are building ONE A/B-test variant for "${facts.name}", a small Romanian online shop (${vertical}, prices in ${facts.currency}).
 Write files ONLY inside the folder ./variant/ of the current directory. You cannot run commands. ./context/ holds read-only references:
   - context/page.html: the current ${pattern.page} page HTML (control), to see the markup and class names.
-  - context/shop-style.css: the shop's stylesheet, to match colors, fonts and spacing.
+  - context/shop-style.css: the shop's stylesheet, to match colors, fonts and spacing.${design ? `
+  - context/control-desktop.png, context/control-mobile.png: screenshots of the current ${pattern.page} page (attached to this message).` : ''}
 Do not read anything outside the current directory.`);
 
   parts.push(`## The pattern to build
@@ -56,17 +59,18 @@ ${slotList}`);
 3. Text in Romanian, written by you, short and natural. Do not copy wording, names, logos or images from other shops. No external URLs or remote images (inline SVG is fine). Links only to plain shop paths like /c/alergare or /cart, with no query string (never add ?variant=).
 4. Claims: state only facts listed below. Use the {{shop.*}} placeholders instead of typing those numbers. Write NO other numbers. Do not call returns or anything else "free" (gratuit) unless facts say so; only shipping over the threshold is free. Do not mention reviews, ratings, stars, stock levels, other shoppers' activity, discounts, promo codes, countdowns, deadlines, bestseller labels, guarantees or awards: the shop cannot back them.
 5. No console errors: if you write script.js, guard every querySelector result before using it.
-6. Keep it small (under 10 KB total) and on-brand with context/shop-style.css.
+6. Keep it small (under 16 KB total) and on-brand with context/shop-style.css.
 7. It must also work on a phone (390x844, checked automatically): the page must not scroll sideways, the data-pattern element must fit within 390px, its text must wrap instead of being cut off or overlapping (no white-space:nowrap or fixed widths on long text; let rows wrap with flex-wrap or stack them in a @media (max-width: 600px) rule), font size at least 12px, and nothing may cover #add-to-cart.
 
 Facts the shop can back (its facts.json):
 ${factLines}
-Placeholders available in snippets: {{shop.name}}, {{shop.free_shipping_threshold}}, {{shop.currency}}, {{shop.return_days}}; on product/category slots also {{product.name}}, {{product.price}}, {{product.slug}}.
+Placeholders available in snippets: ${placeholders}; on product/category slots also {{product.name}}, {{product.price}}, {{product.slug}}.
 
-Working example (a different pattern; do not copy it):
+Format example only (a different pattern; it shows the file layout, not the design bar; do not copy it):
   variant.json: {"id":"v-sample-banner","pattern_id":"sample","title":"Transport gratuit","slots":{"global.top":"top.html"},"css":"style.css"}
-  top.html: <div data-pattern="sample" class="sample-banner">Transport gratuit de la {{shop.free_shipping_threshold}} {{shop.currency}}.</div>
-  style.css: html[data-variant="v-sample-banner"] .sample-banner {background:#214f41;color:white;text-align:center;padding:13px 20px;font-size:14px;}`);
+  top.html: <div data-pattern="sample" class="sample-banner"><p>Transport gratuit de la {{shop.free_shipping_threshold}} {{shop.currency}}</p></div>
+  style.css: html[data-variant="v-sample-banner"] .sample-banner {background:var(--<brand colour token>);color:var(--<its ink token>);padding:12px var(--<page padding token>);}`);
+  if (design) parts.push(design);
 
   if (revision > 0) {
     parts.push(`## Revision ${revision}
@@ -75,7 +79,7 @@ ${untrusted('lab objections', feedback.map((f) => `- ${f}`).join('\n') || '- (no
   }
   if (previousFailure) {
     parts.push(`## Attempt ${attempt}: fix the previous attempt
-./variant/ holds the files of attempt ${attempt - 1}. The automatic checks failed with the output below. Fix every problem listed, keep everything else, and make sure all rules still hold.
+./variant/ holds the files of attempt ${attempt - 1}. The automatic checks failed with the output below. Fix every problem listed (for [design]: apply the reviewer's fixes and the lint items, and raise the weak criteria${previousShots ? '; context/previous-*.png show how attempt ' + (attempt - 1) + ' rendered' : ''}), keep everything else, and make sure all rules and the design brief still hold.
 ${previousFailure}`);
   }
   parts.push(`When the files are written, reply with one short line saying what you built. Do not ask questions.`);
@@ -86,7 +90,8 @@ ${previousFailure}`);
 export function failureText(checks, error) {
   const out = [];
   if (error && !checks.build) out.push(`The coding run itself failed: ${error}`);
-  for (const k of ['build', 'smoke', 'visibility', 'mobile']) {
+  for (const k of ['build', 'smoke', 'visibility', 'mobile', 'design']) {
+    if (k === 'design' && checks.design === undefined) continue;
     const c = checks[k];
     if (!c) out.push(`[${k}] not run (an earlier check failed)`);
     else out.push(`[${k}] ${c.pass ? 'PASS' : 'FAIL'}\n${c.detail}`);

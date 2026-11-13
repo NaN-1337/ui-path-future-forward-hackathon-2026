@@ -1,0 +1,9 @@
+{
+  "id": "v-p2-benefits",
+  "pattern_id": "p2",
+  "title": "Beneficii comandă",
+  "slots": {
+    "global.header_after": "benefits.html"
+  },
+  "css": "style.css"
+}

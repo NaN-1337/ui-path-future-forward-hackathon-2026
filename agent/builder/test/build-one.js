@@ -6,10 +6,13 @@
 //      attempt 2 gets the failure output in its prompt and passes
 //   3b. p1 with a test hook that adds a phone-only CSS rule to attempt 1 -> attempt 1 passes build/smoke/
 //      visibility but fails the 390x844 mobile check; attempt 2 gets the mobile failure in its prompt
-//   cost fields: attempts[].cost_usd/model and top-level cost_usd (= sum) on every record
+//   design: every verified variant passed the fifth check (design lint + vision review, score >= 7) with a
+//      close-up artifact; any natural design failure must have its fixes in the next attempt's prompt and the
+//      previous render attached; the design review is never run on an attempt whose core checks failed
+//   cost fields: attempts[].cost_usd/model and top-level cost_usd (= sum, design reviews included) on every record
 //   4. the same builds again with OFFLINE=1, no API key and no OpenCode binary -> identical result from cache
 //   5. control pages byte-identical before/after; repo shop/ untouched; scripts/validate-run.js passes
-// Paid calls happen only on a cold cache (~$0.01); reruns are free.
+// Paid calls happen only on a cold cache (OpenCode builds + design reviews, ~$1-2 on a top model); reruns are free.
 import '../../../lib/env.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -96,7 +99,8 @@ function phase(name, env) {
   const out = execFileSync(process.execPath, [SELF, '--phase', runDir, installDir], { env: { ...process.env, RUNS_DIR: RUNS, SHOP_VARIANTS_DIR: installDir, TMPDIR: SCRATCH_TMP, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 1_500_000 });
   return { runDir, installDir, results: JSON.parse(out.trim().split('\n').at(-1)) };
 }
-const brief = (v) => `${v.variant_id}: ${v.status}; attempts: ${v.attempts.map((a) => `#${a.n}[${['build', 'smoke', 'visibility', 'mobile'].map((k) => `${k}=${a.checks[k] ? (a.checks[k].pass ? 'pass' : 'FAIL') : '-'}`).join(' ')}]`).join(' ') || 'none'}`;
+const score = (c) => c?.detail?.match(/^score (\d+)/)?.[1];
+const brief = (v) => `${v.variant_id}: ${v.status}; attempts: ${v.attempts.map((a) => `#${a.n}[${['build', 'smoke', 'visibility', 'mobile', 'design'].map((k) => `${k}=${a.checks[k] ? (a.checks[k].pass ? 'pass' : 'FAIL') : '-'}${k === 'design' && score(a.checks[k]) ? `(${score(a.checks[k])})` : ''}`).join(' ')}]`).join(' ') || 'none'}`;
 
 const repoShopBefore = treeHash(path.join(ROOT, 'shop'), repoShopSkip);
 const repoVariantsBefore = fs.readdirSync(path.join(ROOT, 'shop/variants')).sort();
@@ -137,6 +141,26 @@ const mp1 = path.join(on.runDir, 'variants/logs/v-p1-mobile-r0-a1.prompt.md');
 check(fs.existsSync(mp1) && /work on a phone \(390x844/.test(fs.readFileSync(mp1, 'utf8')), 'attempt 1 prompt states the phone (390x844) requirements');
 const m5shot = v5.screenshots?.['home-mobile'] && path.join(on.runDir, v5.screenshots['home-mobile']);
 check(isPng(m5shot) && m5shot.endsWith(`v-p1-mobile-r0-a${v5.attempts.length}-home-mobile.png`) && isPng(path.join(on.runDir, m1.mobile?.artifact || '-')), `mobile screenshots saved for the failing and the passing attempt: ${m1.mobile?.artifact}, ${v5.screenshots?.['home-mobile']}`);
+
+// design check (fifth check)
+for (const v of [v1, v3, v5, v4]) {
+  const d = v.checks.design;
+  const art = d?.artifact && path.join(on.runDir, d.artifact);
+  check(v.status === 'verified' && d?.pass === true && Number(score(d)) >= 7 && isPng(art) && v.screenshots?.[`home-design`] === d.artifact, `${v.variant_id} r${v.revision} design check passed: ${(d?.detail || 'missing').split('\n')[0]}; close-up ${d?.artifact}`);
+}
+const allAttempts = [v1, v3, v5, v4].flatMap((v) => v.attempts.map((a, i) => ({ v, a, next: v.attempts[i + 1] })));
+check(allAttempts.every(({ a }) => (['build', 'smoke', 'visibility', 'mobile'].every((k) => a.checks[k]?.pass) ? a.checks.design != null : a.checks.design == null)), 'design review ran exactly on the attempts whose four core checks passed');
+check(allAttempts.filter(({ a }) => a.checks.design).every(({ a }) => /design review .* score \d+\/10/.test(a.agent_log)), 'agent_log records the design reviewer model, score and cost on every reviewed attempt');
+const p1a1 = fs.readFileSync(path.join(on.runDir, 'variants/logs/v-p1-benefits-r0-a1.prompt.md'), 'utf8');
+check(/## Design brief/.test(p1a1) && /var\(--forest\)|--forest: /.test(p1a1) && /control-desktop\.png/.test(p1a1) && /stroke-width 1\.75/.test(p1a1), 'attempt 1 prompt carries the design brief with the shop\'s real tokens, icon rules and the control screenshots');
+const natural = allAttempts.filter(({ a, next }) => a.checks.design && !a.checks.design.pass && next);
+if (!natural.length) console.log('INFO  no natural design failure happened in this run (every reviewed attempt scored >= 7 first time); the feedback path is covered by agent/builder/test/design-compare.js runs');
+for (const { v, a, next } of natural) {
+  const pf = path.join(on.runDir, `variants/logs/${v.variant_id}-r${v.revision}-a${next.n}.prompt.md`);
+  const txt = fs.existsSync(pf) ? fs.readFileSync(pf, 'utf8') : '';
+  check(txt.includes(`[design] FAIL\n${a.checks.design.detail}`) && /context\/previous-\*\.png/.test(txt), `natural design failure: ${v.variant_id} attempt ${a.n} scored ${score(a.checks.design)}/10 -> attempt ${next.n} prompt carries the reviewer's fixes and the previous render (next: design ${next.checks.design ? `${next.checks.design.pass ? 'pass' : 'FAIL'} ${score(next.checks.design)}` : 'not run'})`);
+  console.log('      fed back:\n' + a.checks.design.detail.split('\n').slice(0, 10).map((l) => `      | ${l}`).join('\n'));
+}
 
 // cost fields
 const r6 = (x) => Math.round(x * 1e6) / 1e6;

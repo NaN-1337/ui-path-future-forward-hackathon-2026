@@ -1,0 +1,9 @@
+{
+  "id": "v-p3-offer-framing",
+  "pattern_id": "p3",
+  "title": "Transport și livrare, lângă preț",
+  "slots": {
+    "product.price_after": "offer.html"
+  },
+  "css": "style.css"
+}

@@ -1,0 +1,80 @@
+[
+  {
+    "variant": "v-p1-benefits",
+    "reviewer": "anthropic/claude-sonnet-5.5",
+    "score": 5,
+    "pass": false,
+    "lint": [
+      "literal colours in CSS: #f0f2ef, #1f2b26, #d9ddd7, #2d4a3b",
+      "a literal font-family in CSS",
+      "decorative dots or squares as bullets"
+    ],
+    "cost_usd": 0.022668,
+    "secs": 15.351,
+    "detail": "score 5/10 (pass needs ≥7 and no lint finding) · brand 6, hierarchy 5, layout 5, typography 6, craft 4, mobile 5\nreviewer: A tidy full-width strip in the shop's palette and Barlow, with a bold lead word followed by lighter detail. It is still the default pattern: small square forest bullets in a tinted band and no icons, so the four facts are hard to scan. On desktop the four items are spread with uneven gaps and the bullets sit above the text's optical centre. On mobile it is a plain stacked list that pushes the hero\ndesign lint (must fix):\n- literal colours in CSS: #f0f2ef, #1f2b26, #d9ddd7, #2d4a3b: use the shop's colour tokens via var(--…) (or color-mix() of two tokens) instead of literal colours\n- a literal font-family in CSS: use the shop's font tokens (font-family: var(--…)) or inherit\n- decorative dots or squares as bullets: use a meaningful drawn icon or nothing; let alignment and type carry the list\nissues:\n- Small square bullets (about 6px) are the generic AI-tell marker. They carry no meaning, and they sit high, above the x-height centre of the text.\n- No icons for shipping, delivery, returns or payment, so the strip is hard to scan. All four items have equal weight and none leads.\n- On desktop the items use space-between across 1184px, so the gaps are uneven (about 120px, 110px and 110px). The first item is tight to the left margin, and the strip reads as scattered rather than a grid of four.\n- The band is full-width mist with a rule above and below. It adds about 50px of chrome between the header and the hero, so it feels like a bolted-on bar rather than part of the page.\n- On mobile the four items stack as a bulleted list in a grey panel, about 270px tall. That is the default pattern, it pushes the hero down, and the line spacing is slightly uneven.\n- Text is about 15px with a bold semi-condensed lead-in. The lead-in is fine, but the size is small beside the 16-17px nav, and the stone-grey detail is a little weak against the mist background.\nfixes to apply:\n- Remove the square ::before bullets. Replace them with 20px line icons in one family (truck, parcel, return arrow, card), stroke-width 1.75, colour var(--forest), with a 10px gap to the text, vertically centred with align-items:center.\n- On desktop use display:grid; grid-template-columns:repeat(4,1fr); column-gap:32px inside the same max-width and padding as the header (var(--pad)). Align items to the start and keep the lead-in and detail on one baseline, so the four columns read as equal.\n- Set the strip to background:var(--white) or var(--mist) with a single border-bottom:1px solid var(--rule) and no top border. Reduce the padding to 12px var(--pad) so it reads as part of the header.\n- On mobile use a 2x2 grid (grid-template-columns:1fr 1fr; gap:12px 16px) with the icon above or beside a two-line label, instead of a stacked list. Padding 14px var(--pad), so the strip is about 100px tall and the hero stays visible.\n- Set the lead-in to font-family:var(--sign); font-weight:600; color:var(--forest-dark) at 16px. Set the detail to color:var(--ink) at 15px, so the contrast is higher and the sizes follow the nav's scale.\n- Keep each item's lead-in and detail inside one flex child with line-height:1.35 and text-wrap:balance, so wraps at narrow widths never leave a single orphaned word."
+  },
+  {
+    "variant": "v-p1-benefits",
+    "reviewer": "google/gemini-3.8-flash",
+    "score": 5,
+    "pass": false,
+    "lint": [
+      "literal colours in CSS: #f0f2ef, #1f2b26, #d9ddd7, #2d4a3b",
+      "a literal font-family in CSS",
+      "decorative dots or squares as bullets"
+    ],
+    "cost_usd": 0.00632775,
+    "secs": 15.504,
+    "detail": "score 5/10 (pass needs ≥7 and no lint finding) · brand 5, hierarchy 5, layout 5, typography 6, craft 4, mobile 4\nreviewer: A functional but generic trust bar. Using raw square bullets in a tinted container feels uncrafted, and stacking all four items vertically on mobile pushes the hero too far down.\ndesign lint (must fix):\n- literal colours in CSS: #f0f2ef, #1f2b26, #d9ddd7, #2d4a3b: use the shop's colour tokens via var(--…) (or color-mix() of two tokens) instead of literal colours\n- a literal font-family in CSS: use the shop's font tokens (font-family: var(--…)) or inherit\n- decorative dots or squares as bullets: use a meaningful drawn icon or nothing; let alignment and type carry the list\nissues:\n- Square bullets in a grey tinted strip read as a generic list rather than a polished ecommerce trust bar.\n- Mobile layout stacks all items into a tall list, consuming excessive vertical space above the hero.\n- Lack of custom iconography reduces scannability across the four benefits.\nfixes to apply:\n- Remove square bullet indicators (`list-style: none`) and replace with lightweight SVG icons or clean vertical dividers (`border-right: 1px solid var(--rule)`).\n- On mobile, format items as a compact horizontal scroll or 2x2 grid to reduce vertical footprint.\n- Align text and icon baselines optically within each benefit item using `display: flex; align-items: center; gap: 8px;`."
+  },
+  {
+    "variant": "v-p2-benefits",
+    "reviewer": "anthropic/claude-sonnet-5.5",
+    "score": 4,
+    "pass": false,
+    "lint": [
+      "a 4px coloured side stripe (border-left)"
+    ],
+    "cost_usd": 0.022038,
+    "secs": 14.673,
+    "detail": "score 4/10 (pass needs ≥7 and no lint finding) · brand 6, hierarchy 5, layout 6, typography 6, craft 3, mobile 6\nreviewer: This is the stock AI pattern: a grey-tinted panel with a dark forest side stripe, a list with small yellow square bullets, and bold lead-ins. The tokens are right (Barlow, forest, mist), but the stripe, square bullets and panel are not in the shop's own language. The rows are plain text with no icons, so shipping, delivery, returns and contact are hard to scan. The panel pushes the description and\ndesign lint (must fix):\n- a 4px coloured side stripe (border-left): no side stripes: separate with whitespace or a 1px hairline in the line colour, or set the block on the quiet surface colour\nissues:\n- The 4px forest left stripe on a mist panel is a known AI tell. Nothing else on the page uses a side stripe, and the shop's cards and rules do not either.\n- The yellow square bullets (--sun #e9b949) are decoration with no meaning. They add a colour accent the product page does not use and make the list look generic.\n- The four rows have no icons, so a shopper cannot tell shipping, delivery, returns and contact apart at a glance. Each row reads as the same line of text.\n- The panel sits between price and description as a heavy tinted block with a stripe. It pushes the description and the size/CTA down by about 170px and competes with the price and the primary button.\n- The bold lead-ins are in forest and the rest of each line is in ink. The 14px body with 32px row pitch feels loose and small next to the 16px description. There is no clear lead row.\n- The Contact row (an email address) is a different kind of information from the three service facts. It is not clickable and gets the same weight as the others.\nfixes to apply:\n- Remove the border-left stripe and the mist background. Use a plain block with border-top and border-bottom: 1px solid var(--rule), padding 16px 0, and no radius, to match the accordion rules below.\n- Delete the yellow square bullets (the ::before pseudo-elements). Replace them with a 24px line icon per row (truck, parcel or clock, return arrow, envelope) in one family, stroke-width 1.75, colour var(--forest).\n- Make each row a flex line with align-items:center and gap 12px. Set the lead-in to font-family var(--sign), weight 600, 16px, colour var(--ink), and the remainder to var(--text) 15px, colour var(--stone).\n- Cut the vertical spacing to row gap 10–12px and the panel margin to 16px 0 24px. Alternatively, move the block below the Add to cart button so the price, size and CTA stay close together.\n- Make the email a link: a[href^=mailto] with colour var(--forest), text-decoration underline, text-underline-offset 3px. Give the row min-height 44px on mobile.\n- On phones, keep a single column with padding 0 and a 44px minimum row height. Use 16px text so it matches the description size, and keep the line-height at 1.4."
+  },
+  {
+    "variant": "v-p2-benefits",
+    "reviewer": "google/gemini-3.8-flash",
+    "score": 5,
+    "pass": false,
+    "lint": [
+      "a 4px coloured side stripe (border-left)"
+    ],
+    "cost_usd": 0.00724275,
+    "secs": 10.754,
+    "detail": "score 5/10 (pass needs ≥7 and no lint finding) · brand 5, hierarchy 5, layout 5, typography 5, craft 4, mobile 5\nreviewer: The added element uses a generic callout pattern with a left border accent and square bullets that feels foreign to the shop's minimal aesthetic.\ndesign lint (must fix):\n- a 4px coloured side stripe (border-left): no side stripes: separate with whitespace or a 1px hairline in the line colour, or set the block on the quiet surface colour\nissues:\n- Decorative dark green border stripe on the left edge looks like an alert or callout box\n- Yellow square bullet points appear generic and misaligned with product styling\n- Tinted container card adds unnecessary visual weight above the product description\n- Placement between price and description interrupts primary buying flow\nfixes to apply:\n- Remove border-left stripe and set background to transparent\n- Replace square bullets with relevant lightweight line icons or remove markers\n- Relocate delivery and return benefits below the add-to-cart button or into accordion sections\n- Use standard font size and muted token colors to integrate naturally with surrounding copy"
+  },
+  {
+    "variant": "v-p3-offer-framing",
+    "reviewer": "anthropic/claude-sonnet-5.5",
+    "score": 4,
+    "pass": false,
+    "lint": [
+      "a 3px coloured side stripe (border-left)",
+      "decorative dots or squares as bullets"
+    ],
+    "cost_usd": 0.022506,
+    "secs": 15.155,
+    "detail": "score 4/10 (pass needs ≥7 and no lint finding) · brand 6, hierarchy 5, layout 6, typography 6, craft 3, mobile 5\nreviewer: The element is a tinted --mist panel with a dark left stripe and four square-bulleted rows. It uses the shop's fonts and colours, but it is the stock AI pattern of a bulleted list in a grey box with a side stripe. It has no icons, so the four facts are hard to scan. The box sits between price and description with equal-weight rows, so it competes with the buy flow and pushes the size select and bu\ndesign lint (must fix):\n- a 3px coloured side stripe (border-left): no side stripes: separate with whitespace or a 1px hairline in the line colour, or set the block on the quiet surface colour\n- decorative dots or squares as bullets: use a meaningful drawn icon or nothing; let alignment and type carry the list\nissues:\n- A coloured left border stripe (about 4px, --forest) on a --mist tinted box is a recognisable AI tell. The shop's own patterns use hairline --rule dividers, not stripes or tinted panels.\n- The square --forest bullets are generic and carry no meaning. There are no icons depicting shipping, delivery, return or payment, so the rows are not quickly scannable.\n- All four rows have the same weight and size. Free shipping, the main incentive, does not lead, and the rest reads as a uniform list.\n- The box sits directly under the price with about 24px above and below. It is tall (about 136px) and pushes the size select and the Add to cart button down by roughly 155px, so the panel competes with the buy flow.\n- Text is about 14px with bold --forest labels followed by --ink text. It is small next to the 17px description. Bold lead-in words and running text in one line make a dense, list-like block.\n- On mobile the box is full width with 40px of left padding eaten by the stripe and bullets. Rows are about 54px apart, with no touch target involved. It is a squeezed desktop list rather than a layout designed for 390px, and it adds a lot of height before the size select.\nfixes to apply:\n- Remove the border-left stripe, the --mist background and the border-radius box. Use a plain block with border-top and border-bottom 1px solid var(--rule) and padding 16px 0, matching the accordions below.\n- Replace the square bullets with consistent line icons (truck, clock or box, return arrow, card) at 20px, stroke-width 1.75, stroke var(--forest), in a 20px column with a 12px gap to the text. Align them to the first-line baseline.\n- Make the free shipping row the lead: font-family var(--sign), 16px, weight 600, colour var(--forest). Set the other three rows at 14px, weight 400, colour var(--stone), with the label words weight 500 in var(--ink).\n- Tighten the block. Use row gap 8px, padding 12px 0, and a 2x2 grid on desktop (grid-template-columns: 1fr 1fr) so the height is about 70px. Keep margin 16px above and 20px below so the size select stays near the fold.\n- On max-width 480px keep a single column with row gap 10px and 15px text. Drop the left padding to 0 and let the block run flush to the page padding var(--pad), so text spans the full width without wrapping.\n- Move the block below the Add to cart button, or inside the existing Livrare și retur accordion area. Then price, size and button remain the primary path, and the delivery notes support it as quiet text."
+  },
+  {
+    "variant": "v-p3-offer-framing",
+    "reviewer": "google/gemini-3.8-flash",
+    "score": 5,
+    "pass": false,
+    "lint": [
+      "a 3px coloured side stripe (border-left)",
+      "decorative dots or squares as bullets"
+    ],
+    "cost_usd": 0.0084465,
+    "secs": 14.811,
+    "detail": "score 5/10 (pass needs ≥7 and no lint finding) · brand 5, hierarchy 5, layout 5, typography 5, craft 4, mobile 5\nreviewer: Functional offer summary that relies on generic container patterns—tinted panel, heavy accent border, and square bullets—rather than the site's cleaner line-based visual language.\ndesign lint (must fix):\n- a 3px coloured side stripe (border-left): no side stripes: separate with whitespace or a 1px hairline in the line colour, or set the block on the quiet surface colour\n- decorative dots or squares as bullets: use a meaningful drawn icon or nothing; let alignment and type carry the list\nissues:\n- Uses AI trope styling: tinted card background paired with a heavy left accent border\n- Square bullets are generic and provide poor visual scanning compared to purposeful iconography\n- The container box adds unnecessary visual weight above the product description\nfixes to apply:\n- Remove background tint and border-left to align with the page's lightweight line aesthetic\n- Replace square bullets with 18px line icons using stroke var(--forest)\n- Set font-size to 14px with var(--ink) and adjust vertical list spacing to 8px"
+  }
+]

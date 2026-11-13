@@ -1,0 +1,9 @@
+{
+  "id": "v-p1-benefits",
+  "pattern_id": "p1",
+  "title": "Servicii pentru comanda ta",
+  "slots": {
+    "global.header_after": "benefits.html"
+  },
+  "css": "style.css"
+}

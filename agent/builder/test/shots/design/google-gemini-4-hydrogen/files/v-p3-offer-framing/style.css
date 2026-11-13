@@ -1,0 +1,105 @@
+html[data-variant="v-p3-offer-framing"] .p3-offer {
+  margin: 20px 0 24px;
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-row {
+  display: grid;
+  grid-template-columns: 20px 112px minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 14px;
+  padding: 8px 0;
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-row + .p3-row {
+  border-top: 1px solid var(--rule);
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-icon-box {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  color: var(--forest);
+  flex: none;
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-icon--nudge {
+  transform: translateY(1px);
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-label {
+  font-family: var(--text);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--stone);
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-row--lead .p3-label {
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+html[data-variant="v-p3-offer-framing"] .p3-value {
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--stone);
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 900px) {
+  html[data-variant="v-p3-offer-framing"] .p3-row {
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 12px 0;
+  }
+
+  html[data-variant="v-p3-offer-framing"] .p3-icon-box {
+    grid-column: 1;
+    grid-row: 1;
+    width: 24px;
+    height: 24px;
+    align-self: center;
+  }
+
+  html[data-variant="v-p3-offer-framing"] .p3-label {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  html[data-variant="v-p3-offer-framing"] .p3-value {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 600px) {
+  html[data-variant="v-p3-offer-framing"] .p3-value {
+    font-size: 14px;
+  }
+}
