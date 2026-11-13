@@ -1,26 +1,165 @@
 {
-  "$id": "variant.schema.json", "title": "variants/<variant_id>.json — written by builder, read by lab, runner, console",
-  "type": "object", "additionalProperties": false,
-  "required": ["variant_id", "pattern_id", "flag", "status", "revision", "attempts", "checks", "failure_reason", "preview_url", "updated_at"],
+  "$id": "variant.schema.json",
+  "title": "variants/<variant_id>.json \u2014 written by builder, read by lab, runner, console",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "variant_id",
+    "pattern_id",
+    "flag",
+    "status",
+    "revision",
+    "attempts",
+    "checks",
+    "failure_reason",
+    "preview_url",
+    "updated_at"
+  ],
   "$defs": {
-    "check": { "type": ["object", "null"], "additionalProperties": false, "required": ["pass", "detail"],
-      "properties": { "pass": { "type": "boolean" }, "detail": { "type": "string" }, "artifact": { "type": "string" } } },
-    "checks": { "type": "object", "additionalProperties": false, "required": ["build", "smoke", "visibility"],
-      "properties": { "build": { "$ref": "#/$defs/check" }, "smoke": { "$ref": "#/$defs/check" }, "visibility": { "$ref": "#/$defs/check" } } }
+    "check": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "pass",
+        "detail"
+      ],
+      "properties": {
+        "pass": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "artifact": {
+          "type": "string"
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "build",
+        "smoke",
+        "visibility"
+      ],
+      "properties": {
+        "build": {
+          "$ref": "#/$defs/check"
+        },
+        "smoke": {
+          "$ref": "#/$defs/check"
+        },
+        "visibility": {
+          "$ref": "#/$defs/check"
+        },
+        "mobile": {
+          "$ref": "#/$defs/check"
+        }
+      }
+    }
   },
   "properties": {
-    "variant_id": { "type": "string", "pattern": "^v-[a-z0-9-]{1,40}$", "description": "Also the shop flag id used in ?variant=" },
-    "pattern_id": { "type": "string" },
-    "flag": { "type": "string", "description": "Same as variant_id" },
-    "status": { "enum": ["building", "verified", "failed", "blocked_needs_facts"] },
-    "revision": { "type": "integer", "minimum": 0, "description": "0 = first build; n = after n revise rounds" },
-    "revise_feedback": { "type": "array", "items": { "type": "string" }, "description": "Persona reasons the runner passed in for this revision" },
-    "attempts": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["n", "started_at", "checks"],
-      "properties": { "n": { "type": "integer" }, "started_at": { "type": "string" }, "checks": { "$ref": "#/$defs/checks" }, "error": { "type": "string" }, "agent_log": { "type": "string" } } } },
-    "checks": { "$ref": "#/$defs/checks" },
-    "failure_reason": { "type": ["string", "null"] },
-    "preview_url": { "type": ["string", "null"], "description": "<shop>/?variant=<variant_id>" },
-    "screenshots": { "type": "object", "additionalProperties": { "type": "string" }, "description": "page -> PNG path relative to run dir" },
-    "updated_at": { "type": "string", "format": "date-time" }
+    "variant_id": {
+      "type": "string",
+      "pattern": "^v-[a-z0-9-]{1,40}$",
+      "description": "Also the shop flag id used in ?variant="
+    },
+    "pattern_id": {
+      "type": "string"
+    },
+    "flag": {
+      "type": "string",
+      "description": "Same as variant_id"
+    },
+    "status": {
+      "enum": [
+        "building",
+        "verified",
+        "failed",
+        "blocked_needs_facts"
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "0 = first build; n = after n revise rounds"
+    },
+    "revise_feedback": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Persona reasons the runner passed in for this revision"
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "n",
+          "started_at",
+          "checks"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "checks": {
+            "$ref": "#/$defs/checks"
+          },
+          "error": {
+            "type": "string"
+          },
+          "agent_log": {
+            "type": "string"
+          },
+          "cost_usd": {
+            "type": "number"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checks": {
+      "$ref": "#/$defs/checks"
+    },
+    "failure_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "preview_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "<shop>/?variant=<variant_id>"
+    },
+    "screenshots": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "page -> PNG path relative to run dir"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cost_usd": {
+      "type": "number",
+      "description": "Total LLM spend across attempts"
+    }
   }
 }
