@@ -95,6 +95,7 @@ try {
   const counts = {};
   for (let i = 0; i < VISITORS; i++) {
     const ctx = await browser.newContext({ viewport: i % 2 ? { width: 390, height: 844 } : { width: 1366, height: 900 } });
+    await ctx.addCookies([{ name: 'ab_internal', value: '1', url: SHOP }]); // test traffic: excluded from real results
     const p = await ctx.newPage();
     await p.goto(SHOP, { waitUntil: 'domcontentloaded' });
     const arm = await p.locator('html').getAttribute('data-variant');
@@ -111,7 +112,7 @@ try {
   await page.waitForSelector('.arm .bignum', { timeout: 60_000 });
   await page.waitForTimeout(4000);
   await shot('live-results');
-  const res = await (await fetch(`${process.env.SHOP_URL || 'http://localhost:3000'}/api/results?run_id=${runId}`)).json();
+  const res = await (await fetch(`${process.env.SHOP_URL || 'http://localhost:3000'}/api/results?run_id=${runId}&include_internal=1`)).json();
   for (const a of res.arms) log(`  ${a.variant_id.padEnd(24)} visitors ${a.visitors}  add_to_cart ${a.add_to_cart}  rate ${(a.rate * 100).toFixed(0)}% [${(a.ci_low * 100).toFixed(0)}–${(a.ci_high * 100).toFixed(0)}]`);
   const total = res.arms.reduce((s, a) => s + a.visitors, 0);
   if (total < VISITORS * 0.8) throw new Error(`results show ${total} visitors, expected ~${VISITORS}`);
