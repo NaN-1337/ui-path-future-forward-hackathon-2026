@@ -42,6 +42,10 @@ async function advanceLocked(runDir, opts) {
   once('start', { step: 'start', decision: 'start', reason: `Run started for ${brief.shop_url}.`, input: { category: brief.category, country: brief.country } });
   if (!exists(runDir, 'competitors.json')) await discovery.discover(runDir, o);
   const comps = readJson(runDir, 'competitors.json');
+  const research = brief.options?.lucky ? validFile(runDir, 'research.json', 'research') : null;
+  if (research) once('research', { step: 'research', decision: 'research_findings', reason: `Read ${new Set(research.findings.flatMap((f) => f.sources.map((x) => x.url))).size} studies and benchmarks: ${research.findings.length} conversion practices with evidence, ${research.findings.filter((f) => f.strength === 'strong').length} strongly supported.`, input: { findings: research.findings.map((f) => `${f.id}:${f.pattern_type}:${f.strength}`) } });
+  const inspiration = comps.sites.filter((s) => s.kind === 'inspiration');
+  if (inspiration.length) once('inspiration', { step: 'discovery', decision: 'proposed_inspiration', reason: `Also suggesting ${inspiration.length} top-performing shops outside your niche to learn from: ${inspiration.map((s) => s.name).join(', ')}.`, input: { sites: inspiration.map((s) => s.id) } });
   once('discovered', { step: 'discovery', decision: 'proposed_competitors', reason: `Found ${comps.sites.length} candidate shops for you to review.`, input: { sites: comps.sites.map((s) => s.id) } });
   const a1 = approvals().competitors;
   if (!a1) return wait('competitors', 'Waiting for you to approve the competitor list.');

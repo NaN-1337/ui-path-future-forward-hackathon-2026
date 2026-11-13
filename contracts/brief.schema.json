@@ -69,6 +69,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 3
+        },
+        "lucky": {
+          "type": "boolean",
+          "description": "I'm feeling lucky: also learn from top-performing shops outside the niche and from published conversion research"
         }
       }
     },

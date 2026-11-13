@@ -33,3 +33,10 @@ Stages never prompt the user and never write approvals.json.
 | patterns | `run(runDir, opts)` → patterns.json | |
 | builder | `build(runDir, { patternId, variantId, revision, feedback, ...opts })` → variants/<id>.json | |
 | lab | `score(runDir, { variantId, revision, kind: 'ab' }, opts)`; `aa(runDir, opts)` → lab/*.json | |
+
+## Lucky mode ("I'm feeling lucky")
+`brief.options.lucky = true` widens discovery beyond the niche:
+- **discovery** also proposes up to 3 `kind: "inspiration"` sites (top-performing shops in any vertical/country, chosen on evidence of strong conversion, not traffic alone; each with `evidence[]` sources) and writes **research.json** (research.schema.json): conversion practices found in studies/benchmarks/case studies, each with sources and a strength rating.
+- The user approves inspiration sites at the competitors gate like any other site; captures run as usual.
+- **patterns** tags each pattern with `origin` (niche / cross_niche / research), `novelty` and supporting `research` finding ids; frequency still counts competitors only; research support and niche novelty raise the score. Research-only patterns may have no screenshot evidence but must cite findings.
+- The runner logs a `research` step. Builder and console show the research behind a pattern.
