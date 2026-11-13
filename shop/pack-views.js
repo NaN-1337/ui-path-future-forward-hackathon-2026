@@ -1,5 +1,5 @@
 import {money as formatMoney,unitPrice,subtotal,optionLabel} from './pricing.js';
-import {escape as e,slotHtml} from './variants.js';
+import {escape as e,slotHtml,enabledBuiltins} from './variants.js';
 import {asset,fontCss} from './pack.js';
 const layouts=new Set(['classic','editorial','dense','boutique']);
 export function render({page,product,category,catalog,facts,identity:shop,builtins,variant,variantId,cart,forced,track,visitorId,popupsOff}) {
@@ -13,7 +13,7 @@ export function render({page,product,category,catalog,facts,identity:shop,builti
  const link=url=>e(url+suffix);
  const money=n=>formatMoney(n,e(shop.currency||facts.currency||'RON'));
  const shopFacts={name:shop.name,currency:shop.currency,...facts};
- const enabled=builtins.map(b=>popupsOff&&['popup','takeover'].includes(b.pattern_type)?{...b,snippets:Object.fromEntries(Object.entries(b.snippets).filter(([k])=>k!=='global.body_end'))}:b).filter(b=>Object.keys(b.snippets).length);
+ const enabled=enabledBuiltins(builtins, popupsOff);
  const slot=(name,p=product)=>slotHtml(variant,name,shopFacts,p,enabled);
  const image=p=>asset(p.image||p.images?.[0]);
  const card=p=>`<article class="product-card"><a href="${link('/p/'+p.slug)}"><div class="product-image"><img src="${e(image(p))}" alt="${e(p.name)}" width="480" height="440" loading="lazy">${slot('category.card_badge',p)}</div><small>${e(p.type)}</small><h3>${e(p.name)}</h3><p>${money(p.price)}</p></a></article>`;

@@ -61,7 +61,7 @@ function cookies(req) {
 }
 const cookieOptions={httpOnly:true,sameSite:'lax',maxAge:86400*30*1000,path:'/'};
 function context(req,res,next) {
-  req.jar=cookies(req); req.registry=registry(); req.exp=experiment();
+  req.jar=cookies(req); req.builtins=registry(true); req.registry=registry(false,req.builtins); req.exp=experiment();
   req.forced=Object.hasOwn(req.query,'variant');
   const enabled=id=>id==='control'||req.registry.has(id);
   const disabled=id=>req.exp.arms.some(a=>a.variant_id===id&&a.paused);
@@ -94,7 +94,10 @@ function log(req,type,eventPath=req.path) {
   if(!req.track) return;
   db.prepare('INSERT INTO events(ts,visitor_id,variant,type,path,run_id,internal) VALUES(?,?,?,?,?,?,?)').run(new Date().toISOString(),req.visitorId,req.variantId,type,eventPath,req.exp.run_id,req.jar.ab_internal==='1'?1:0);
 }
-app.get('/healthz',(req,res)=>res.json({ok:true,variants:['control',...registry().keys()]}));
+app.get('/healthz',(req,res)=>{
+  const builtins=registry(true);
+  res.json({ok:true,variants:['control',...registry(false,builtins).keys()],adopted:[...builtins.values()].filter(b=>b.adopted).map(b=>b.id)});
+});
 app.get('/variant-assets/:id/:file',(req,res)=>{
   const variant=registry().get(req.params.id);
   const content=req.params.file==='style.css'?variant?.cssText:req.params.file==='script.js'?variant?.jsText:undefined;
@@ -191,7 +194,7 @@ function page(name) {return (req,res)=>{
   const category=name==='category'?catalog.categories.find(c=>c.slug===req.params.slug):null;
   if((name==='product'&&!product)||(name==='category'&&!category)) return res.status(404).send('Pagina nu a fost găsită.');
   log(req,'view');
-  res.set('Cache-Control','no-store').send(render({page:name,product,category,catalog,facts,identity,builtins:[...registry(true).values()],variant:req.variant,variantId:req.variantId,cart:req.cart,forced:req.forced,track:req.track,visitorId:req.visitorId,popupsOff:req.jar.ab_popups==='off'}));
+  res.set('Cache-Control','no-store').send(render({page:name,product,category,catalog,facts,identity,builtins:[...req.builtins.values()],variant:req.variant,variantId:req.variantId,cart:req.cart,forced:req.forced,track:req.track,visitorId:req.visitorId,popupsOff:req.jar.ab_popups==='off'}));
 };}
 app.get('/',context,page('home'));
 app.get('/c/:slug',context,page('category'));
