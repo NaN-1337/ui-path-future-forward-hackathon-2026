@@ -1,0 +1,211 @@
+// App chrome (sidebar, top bar) and the run page: header, pipeline, "your turn" banner, the selected stage view, activity rail.
+import { esc, attr } from '../dom.js';
+import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, ICONS, num, pixels, variantName } from '../ui.js';
+import { renderCompetitors, renderCapture, renderPatterns, renderVariants } from './stages.js';
+import { renderLab } from './lab.js';
+import { renderLive } from './live.js';
+import { renderRail, renderLogView } from './feed.js';
+
+export const RUN_VIEWS = [
+  ['competitors', 'Competitors', 'discover'],
+  ['capture', 'Captures', 'capture'],
+  ['patterns', 'Patterns', 'patterns'],
+  ['variants', 'Variants', 'build'],
+  ['lab', 'Lab', 'lab'],
+  ['live', 'Live test', 'live'],
+  ['log', 'Agent log', null],
+];
+const GATE_VIEW = { competitors: 'competitors', patterns: 'patterns', golive: 'lab', winner: 'live' };
+
+/** The view to show when the URL names none: the step that needs the user, else the one in progress. */
+export function defaultView(run) {
+  if (run.pendingGate) return GATE_VIEW[run.pendingGate];
+  const active = run.stages.find((s) => ['running', 'paused', 'failed'].includes(s.state));
+  if (active) return active.view;
+  const last = [...run.stages].reverse().find((s) => s.state === 'done');
+  return last?.view || 'competitors';
+}
+
+// ---------- chrome ----------
+export function renderSidebar(S) {
+  const r = S.route;
+  const run = r.name === 'run' ? S.run : null;
+  const view = r.name === 'run' ? S.view : null;
+  const item = (href, label, active, icon = '') =>
+    `<a class="nav__item${active ? ' is-active' : ''}" href="${href}" data-nav${active ? ' aria-current="page"' : ''}>${icon}<span>${esc(label)}</span></a>`;
+  const stageState = (key) => run?.stages.find((s) => s.key === key)?.state || 'pending';
+  return `<aside class="sidebar${S.ui.navOpen ? ' is-open' : ''}" aria-label="Main"><div class="sidebar__inner">
+    <a class="brand" href="/" data-nav aria-label="${esc(S.config.product)} home">
+      <span class="brand__mark" aria-hidden="true"><i></i><i></i></span>
+      <span class="brand__name">${esc(S.config.product)}</span>
+    </a>
+    <nav class="nav">
+      ${item('/', 'Overview', r.name === 'overview')}
+      ${item('/runs', 'Runs', r.name === 'runs')}
+    </nav>
+    ${
+      run
+        ? `<div class="nav__run">
+            <p class="nav__run-label"><span>${esc(host(run.brief.shop_url))}</span><span class="nav__run-id">${esc(run.run_id)}</span></p>
+            <nav class="nav nav--run" aria-label="This run">
+              ${RUN_VIEWS.map(([v, label, stage]) =>
+                item(`/runs/${encodeURIComponent(run.run_id)}/${v}`, label, view === v, stage ? statusIcon(stageState(stage === 'live' && stageState('winner') === 'waiting' ? 'winner' : stage), { size: 'xs' }) : ICONS.activity),
+              ).join('')}
+            </nav>
+          </div>`
+        : ''
+    }
+    <div class="sidebar__foot">
+      ${pixels([[1, 4], [2, 4], [2, 3], [3, 3], [3, 2], [4, 2], [4, 1]], 'px--side')}
+      <p class="sidebar__who">${ICONS.person}<span>You are <b>${esc(S.ui.by)}</b></span></p>
+    </div>
+  </div></aside>`;
+}
+
+export function renderTopbar(S) {
+  const runs = S.runs || [];
+  const cur = S.route.name === 'run' ? S.route.runId : '';
+  const actions = S.actionRequired || [];
+  const first = actions[0];
+  return `<header class="topbar">
+    <button type="button" class="icon-btn topbar__menu" data-action="toggle-nav" aria-label="Menu">${ICONS.menu}</button>
+    <label class="switcher">
+      <span class="switcher__label">Run</span>
+      <select data-action="switch-run" aria-label="Switch run">
+        <option value=""${attr('selected', !cur)}>${runs.length ? 'Choose a run' : 'No runs yet'}</option>
+        ${runs.map((r) => `<option value="${esc(r.run_id)}"${attr('selected', r.run_id === cur)}>${esc(host(r.brief.shop_url))}  (${esc(r.run_id)})</option>`).join('')}
+      </select>
+      ${ICONS.down}
+    </label>
+    <div class="topbar__right">
+      ${
+        actions.length
+          ? `<a class="attn" href="/runs/${encodeURIComponent(first.run_id)}?approve=${first.gate}" data-nav title="${actions.map((a) => `${a.run_id}: ${GATE_COPY[a.gate].title}`).join('\n')}">
+              <span class="attn__count">${actions.length}</span><span>Action required</span></a>`
+          : `<span class="attn attn--clear">${statusIcon('done', { size: 'xs', label: false })}<span>All caught up</span></span>`
+      }
+    </div>
+  </header>`;
+}
+
+// ---------- run page ----------
+function nowLine(run, S) {
+  const st = (k) => run.stages.find((s) => s.key === k)?.state;
+  const last = run.log.at(-1);
+  if (run.status === 'done') {
+    const w = run.approvals.winner?.items?.[0];
+    return ['done', `Finished. ${w ? `${variantName(run, w)} won, and every visitor now sees it.` : 'Your experiment is complete.'}`];
+  }
+  if (run.status === 'stopped') return ['stopped', 'You stopped this run. Its files stay here for review.'];
+  if (run.status === 'error') return ['failed', `The agent hit an error: ${last?.reason || 'see the log'}`];
+  if (run.status === 'paused') return ['paused', 'The agent is not running right now. Resume it to pick up where it left off.'];
+  if (run.advancing) return ['running', 'Got your approval. The agent is picking it up…'];
+  if (st('discover') === 'running') return ['running', 'Looking for shops like yours…'];
+  if (st('capture') === 'running') return ['running', `Capturing competitor pages. ${run.stages.find((s) => s.key === 'capture').count} so far…`];
+  if (st('patterns') === 'running') return ['running', 'Comparing their pages with yours to find what you’re missing…'];
+  if (st('build') === 'running' || st('lab') === 'running') {
+    const ph = Object.values(run.phases);
+    const b = ph.filter((p) => p.phase === 'building').map((p) => p.title);
+    const v = ph.filter((p) => p.phase === 'voting').map((p) => p.title);
+    const parts = [];
+    if (!run.lab.aa) parts.push('Running the fairness check with shoppers.');
+    if (b.length) parts.push(`Building ${list(b)}.`);
+    if (v.length) parts.push(`Shoppers are voting on ${list(v)}.`);
+    const q = ph.filter((p) => p.phase === 'queued').length;
+    if (q) parts.push(`${q} more in the queue.`);
+    return ['running', parts.join(' ') || 'Building and testing variants…'];
+  }
+  if (st('live') === 'running') {
+    const total = (S.results?.arms || []).reduce((s, a) => s + (a.visitors || 0), 0);
+    return ['running', `Live test running. ${num(total)} visitors so far.`];
+  }
+  return ['running', 'Working…'];
+}
+const list = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+
+function banner(run) {
+  const g = run.pendingGate;
+  if (!g) return '';
+  const copy = GATE_COPY[g];
+  return `<div class="turn" role="status" data-key="turn-${g}">
+    <span class="turn__icon">${ICONS.bang}</span>
+    <div class="turn__text"><p class="turn__title">Your turn: ${esc(copy.banner)}.</p><p class="turn__why">${esc(run.waitEntry?.reason || '')}</p></div>
+    <button type="button" class="uip-cta uip-cta--white" data-action="open-gate" data-gate="${g}">Review now</button>
+  </div>`;
+}
+
+function pipeline(run, view) {
+  return `<nav class="pipeline" aria-label="What the agent is doing">
+    <ol>${run.stages
+      .map(
+        (s, i) => `<li class="pnode pnode--${s.state}${s.view === view && s.key !== 'winner' ? ' is-selected' : ''}${i && run.stages[i - 1].state === 'done' ? ' after-done' : ''}" data-key="${s.key}">
+          <button type="button" data-action="goto" data-view="${s.view}" aria-label="${esc(s.label)}: ${esc(s.state)}">
+            ${statusIcon(s.state)}
+            <span class="pnode__label">${esc(s.label)}</span>
+            <span class="pnode__count">${esc((s.key === 'winner' && run.approvals.winner?.approved ? variantName(run, run.approvals.winner.items[0]) : s.count) || (s.state === 'pending' ? 'Not started' : s.state === 'waiting' ? 'Your turn' : s.state === 'running' ? 'Working…' : ''))}</span>
+            ${s.note ? `<span class="pnode__note${/blocked|failed|kill/.test(s.note) ? ' pnode__note--warn' : ''}">${esc(s.note)}</span>` : ''}
+          </button>
+        </li>`,
+      )
+      .join('')}</ol>
+  </nav>`;
+}
+
+function runHeader(run, view, ui) {
+  const b = run.brief;
+  return `<header class="runhead">
+    <div class="runhead__title">
+      <h1 class="h1">${esc(host(b.shop_url))}</h1>
+      ${statusPill(run.status, 'run-status-badge')}
+    </div>
+    <dl class="stats">
+      <div><dt>Run</dt><dd>${esc(run.run_id)}</dd></div>
+      <div><dt>Started</dt><dd>${esc(dateTime(run.startedAt))}</dd></div>
+      <div><dt>Elapsed</dt><dd data-elapsed-from="${esc(run.startedAt)}"${run.endedAt ? ` data-elapsed-to="${esc(run.endedAt)}"` : ''}>${duration((run.endedAt ? new Date(run.endedAt) : new Date()) - new Date(run.startedAt))}</dd></div>
+      <div title="Discovery ${money(run.cost.discovery)}, building ${money(run.cost.build)}, lab ${money(run.cost.lab)}"><dt>LLM spend</dt><dd>${money(run.cost.total)}</dd></div>
+      <div><dt>Shoppers</dt><dd>${b.options?.persona_count || 20}</dd></div>
+      ${b.options?.offline ? '<div><dt>Mode</dt><dd>Offline replay</dd></div>' : ''}
+    </dl>
+    <div class="runhead__actions">
+      ${run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : ''}
+      <button type="button" class="btn btn--ghost btn--sm" data-action="replay" data-run="${esc(run.run_id)}" title="Start a copy of this run that uses only cached pages and answers">${ICONS.replay}Replay offline</button>
+      ${view !== 'log' ? `<button type="button" class="btn btn--quiet btn--sm rail-toggle" data-action="toggle-rail" aria-pressed="${!ui.railHidden}">${ICONS.activity}${ui.railHidden ? 'Show activity' : 'Hide activity'}</button>` : ''}
+    </div>
+  </header>`;
+}
+
+export function renderRunPage(S) {
+  const run = S.run;
+  if (S.runMissing) {
+    return `<main class="main"><section class="page"><div class="card empty-card"><p class="h3">We can’t find run “${esc(S.route.runId)}”</p><p class="muted">It may have been removed. <a href="/" data-nav class="link">Back to overview</a></p></div></section></main>`;
+  }
+  if (!run || run.run_id !== S.route.runId) return `<main class="main"><section class="page"><div class="loader-row pad">${statusIcon('running')}<span>Loading run…</span></div></section></main>`;
+  const view = S.view;
+  const [nowState, nowText] = nowLine(run, S);
+  const body =
+    view === 'competitors'
+      ? renderCompetitors(run)
+      : view === 'capture'
+        ? renderCapture(run)
+        : view === 'patterns'
+          ? renderPatterns(run, S.ui)
+          : view === 'variants'
+            ? renderVariants(run, S.ui)
+            : view === 'lab'
+              ? renderLab(run, S)
+              : view === 'live'
+                ? renderLive(run, S)
+                : renderLogView(run, S.ui);
+  const rail = view !== 'log' && !S.ui.railHidden;
+  return `<div class="workspace${rail ? ' has-rail' : ''}" data-key="ws-${esc(run.run_id)}">
+    <main class="main" id="main">
+      <div class="runtop">
+        ${runHeader(run, view, S.ui)}
+        ${pipeline(run, view)}
+        ${run.pendingGate ? banner(run) : `<div class="now now--${nowState}" data-key="now">${statusIcon(nowState, { size: 'sm' })}<p>${esc(nowText)}</p></div>`}
+      </div>
+      <div class="stage" data-key="view-${view}">${body}</div>
+    </main>
+    ${rail ? renderRail(run, S.ui) : ''}
+  </div>`;
+}

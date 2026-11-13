@@ -1,3 +1,5 @@
+// Run state for the console: reads runs/<run_id>/ files, derives the pipeline view, writes brief.json and approvals.json.
+// The console never runs stages itself; it only spawns the runner (agent/runner/run.js) and records the user's approvals.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -7,18 +9,40 @@ import { readJson, writeJson, validate, exists, now } from '../../lib/contracts.
 import { readLog } from '../../lib/log.js';
 
 const EXPERIMENT_FILE = process.env.EXPERIMENT_FILE || path.join(ROOT, 'shop/data/experiment.json');
+export const PERSONAS_FILE = path.join(ROOT, 'agent/lab/personas.json');
+export const GATES = ['competitors', 'patterns', 'golive', 'winner'];
+export const PAGES = ['home', 'category', 'product', 'cart'];
+const variantIdFor = (p) => `v-${p.id}-${p.type.replace(/_/g, '-')}`;
 
-export function readExperiment() {
-  if (!fs.existsSync(EXPERIMENT_FILE)) {
-    return { run_id: null, status: 'off', arms: [], winner: null, updated_at: null };
-  }
+// ---------- cached JSON reads (polling reads the same files every 1.5 s) ----------
+const jsonCache = new Map();
+/** Parse a JSON file, re-reading only when its mtime or size changes. A half-written file keeps the last good value. */
+export function readJsonCached(abs, fallback = null, transform = (x) => x) {
+  let st;
   try {
-    return JSON.parse(fs.readFileSync(EXPERIMENT_FILE, 'utf8'));
+    st = fs.statSync(abs);
   } catch {
-    return { run_id: null, status: 'off', arms: [], winner: null, updated_at: null };
+    jsonCache.delete(abs);
+    return fallback;
+  }
+  const hit = jsonCache.get(abs);
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.value;
+  try {
+    const value = transform(JSON.parse(fs.readFileSync(abs, 'utf8')));
+    jsonCache.set(abs, { mtimeMs: st.mtimeMs, size: st.size, value });
+    return value;
+  } catch {
+    return hit ? hit.value : fallback;
   }
 }
+const readRunJson = (dir, relPath, fallback = null, transform) => readJsonCached(path.join(dir, relPath), fallback, transform);
 
+export function readExperiment() {
+  const off = { run_id: null, status: 'off', arms: [], winner: null, updated_at: null };
+  return readJsonCached(EXPERIMENT_FILE, off) || off;
+}
+
+// ---------- runner process ----------
 function isPidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -87,45 +111,78 @@ export function startRunner(runId, { offline = false } = {}) {
   return { started: true, alreadyRunning: false, pid: child.pid };
 }
 
-export function createNewRun(input) {
-  const runId = String(input.run_id || '').trim();
+// ---------- brief / new run ----------
+/** "4camping.ro" -> "https://4camping.ro"; keeps http(s) URLs as they are. */
+export function normalizeUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`;
+}
+
+/** A readable run id from the shop host, e.g. "poteca-m3k9". */
+export function suggestRunId(shopUrl, stamp = Date.now()) {
+  let host = 'run';
+  try {
+    host = new URL(normalizeUrl(shopUrl)).hostname.replace(/^www\./, '').split('.')[0] || 'run';
+  } catch {
+    // keep default
+  }
+  const slug = host.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'run';
+  return `${slug.length < 3 ? `${slug}-run` : slug}-${stamp.toString(36).slice(-4)}`;
+}
+
+/** Validate the onboarding form and turn it into a brief.json object (no side effects). */
+export function buildBrief(input) {
+  const shopUrl = normalizeUrl(input.shop_url);
+  if (!shopUrl) throw new Error('Add your shop URL to start.');
+  try {
+    new URL(shopUrl);
+  } catch {
+    throw new Error(`"${input.shop_url}" is not a web address. Try something like https://myshop.ro.`);
+  }
+  const runId = String(input.run_id || '').trim() || suggestRunId(shopUrl);
   if (!/^[a-z0-9][a-z0-9-]{2,63}$/.test(runId)) {
-    throw new Error('Run ID must be 3–64 lowercase letters, digits, or hyphens (starting with a letter or digit).');
+    throw new Error('Run name must be 3–64 lowercase letters, digits or hyphens, starting with a letter or digit.');
   }
-  const dir = runDir(runId);
-  if (fs.existsSync(path.join(dir, 'brief.json'))) {
-    throw new Error(`Run "${runId}" already exists.`);
-  }
-
   const knownCompetitors = String(input.known_competitors || '')
-    .split(/[\n,]+/)
-    .map((s) => s.trim())
+    .split(/[\n,\s]+/)
+    .map(normalizeUrl)
     .filter(Boolean);
-
+  for (const u of knownCompetitors) {
+    try {
+      new URL(u);
+    } catch {
+      throw new Error(`"${u}" is not a web address.`);
+    }
+  }
   const personaCount = Number(input.persona_count) === 100 ? 100 : 20;
-  const offline = Boolean(input.offline);
-
+  const offline = input.offline === true || input.offline === 'true' || input.offline === 'on' || input.offline === '1';
   const brief = {
     run_id: runId,
-    shop_url: String(input.shop_url || '').trim(),
-    country: String(input.country || 'RO').trim() || 'RO',
+    shop_url: shopUrl,
+    country: String(input.country || 'RO').trim().toUpperCase() || 'RO',
     language: String(input.language || 'ro').trim() || 'ro',
     category: String(input.category || 'running shoes').trim() || 'running shoes',
     price_positioning: ['budget', 'mid', 'premium'].includes(input.price_positioning) ? input.price_positioning : 'mid',
     known_competitors: knownCompetitors,
     ...(String(input.notes || '').trim() ? { notes: String(input.notes).trim() } : {}),
-    options: {
-      persona_count: personaCount,
-      offline,
-      max_revise_rounds: 1,
-    },
+    options: { persona_count: personaCount, offline, max_revise_rounds: 1 },
     created_at: now(),
   };
-
   validate('brief', brief);
+  return brief;
+}
+
+export function createNewRun(input) {
+  const brief = buildBrief(input);
+  const runId = brief.run_id;
+  const dir = runDir(runId);
+  if (fs.existsSync(path.join(dir, 'brief.json'))) {
+    throw new Error(`A run called "${runId}" already exists. Pick another name.`);
+  }
   ensureDir(dir);
   writeJson(dir, 'brief.json', brief);
-  const spawned = startRunner(runId, { offline });
+  const spawned = startRunner(runId, { offline: brief.options.offline });
   return { runId, brief, spawned };
 }
 
@@ -154,6 +211,7 @@ export function replayRunOffline(sourceRunId) {
   return { runId: base, brief: newBrief, spawned };
 }
 
+// ---------- log & gates ----------
 export function safeReadLog(dir) {
   try {
     return readLog(dir);
@@ -175,8 +233,8 @@ export function safeReadLog(dir) {
   }
 }
 
+/** The latest wait_approval gate in log.jsonl that approvals.json does not have yet. */
 export function getPendingGate(log, approvals) {
-  // Check the latest wait_approval gate in log.jsonl where approvals.json lacks it
   for (let i = log.length - 1; i >= 0; i--) {
     const entry = log[i];
     if (entry.decision === 'done' || entry.decision === 'rejected') return null;
@@ -189,88 +247,17 @@ export function getPendingGate(log, approvals) {
   return null;
 }
 
-export function computeStepper(dir, log, approvals, pendingGate) {
-  const hasComp = exists(dir, 'competitors.json');
-  const hasPatterns = exists(dir, 'patterns.json');
-  const hasAA = exists(dir, 'lab/aa.json');
-  const variantsDir = path.join(dir, 'variants');
-  const labDir = path.join(dir, 'lab');
-  const hasVariants = fs.existsSync(variantsDir) && fs.readdirSync(variantsDir).some((f) => f.endsWith('.json'));
-  const hasLabVariants = fs.existsSync(labDir) && fs.readdirSync(labDir).some((f) => f.endsWith('.json') && f !== 'aa.json');
-
-  const last = log.at(-1);
-  const isDone = last?.decision === 'done';
-  const isRejected = (g) => approvals?.[g] && approvals[g].approved === false;
-  const isApproved = (g) => approvals?.[g] && approvals[g].approved === true;
-
-  const stepState = (key) => {
-    if (pendingGate === key) return 'waiting';
-    if (isRejected(key)) return 'rejected';
-    if (isApproved(key)) return 'done';
-    return null;
-  };
-
-  const discoveryState = hasComp ? 'done' : log.length > 0 && !isDone ? 'active' : 'upcoming';
-
-  const compState = stepState('competitors') || (hasComp && !approvals?.competitors ? 'waiting' : 'upcoming');
-
-  const patState =
-    stepState('patterns') ||
-    (isApproved('competitors') && !hasPatterns && !isDone ? 'active' : 'upcoming');
-
-  const goliveState = stepState('golive') || 'upcoming';
-
-  const buildState = (() => {
-    if (goliveState === 'done' || goliveState === 'waiting' || isDone) return 'done';
-    if (isApproved('patterns')) {
-      if (hasLabVariants && !log.some((e, idx) => e.step === 'build' && idx > log.length - 2)) {
-        // Check if currently in build or lab
-        if (last?.step === 'build' || last?.step === 'revise') return 'active';
-        if (last?.step === 'lab' || last?.step === 'decide') return 'done';
-      }
-      if (last?.step === 'build' || last?.step === 'revise') return 'active';
-      if (hasVariants) return 'done';
-      return 'active';
-    }
-    return 'upcoming';
-  })();
-
-  const labState = (() => {
-    if (goliveState === 'done' || goliveState === 'waiting' || isDone) return 'done';
-    if (hasAA || hasLabVariants || last?.step === 'lab' || last?.step === 'decide') {
-      if (last?.step === 'lab' || last?.step === 'decide' || last?.step === 'revise') return 'active';
-      return hasLabVariants ? 'active' : 'upcoming';
-    }
-    return 'upcoming';
-  })();
-
-  const liveState = (() => {
-    if (isDone || isApproved('winner')) return 'done';
-    if (isRejected('winner')) return 'rejected';
-    if (isApproved('golive')) return 'active';
-    return 'upcoming';
-  })();
-
-  const winnerState = (() => {
-    if (isDone) return 'done';
-    if (pendingGate === 'winner') return 'waiting';
-    if (isRejected('winner')) return 'rejected';
-    if (isApproved('winner')) return 'done';
-    return 'upcoming';
-  })();
-
-  return [
-    { key: 'discovery', label: 'Discovery', state: discoveryState },
-    { key: 'competitors', label: 'Competitors', state: compState },
-    { key: 'patterns', label: 'Patterns', state: patState },
-    { key: 'build', label: 'Build', state: buildState },
-    { key: 'lab', label: 'Lab', state: labState },
-    { key: 'golive', label: 'Go-live', state: goliveState },
-    { key: 'live', label: 'Live', state: liveState },
-    { key: 'winner', label: 'Winner', state: winnerState },
-  ];
+export function runStatus(log, runner, pendingGate) {
+  const last = log.at(-1) || null;
+  if (last?.decision === 'done') return 'done';
+  if (last?.decision === 'rejected') return 'stopped';
+  if (last?.level === 'error' && !runner.running) return 'error';
+  if (pendingGate) return 'waiting';
+  if (runner.running) return 'running';
+  return 'paused';
 }
 
+// ---------- files ----------
 export function listRunFiles(dir) {
   if (!fs.existsSync(dir)) return [];
   const files = [];
@@ -299,20 +286,27 @@ export function listRunFiles(dir) {
 }
 
 function classifyFileGroup(relPath) {
-  if (relPath === 'brief.json') return '1. Brief';
-  if (relPath === 'competitors.json' || relPath.startsWith('captures/')) return '2. Discovery & Captures';
-  if (relPath === 'patterns.json' || relPath.startsWith('patterns/')) return '3. Patterns';
-  if (relPath.startsWith('variants/')) return '4. Variants';
-  if (relPath.startsWith('lab/')) return '5. Synthetic Lab';
-  if (relPath === 'approvals.json') return '6. Approvals';
-  if (relPath === 'log.jsonl' || relPath === 'runner.out') return '7. Runner Logs';
+  if (relPath === 'brief.json') return 'Brief';
+  if (relPath === 'competitors.json') return 'Competitors';
+  if (relPath.startsWith('captures/')) return 'Captures';
+  if (relPath === 'patterns.json' || relPath.startsWith('patterns/')) return 'Patterns';
+  if (relPath.startsWith('variants/')) return 'Variants';
+  if (relPath.startsWith('lab/')) return 'Lab';
+  if (relPath === 'approvals.json') return 'Approvals';
+  if (relPath === 'log.jsonl' || relPath === 'runner.out' || relPath.startsWith('runner/')) return 'Agent log';
   return 'Other';
 }
 
+/** Absolute path of a file inside the run dir, or null (blocks traversal and symlinks that leave the run dir). */
 export function resolveRunFile(dir, relPath) {
   if (!relPath || typeof relPath !== 'string') return null;
   const clean = relPath.replace(/^\/+/, '');
-  const realBase = fs.realpathSync(dir);
+  let realBase;
+  try {
+    realBase = fs.realpathSync(dir);
+  } catch {
+    return null;
+  }
   const candidate = path.resolve(realBase, clean);
   if (!candidate.startsWith(realBase + path.sep)) return null;
   if (!fs.existsSync(candidate)) return null;
@@ -322,32 +316,307 @@ export function resolveRunFile(dir, relPath) {
   return realTarget;
 }
 
-export function getRunSummary(runId) {
+// ---------- run content ----------
+function readDirJson(dir, sub, skip = []) {
+  const out = [];
+  const abs = path.join(dir, sub);
+  if (!fs.existsSync(abs)) return out;
+  for (const f of fs.readdirSync(abs).sort()) {
+    if (!f.endsWith('.json') || skip.includes(f)) continue;
+    const v = readJsonCached(path.join(abs, f), null);
+    if (v) out.push(v);
+  }
+  return out;
+}
+
+const slimCapture = (c) => ({
+  site: c.site,
+  page: c.page,
+  url: c.url,
+  status: c.status,
+  method: c.method,
+  title: c.title,
+  error: c.error,
+  screenshot: c.screenshot ?? null,
+});
+
+/** captures/<site>/<page>.json -> { site: { page: slim capture } } without the (untrusted, large) page text. */
+export function readCaptures(dir) {
+  const root = path.join(dir, 'captures');
+  const out = {};
+  if (!fs.existsSync(root)) return out;
+  for (const site of fs.readdirSync(root)) {
+    const siteDir = path.join(root, site);
+    if (!fs.statSync(siteDir).isDirectory()) continue;
+    for (const page of PAGES) {
+      const c = readJsonCached(path.join(siteDir, `${page}.json`), null, slimCapture);
+      if (c) (out[site] ||= {})[page] = c;
+    }
+  }
+  return out;
+}
+
+const parseAgentLog = (txt = '') => ({
+  model: txt.match(/openrouter\/([^\s:·]+)/)?.[1] ?? null,
+  cost: Number(txt.match(/\$([0-9.]+)/)?.[1] ?? NaN),
+  said: txt.match(/agent said:\s*([\s\S]*?)(?:\nprompt:|$)/)?.[1]?.trim() ?? null,
+  prompt: txt.match(/prompt:\s*(\S+)/)?.[1] ?? null,
+});
+
+/** Adds model / cost / agent message to each attempt (older records only have them inside agent_log). */
+function enrichVariant(v) {
+  const attempts = (v.attempts || []).map((a) => {
+    const p = parseAgentLog(a.agent_log);
+    return {
+      ...a,
+      model: a.model ?? p.model,
+      cost_usd: typeof a.cost_usd === 'number' ? a.cost_usd : Number.isFinite(p.cost) ? p.cost : null,
+      agent_said: p.said,
+      prompt_file: p.prompt,
+    };
+  });
+  const cost = typeof v.cost_usd === 'number' ? v.cost_usd : attempts.reduce((s, a) => s + (a.cost_usd || 0), 0);
+  return { ...v, attempts, cost_usd: cost };
+}
+
+/** Per selected pattern: where its variant is in build -> lab -> decision, read from the log and files. */
+export function variantPhases({ log, approvals, patterns, variants, labResults }) {
+  const items = approvals?.patterns?.approved ? approvals.patterns.items : [];
+  const pats = (patterns?.patterns || []).filter((p) => items.includes(p.id));
+  const out = {};
+  for (const p of pats) {
+    const vid = variantIdFor(p);
+    const v = variants[vid];
+    const lab = labResults[vid];
+    const entries = log.filter((e) => e.variant_id === vid && ['build', 'revise', 'lab'].includes(e.step));
+    const last = entries.at(-1);
+    let phase = 'queued';
+    let decision = null;
+    if (p.needs_facts || last?.decision === 'needs_facts') phase = 'blocked';
+    else if (!last) phase = v?.status === 'building' ? 'building' : 'queued';
+    else if (last.step === 'lab') {
+      decision = last.decision;
+      phase = decision === 'revise' ? 'building' : 'scored';
+    } else if (last.step === 'revise') phase = 'building';
+    else if (last.decision === 'verified') phase = lab && lab.revision === v?.revision && v?.status === 'verified' ? 'scored' : 'voting';
+    else if (last.decision === 'failed' || last.decision === 'blocked_needs_facts') phase = 'failed';
+    else phase = 'building';
+    if (phase === 'scored' && !decision) decision = lab?.decision ?? null;
+    out[vid] = {
+      variant_id: vid,
+      pattern_id: p.id,
+      title: p.title,
+      page: p.page,
+      phase,
+      decision,
+      revision: v?.revision ?? 0,
+      status: v?.status ?? null,
+    };
+  }
+  return out;
+}
+
+export function computeCost({ log, variants, labResults, aa }) {
+  const discovery = log.reduce((s, e) => s + (e.step === 'discovery' && typeof e.data?.cost_usd === 'number' ? e.data.cost_usd : 0), 0);
+  const patterns = log.reduce((s, e) => s + (e.step === 'patterns' && typeof e.data?.cost_usd === 'number' ? e.data.cost_usd : 0), 0);
+  const build = Object.values(variants).reduce((s, v) => s + (v.cost_usd || 0), 0);
+  const labOne = (r) => (r?.cost_usd || 0) + (r?.history || []).reduce((s, h) => s + (h.cost_usd || 0), 0);
+  const lab = labOne(aa) + Object.values(labResults).reduce((s, r) => s + labOne(r), 0);
+  const round = (x) => Math.round(x * 10000) / 10000;
+  return { discovery: round(discovery), patterns: round(patterns), build: round(build), lab: round(lab), total: round(discovery + patterns + build + lab) };
+}
+
+const STAGE_DEFS = [
+  ['discover', 'Discover', 'competitors'],
+  ['capture', 'Capture', 'capture'],
+  ['patterns', 'Patterns', 'patterns'],
+  ['build', 'Build', 'variants'],
+  ['lab', 'Lab', 'lab'],
+  ['live', 'Live', 'live'],
+  ['winner', 'Winner', 'live'],
+];
+export const GATE_STAGE = { competitors: 'discover', patterns: 'patterns', golive: 'live', winner: 'winner' };
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The seven pipeline nodes. state: pending | running | waiting | done | failed | stopped | paused.
+ * "paused" = the step is unfinished but no runner process is alive (Resume restarts it).
+ */
+export function computeStages(ctx) {
+  const { log, approvals = {}, competitors, captures = {}, patterns, aa, phases = {}, pendingGate, runner, status, experiment } = ctx;
+  const has = (d) => log.some((e) => e.decision === d);
+  const approved = (g) => approvals[g]?.approved === true;
+  const rejected = (g) => approvals[g]?.approved === false;
+  const errored = status === 'error';
+  const busy = runner?.running ? 'running' : errored ? 'failed' : 'paused';
+  const done = status === 'done';
+  const st = {};
+  const count = {};
+
+  // Discover
+  const sites = competitors?.sites || [];
+  if (pendingGate === 'competitors') st.discover = 'waiting';
+  else if (rejected('competitors')) st.discover = 'stopped';
+  else if (approved('competitors')) st.discover = 'done';
+  else st.discover = busy;
+  count.discover = sites.length ? (approved('competitors') ? `${approvals.competitors.items.length} of ${plural(sites.length, 'shop')}` : plural(sites.length, 'shop')) : '';
+
+  // Capture
+  const picked = approved('competitors') ? approvals.competitors.items : [];
+  const capEntry = [...log].reverse().find((e) => e.decision === 'captured');
+  let okPages = 0;
+  let blockedSites = 0;
+  for (const id of picked) {
+    const pages = Object.values(captures[id] || {});
+    okPages += pages.filter((c) => c.status === 'ok').length;
+    if (pages.length && pages.every((c) => c.status !== 'ok')) blockedSites++;
+  }
+  if (!approved('competitors')) st.capture = 'pending';
+  else if (capEntry) st.capture = (capEntry.input?.usable || []).length === 0 ? 'failed' : 'done';
+  else st.capture = busy;
+  count.capture = picked.length ? `${okPages}/${picked.length * PAGES.length} pages` : '';
+  if (blockedSites) count.captureNote = `${blockedSites} blocked`;
+
+  // Patterns
+  const pats = patterns?.patterns || [];
+  if (!capEntry) st.patterns = 'pending';
+  else if (pendingGate === 'patterns') st.patterns = 'waiting';
+  else if (rejected('patterns')) st.patterns = 'stopped';
+  else if (approved('patterns')) st.patterns = 'done';
+  else st.patterns = busy;
+  count.patterns = pats.length ? (approved('patterns') ? `${approvals.patterns.items.length} picked` : plural(pats.length, 'idea')) : '';
+
+  // Build + Lab (they interleave: each variant is built, scored, maybe revised and rebuilt)
+  const ph = Object.values(phases);
+  const n = (k) => ph.filter((p) => p.phase === k).length;
+  const buildable = ph.filter((p) => p.phase !== 'blocked');
+  if (!approved('patterns')) st.build = 'pending';
+  else if (n('queued') || n('building')) st.build = busy;
+  else if (buildable.length && buildable.every((p) => p.phase === 'failed')) st.build = 'failed';
+  else st.build = ph.length ? 'done' : busy;
+  const builtOk = buildable.filter((p) => p.phase === 'voting' || p.phase === 'scored').length;
+  count.build = ph.length ? (st.build === 'done' ? `${builtOk} of ${plural(ph.length, 'variant')}` : `${builtOk}/${ph.length} built`) : '';
+  if (n('failed')) count.buildNote = `${n('failed')} failed`;
+
+  const scored = n('scored');
+  if (!approved('patterns')) st.lab = 'pending';
+  else if (!aa || n('voting')) st.lab = busy;
+  else if (buildable.length && buildable.every((p) => p.phase === 'scored' || p.phase === 'failed')) st.lab = 'done';
+  else if (scored) st.lab = busy;
+  else st.lab = 'pending';
+  const promoted = ph.filter((p) => p.phase === 'scored' && p.decision === 'promote').length;
+  count.lab = st.lab === 'done' ? `${promoted} promoted` : buildable.length ? `${scored}/${buildable.length} scored` : aa ? 'A/A done' : '';
+  if (aa) count.labNote = `A/A ${aa.probability.toFixed(2)}`;
+
+  // Live
+  const liveExp = experiment && experiment.run_id === ctx.runId ? experiment : null;
+  if (pendingGate === 'golive') st.live = 'waiting';
+  else if (rejected('golive')) st.live = 'stopped';
+  else if (done || approved('winner')) st.live = 'done';
+  else if (approved('golive')) st.live = has('live') ? (runner?.running || pendingGate === 'winner' ? 'running' : busy) : busy;
+  else st.live = 'pending';
+  const arms = approved('golive') ? Object.keys(approvals.golive.split || {}).length || approvals.golive.items.length + 1 : 0;
+  count.live = arms ? plural(arms, 'arm') : '';
+  if (liveExp?.status === 'paused' || liveExp?.arms?.some((a) => a.paused)) count.liveNote = 'kill switch';
+
+  // Winner
+  if (pendingGate === 'winner') st.winner = 'waiting';
+  else if (rejected('winner')) st.winner = 'stopped';
+  else if (done || approved('winner')) st.winner = 'done';
+  else st.winner = 'pending';
+  count.winner = approved('winner') ? approvals.winner.items[0] : '';
+
+  // A run that stopped on an error marks the first unfinished step as failed.
+  if (errored) {
+    const k = STAGE_DEFS.map(([key]) => key).find((key) => ['running', 'paused', 'failed'].includes(st[key]));
+    if (k) st[k] = 'failed';
+  }
+  return STAGE_DEFS.map(([key, label, view]) => ({
+    key,
+    label,
+    view,
+    state: st[key],
+    count: count[key] || '',
+    note: count[`${key}Note`] || '',
+  }));
+}
+
+/** Everything the console UI shows for one run, as one JSON object. */
+export function getRunState(runId, { withFiles = true } = {}) {
   const dir = runDir(runId);
-  const brief = readJson(dir, 'brief.json', null);
+  const brief = readRunJson(dir, 'brief.json', null);
   if (!brief) return null;
+
   const log = safeReadLog(dir);
-  const approvals = readJson(dir, 'approvals.json', {});
+  const approvals = readRunJson(dir, 'approvals.json', {}) || {};
+  const competitors = readRunJson(dir, 'competitors.json', null);
+  const patterns = readRunJson(dir, 'patterns.json', null);
+  const aa = readRunJson(dir, 'lab/aa.json', null);
   const runner = getRunnerStatus(dir);
   const pendingGate = getPendingGate(log, approvals);
-  const last = log.at(-1) || null;
+  const status = runStatus(log, runner, pendingGate);
 
-  let status = 'idle';
-  if (last?.decision === 'done') status = 'done';
-  else if (last?.decision === 'rejected') status = 'stopped';
-  else if (last?.level === 'error' && !runner.running) status = 'error';
-  else if (pendingGate) status = 'waiting';
-  else if (runner.running) status = 'running';
+  const variants = Object.fromEntries(readDirJson(dir, 'variants').filter((v) => v.variant_id).map((v) => [v.variant_id, enrichVariant(v)]));
+  const labResults = Object.fromEntries(readDirJson(dir, 'lab', ['aa.json']).filter((r) => r.variant_id).map((r) => [r.variant_id, r]));
+  const captures = readCaptures(dir);
+  const phases = variantPhases({ log, approvals, patterns, variants, labResults });
+  const experiment = readExperiment();
+  const stages = computeStages({ runId, log, approvals, competitors, captures, patterns, aa, phases, pendingGate, runner, status, experiment });
+  const cost = computeCost({ log, variants, labResults, aa });
+
+  const last = log.at(-1) || null;
+  const waitEntry = pendingGate ? [...log].reverse().find((e) => e.decision === 'wait_approval' && e.data?.gate === pendingGate) : null;
+  const lastWait = [...log].reverse().find((e) => e.decision === 'wait_approval');
+  const advancing = Boolean(!pendingGate && lastWait && approvals[lastWait.data?.gate] && log.at(-1) === lastWait);
+  const files = withFiles ? listRunFiles(dir) : [];
+  const shotsDir = path.join(dir, 'lab/shots');
+  const labShots = fs.existsSync(shotsDir) ? fs.readdirSync(shotsDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => `lab/shots/${f}`) : [];
 
   return {
     run_id: runId,
-    brief,
     status,
     pendingGate,
+    waitEntry,
+    advancing,
     runner,
-    logCount: log.length,
-    lastLog: last,
-    approvalsCount: Object.keys(approvals).length,
+    brief,
+    approvals,
+    log,
+    competitors,
+    captures,
+    patterns,
+    variants,
+    phases,
+    lab: { aa, results: labResults, shots: labShots },
+    stages,
+    cost,
+    startedAt: brief.created_at,
+    endedAt: ['done', 'stopped', 'error'].includes(status) ? last?.ts ?? null : null,
+    experiment: experiment.run_id === runId ? experiment : null,
+    files,
+    shopUrl: SHOP_URL,
+    publicShopUrl: PUBLIC_SHOP_URL,
+  };
+}
+/** Older name kept for callers outside the console. */
+export const getRunDetail = getRunState;
+
+export function getRunSummary(runId) {
+  const s = getRunState(runId, { withFiles: false });
+  if (!s) return null;
+  const current = s.stages.find((x) => x.state === 'waiting') || s.stages.find((x) => ['running', 'failed', 'paused'].includes(x.state)) || [...s.stages].reverse().find((x) => x.state === 'done') || s.stages[0];
+  return {
+    run_id: runId,
+    brief: s.brief,
+    status: s.status,
+    pendingGate: s.pendingGate,
+    runner: s.runner,
+    logCount: s.log.length,
+    lastLog: s.log.at(-1) || null,
+    approvalsCount: Object.keys(s.approvals).length,
+    stage: { key: current.key, label: current.label, state: current.state },
+    stages: s.stages.map(({ key, state }) => ({ key, state })),
+    cost: s.cost.total,
   };
 }
 
@@ -358,104 +627,11 @@ export function listAllRuns() {
     .sort((a, b) => String(b.brief.created_at).localeCompare(String(a.brief.created_at)));
 }
 
-export function getRunDetail(runId) {
-  const dir = runDir(runId);
-  const brief = readJson(dir, 'brief.json', null);
-  if (!brief) return null;
-
-  const log = safeReadLog(dir);
-  const approvals = readJson(dir, 'approvals.json', {});
-  const competitors = readJson(dir, 'competitors.json', null);
-  const patterns = readJson(dir, 'patterns.json', null);
-  const aa = readJson(dir, 'lab/aa.json', null);
-  const runner = getRunnerStatus(dir);
-  const pendingGate = getPendingGate(log, approvals);
-  const stepper = computeStepper(dir, log, approvals, pendingGate);
-  const files = listRunFiles(dir);
-
-  const variants = {};
-  const variantsDir = path.join(dir, 'variants');
-  if (fs.existsSync(variantsDir)) {
-    for (const f of fs.readdirSync(variantsDir)) {
-      if (f.endsWith('.json')) {
-        const v = readJson(dir, `variants/${f}`, null);
-        if (v) variants[v.variant_id] = v;
-      }
-    }
-  }
-
-  const labResults = {};
-  const labDir = path.join(dir, 'lab');
-  if (fs.existsSync(labDir)) {
-    for (const f of fs.readdirSync(labDir)) {
-      if (f.endsWith('.json') && f !== 'aa.json') {
-        const r = readJson(dir, `lab/${f}`, null);
-        if (r) labResults[r.variant_id] = r;
-      }
-    }
-  }
-
-  // Scan lab/shots/ for extra control/variant screenshots
-  const labShots = {};
-  const shotsDir = path.join(dir, 'lab/shots');
-  if (fs.existsSync(shotsDir)) {
-    for (const f of fs.readdirSync(shotsDir)) {
-      if (!f.endsWith('.png') && !f.endsWith('.jpg') && !f.endsWith('.webp')) continue;
-      for (const vid of Object.keys(variants)) {
-        if (f.includes(vid)) {
-          labShots[vid] = labShots[vid] || [];
-          labShots[vid].push(`lab/shots/${f}`);
-        }
-      }
-    }
-  }
-
-  const selfCaptures = {};
-  for (const page of ['home', 'category', 'product', 'cart']) {
-    if (exists(dir, `captures/self/${page}.png`)) {
-      selfCaptures[page] = `captures/self/${page}.png`;
-    }
-  }
-
-  const experiment = readExperiment();
-  const last = log.at(-1) || null;
-  let status = 'idle';
-  if (last?.decision === 'done') status = 'done';
-  else if (last?.decision === 'rejected') status = 'stopped';
-  else if (last?.level === 'error' && !runner.running) status = 'error';
-  else if (pendingGate) status = 'waiting';
-  else if (runner.running) status = 'running';
-
-  return {
-    run_id: runId,
-    runDir: dir,
-    status,
-    brief,
-    log,
-    approvals,
-    pendingGate,
-    stepper,
-    runner,
-    competitors,
-    patterns,
-    aa,
-    variants,
-    labResults,
-    labShots,
-    selfCaptures,
-    experiment,
-    files,
-    shopUrl: SHOP_URL,
-    publicShopUrl: PUBLIC_SHOP_URL,
-    runsDir: RUNS_DIR,
-  };
-}
-
+// ---------- approvals ----------
 export function saveApproval(runId, gate, body) {
   const dir = runDir(runId);
   if (!exists(dir, 'brief.json')) throw new Error(`Unknown run ${runId}`);
-  const validGates = ['competitors', 'patterns', 'golive', 'winner'];
-  if (!validGates.includes(gate)) throw new Error(`Invalid gate ${gate}`);
+  if (!GATES.includes(gate)) throw new Error(`Invalid gate ${gate}`);
 
   const approved = body.approved === true || body.approved === 'true' || body.action === 'approve';
   const by = String(body.by || 'owner').trim() || 'owner';
@@ -466,7 +642,7 @@ export function saveApproval(runId, gate, body) {
   if (gate === 'competitors') {
     const comps = readJson(dir, 'competitors.json', null);
     if (approved && items.length === 0) {
-      throw new Error('Select at least one site to approve, or choose Reject.');
+      throw new Error('Pick at least one shop, or stop the run.');
     }
     if (comps) {
       const updated = {
@@ -487,7 +663,7 @@ export function saveApproval(runId, gate, body) {
       items = items.filter((id) => !blockedIds.has(id));
     }
     if (approved && items.length === 0) {
-      throw new Error('Select at least one buildable pattern to approve, or choose Reject.');
+      throw new Error('Pick at least one idea we can build, or stop the run.');
     }
     if (pats) {
       const updated = {
@@ -511,7 +687,7 @@ export function saveApproval(runId, gate, body) {
 
   if (gate === 'golive' && approved) {
     if (items.length === 0) {
-      throw new Error('Select at least one variant to go live, or choose Reject.');
+      throw new Error('Pick at least one variant to go live, or stop the run.');
     }
     const split = {};
     const rawSplit = body.split && typeof body.split === 'object' ? body.split : {};
@@ -521,9 +697,12 @@ export function saveApproval(runId, gate, body) {
       const w = Number(rawSplit[vid] ?? 1);
       split[vid] = Number.isFinite(w) && w >= 0 ? w : 1;
     }
+    if (!Object.values(split).some((w) => w > 0)) {
+      throw new Error('Give at least one arm some traffic.');
+    }
     entry.split = split;
 
-    // Compute overrides relative to lab decisions
+    // Record where the user overrides the lab's recommendation.
     const overrides = {};
     const labDir = path.join(dir, 'lab');
     if (fs.existsSync(labDir)) {
@@ -551,7 +730,7 @@ export function saveApproval(runId, gate, body) {
 
   if (gate === 'winner' && approved) {
     if (items.length !== 1) {
-      throw new Error('Choose one winning arm (a variant or control).');
+      throw new Error('Pick one winner: a variant or the current shop.');
     }
   }
 
@@ -561,6 +740,7 @@ export function saveApproval(runId, gate, body) {
   return approvals;
 }
 
+// ---------- live results ----------
 export async function fetchShopResults(runId) {
   const url = `${SHOP_URL.replace(/\/$/, '')}/api/results?run_id=${encodeURIComponent(runId)}`;
   try {
@@ -582,3 +762,25 @@ export async function fetchShopResults(runId) {
     };
   }
 }
+
+// ---------- personas (read-only, from the lab's fixed pool) ----------
+const shortSegment = (s) => String(s).split(/[(:,]/)[0].trim();
+export function readPersonas() {
+  return readJsonCached(PERSONAS_FILE, { segments: [], personas: [] }, (raw) => ({
+    segments: (raw.segments || []).map((full, i) => ({ id: i + 1, label: shortSegment(full), full })),
+    personas: (raw.personas || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      age: p.age,
+      city: p.city,
+      occupation: p.occupation,
+      segment: p.segment,
+      readiness: p.readiness,
+      price_sensitivity: p.price_sensitivity,
+      looking_for: p.looking_for,
+      personality: p.personality,
+    })),
+  }));
+}
+
+export { RUNS_DIR };

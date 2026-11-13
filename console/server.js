@@ -3,37 +3,33 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { SHOP_URL, PUBLIC_SHOP_URL } from '../lib/env.js';
+import QRCode from 'qrcode';
+import { ROOT, SHOP_URL, PUBLIC_SHOP_URL } from '../lib/env.js';
 import { runDir } from '../lib/paths.js';
 import { readJson } from '../lib/contracts.js';
 import {
   listAllRuns,
-  getRunDetail,
+  getRunState,
   createNewRun,
   startRunner,
   replayRunOffline,
   saveApproval,
   resolveRunFile,
   fetchShopResults,
+  readExperiment,
+  readPersonas,
+  suggestRunId,
 } from './lib/run-state.js';
-import {
-  esc,
-  fmtTime,
-  renderRunsPage,
-  renderRunPage,
-  renderGatePanel,
-  renderTimelineEntry,
-  renderFilesPanelInner,
-  renderStepperHtml,
-  renderWinnerResultsInner,
-} from './lib/views.js';
+import { renderShell } from './lib/shell.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.CONSOLE_PORT || 3100);
+const DESIGN_DIR = path.join(ROOT, 'design/uipath-design-system');
 
 const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.jsonl': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
   '.out': 'text/plain; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.log': 'text/plain; charset=utf-8',
@@ -44,129 +40,126 @@ const MIME = {
   '.svg': 'image/svg+xml',
 };
 
-function renderApprovalsSummary(approvals) {
-  return Object.entries(approvals || {})
-    .map(
-      ([gate, a]) => `<div class="approval-chip ${a.approved ? 'is-ok' : 'is-rej'}">
-        <strong>${esc(gate)}</strong>: ${a.approved ? 'Approved' : 'Rejected'} by ${esc(a.by)} at ${esc(fmtTime(a.at))}
-        ${a.items?.length ? `(<span class="mono">${esc(a.items.join(', '))}</span>)` : ''}
-        ${a.comment ? ` — “${esc(a.comment)}”` : ''}
-      </div>`,
-    )
-    .join('');
+const VIEWS = ['overview', 'competitors', 'capture', 'patterns', 'variants', 'lab', 'live', 'log'];
+const runExists = (id) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(id) && fs.existsSync(path.join(runDir(id), 'brief.json'));
+
+/** Live results joined with the experiment's weights and kill-switch state. */
+async function liveResults(runId) {
+  const results = await fetchShopResults(runId);
+  const exp = readExperiment();
+  const arms = exp.run_id === runId ? exp.arms : [];
+  return {
+    ...results,
+    experiment: exp.run_id === runId ? { status: exp.status, winner: exp.winner ?? null, arms } : null,
+  };
 }
 
 export function createApp() {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
-  app.use('/public', express.static(path.join(__dirname, 'public')));
+  app.use('/public', express.static(path.join(__dirname, 'public'), { maxAge: 0 }));
+  // UiPath design system: tokens.css, fonts and component CSS, served locally (no CDN).
+  app.use('/ds', express.static(DESIGN_DIR, { maxAge: '1h' }));
 
-  app.get('/healthz', (req, res) => {
-    res.json({ ok: true });
-  });
+  app.get('/healthz', (req, res) => res.json({ ok: true }));
 
-  app.get('/', (req, res) => {
+  // ---------- pages (one app shell; the client renders every view) ----------
+  const page = (req, res) => {
+    const id = req.params.id;
+    const notFound = id && !runExists(id);
+    res.status(notFound ? 404 : 200).send(renderShell({ shopUrl: SHOP_URL, publicShopUrl: PUBLIC_SHOP_URL }));
+  };
+  app.get('/', page);
+  app.get('/runs', page);
+  app.get('/runs/:id', page);
+  app.get(`/runs/:id/:view(${VIEWS.join('|')})`, page);
+
+  // ---------- JSON API ----------
+  app.get('/api/runs', (req, res) => {
     const runs = listAllRuns();
-    res.send(renderRunsPage({ runs, shopUrl: SHOP_URL, publicShopUrl: PUBLIC_SHOP_URL }));
+    res.json({
+      runs,
+      actionRequired: runs.filter((r) => r.pendingGate).map((r) => ({ run_id: r.run_id, gate: r.pendingGate })),
+      suggestedRunId: req.query.shop_url ? suggestRunId(String(req.query.shop_url)) : null,
+    });
   });
 
+  app.post('/api/runs', (req, res) => {
+    try {
+      const { runId, spawned } = createNewRun(req.body || {});
+      res.status(201).json({ run_id: runId, runner: spawned });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/runs/:id/state', (req, res) => {
+    const state = getRunState(req.params.id);
+    if (!state) return res.status(404).json({ error: 'Run not found' });
+    res.set('Cache-Control', 'no-store');
+    res.json(state);
+  });
+
+  app.post('/api/runs/:id/approve/:gate', (req, res) => {
+    const { id, gate } = req.params;
+    try {
+      const approvals = saveApproval(id, gate, req.body || {});
+      res.json({ ok: true, approvals });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/runs/:id/resume', (req, res) => {
+    const brief = readJson(runDir(req.params.id), 'brief.json', null);
+    if (!brief) return res.status(404).json({ error: 'Run not found' });
+    res.json(startRunner(req.params.id, { offline: Boolean(brief.options?.offline) }));
+  });
+
+  app.post('/api/runs/:id/replay', (req, res) => {
+    try {
+      const { runId } = replayRunOffline(req.params.id);
+      res.status(201).json({ run_id: runId });
+    } catch (err) {
+      res.status(404).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/runs/:id/results', async (req, res) => {
+    if (!runExists(req.params.id)) return res.status(404).json({ error: 'Run not found' });
+    res.set('Cache-Control', 'no-store');
+    res.json(await liveResults(req.params.id));
+  });
+
+  app.get('/api/personas', (req, res) => res.json(readPersonas()));
+
+  // QR code for the public shop, generated locally.
+  app.get('/api/qr.svg', async (req, res) => {
+    const svg = await QRCode.toString(PUBLIC_SHOP_URL, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#182126', light: '#ffffff' } });
+    res.type('image/svg+xml').send(svg);
+  });
+
+  // ---------- form fallbacks (work without JavaScript) ----------
   app.post('/runs', (req, res) => {
     try {
       const { runId } = createNewRun(req.body || {});
       res.redirect(303, `/runs/${encodeURIComponent(runId)}`);
     } catch (err) {
-      const runs = listAllRuns();
-      res.status(400).send(
-        renderRunsPage({
-          runs,
-          shopUrl: SHOP_URL,
-          publicShopUrl: PUBLIC_SHOP_URL,
-          error: err.message,
-          formValues: req.body || {},
-        }),
-      );
+      res.status(400).type('text/plain').send(err.message);
     }
   });
-
-  app.get('/runs/:id', async (req, res) => {
-    const detail = getRunDetail(req.params.id);
-    if (!detail) return res.status(404).send(`Run "${esc(req.params.id)}" not found.`);
-    const shopResults = detail.pendingGate === 'winner' ? await fetchShopResults(detail.run_id) : null;
-    res.send(renderRunPage(detail, shopResults));
-  });
-
-  app.post('/runs/:id/resume', (req, res) => {
-    const dir = runDir(req.params.id);
-    const brief = readJson(dir, 'brief.json', null);
-    if (!brief) return res.status(404).send('Run not found.');
-    startRunner(req.params.id, { offline: Boolean(brief.options?.offline) });
-    res.redirect(303, `/runs/${encodeURIComponent(req.params.id)}`);
-  });
-
-  app.post('/runs/:id/replay', (req, res) => {
+  app.post('/runs/:id/approve/:gate', (req, res) => {
     try {
-      const { runId } = replayRunOffline(req.params.id);
-      res.redirect(303, `/runs/${encodeURIComponent(runId)}`);
+      saveApproval(req.params.id, req.params.gate, req.body || {});
+      res.redirect(303, `/runs/${encodeURIComponent(req.params.id)}`);
     } catch (err) {
-      res.status(404).send(err.message);
+      res.status(400).type('text/plain').send(err.message);
     }
   });
 
-  app.post('/runs/:id/approve/:gate', async (req, res) => {
-    const { id, gate } = req.params;
-    try {
-      const body = { ...(req.body || {}) };
-      if (!body.split && gate === 'golive') {
-        const split = {};
-        if (body.split_control !== undefined) split.control = Number(body.split_control);
-        for (const [k, v] of Object.entries(body)) {
-          if (k.startsWith('split_') && k !== 'split_control') {
-            split[k.slice(6)] = Number(v);
-          }
-        }
-        if (Object.keys(split).length > 0) body.split = split;
-      }
-      saveApproval(id, gate, body);
-      res.redirect(303, `/runs/${encodeURIComponent(id)}`);
-    } catch (err) {
-      const detail = getRunDetail(id);
-      if (!detail) return res.status(404).send('Run not found.');
-      const shopResults = detail.pendingGate === 'winner' ? await fetchShopResults(id) : null;
-      res.status(400).send(renderRunPage(detail, shopResults, err.message));
-    }
-  });
-
-  app.get('/runs/:id/gate', async (req, res) => {
-    const detail = getRunDetail(req.params.id);
-    if (!detail) return res.status(404).send('');
-    const shopResults = detail.pendingGate === 'winner' ? await fetchShopResults(detail.run_id) : null;
-    res.send(renderGatePanel(detail, shopResults));
-  });
-
-  app.get('/runs/:id/timeline', (req, res) => {
-    const detail = getRunDetail(req.params.id);
-    if (!detail) return res.status(404).send('');
-    const since = Math.max(0, Number(req.query.since) || 0);
-    const slice = detail.log.slice(since);
-    res.send(slice.map((e, i) => renderTimelineEntry(e, since + i)).join(''));
-  });
-
-  app.get('/runs/:id/files-panel', (req, res) => {
-    const detail = getRunDetail(req.params.id);
-    if (!detail) return res.status(404).send('');
-    res.send(renderFilesPanelInner(detail.run_id, detail.files));
-  });
-
-  app.get('/runs/:id/winner-results', async (req, res) => {
-    const detail = getRunDetail(req.params.id);
-    if (!detail) return res.status(404).send('');
-    const shopResults = await fetchShopResults(detail.run_id);
-    const candidateIds = ['control', ...(detail.approvals?.golive?.items || [])];
-    const armsById = Object.fromEntries((shopResults?.arms || []).map((a) => [a.variant_id, a]));
-    res.send(renderWinnerResultsInner(detail.run_id, candidateIds, armsById, shopResults));
-  });
-
+  // ---------- run files (read-only, confined to the run dir) ----------
   app.get('/runs/:id/files/*', (req, res) => {
     const dir = runDir(req.params.id);
     if (!fs.existsSync(dir)) return res.status(404).send('Run not found');
@@ -180,35 +173,11 @@ export function createApp() {
     if (!abs) return res.status(403).send('Forbidden or missing file');
     const ext = path.extname(abs).toLowerCase();
     res.type(MIME[ext] || 'application/octet-stream');
+    res.set('X-Content-Type-Options', 'nosniff');
     res.sendFile(abs);
   });
 
-  app.get('/api/runs/:id/state', (req, res) => {
-    const detail = getRunDetail(req.params.id);
-    if (!detail) return res.status(404).json({ error: 'Run not found' });
-    const last = detail.log.at(-1);
-    const advancing = Boolean(!detail.pendingGate && last?.decision === 'wait_approval' && last.data?.gate && detail.approvals?.[last.data.gate]);
-    res.json({
-      run_id: detail.run_id,
-      status: detail.status,
-      pendingGate: detail.pendingGate,
-      advancing,
-      runner: detail.runner,
-      logCount: detail.log.length,
-      filesCount: detail.files.length,
-      stepperHtml: renderStepperHtml(detail.stepper),
-      approvals: detail.approvals,
-      approvalsSummaryHtml: renderApprovalsSummary(detail.approvals),
-    });
-  });
-
-  app.get('/api/runs/:id/results', async (req, res) => {
-    const detail = getRunDetail(req.params.id);
-    if (!detail) return res.status(404).json({ error: 'Run not found' });
-    const shopResults = await fetchShopResults(detail.run_id);
-    res.json(shopResults);
-  });
-
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   return app;
 }
 
