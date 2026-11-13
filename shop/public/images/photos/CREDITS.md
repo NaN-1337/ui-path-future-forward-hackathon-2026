@@ -24,3 +24,10 @@ All 16 images are free stock photos that have been edited heavily. Products were
 | cat-alergare.jpg | https://unsplash.com/photos/xtZc0f1wt4Y | Audrey Langlois | Unsplash License |
 | cat-imbracaminte.jpg | https://unsplash.com/photos/DYINNT4Rxdg | Vital Adi | Unsplash License |
 | cat-echipament.jpg | https://unsplash.com/photos/l5VCmqQbP_g | Oriol Pascual | Unsplash License |
+
+## Hero video
+
+| File | Source | Licence |
+|---|---|---|
+| ../../video/hero.mp4 | https://mixkit.co/free-stock-video/athletic-woman-and-man-running-through-the-woods-44358/ (720p, unedited) | Mixkit Stock Video Free License |
+| hero-video.jpg | Poster frame of the same clip (Mixkit thumbnail) | Mixkit Stock Video Free License |

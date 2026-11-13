@@ -16,6 +16,12 @@
     reported=true;
     post('/api/error',{message:String(event.reason)}).catch(()=>{});
   });
+  // Hero clip: plays only for people (not automated screenshots) who have not asked for reduced motion.
+  const clip=document.querySelector('.hero-media'), toggle=document.querySelector('.hero-toggle');
+  if(clip && !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    clip.play().then(()=>{ toggle.hidden=false; }).catch(()=>{});
+    toggle.addEventListener('click',()=>{ if(clip.paused){clip.play();toggle.textContent='Oprește clipul';} else {clip.pause();toggle.textContent='Pornește clipul';} });
+  }
   const form=document.getElementById('product-form');
   form?.addEventListener('submit',async event=>{
     event.preventDefault();
