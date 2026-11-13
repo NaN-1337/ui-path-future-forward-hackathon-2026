@@ -147,7 +147,7 @@ Plain, direct, peer-to-peer:
 
 ## Using it on slides
 
-- 16:9 canvas on `--bright-white`. Use full-bleed dark slides for section breaks or the title. Their ground is Dark Blue `#1e6482` (`--ground` in `slides/deck.css`, chosen over Deep Blue, which read as grey on screen). Muted text, lines, pixels and slots on it are mixed from that colour. Black is allowed as the platform ground.
+- 16:9 canvas on `--bright-white`. Use full-bleed dark slides for section breaks or the title. Their ground is navy `#0e2e44` (`--ground` in `slides/deck.css`; Deep Blue read as grey on screen and Dark Blue was too light). Muted text, lines, pixels and slots on it are mixed from that colour. Black is allowed as the platform ground.
 - Title: brand headline sizes (64/48px at 1920 wide), Poppins Bold, −0.045em, with an orange square full stop. Body: Inter 24px or larger.
 - Keep the role colours as on screen:
   - teal for anything the agent does;

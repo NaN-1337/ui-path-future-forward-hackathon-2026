@@ -11,7 +11,7 @@
   --line: var(--offset-grey);
   --pad-x: 112px;
   /* the dark section ground; muted text, lines, pixels and slots are mixed from it */
-  --ground: var(--dark-blue);
+  --ground: #0e2e44; /* navy: darker than Dark Blue, still clearly blue */
 }
 
 * { box-sizing: border-box; }
