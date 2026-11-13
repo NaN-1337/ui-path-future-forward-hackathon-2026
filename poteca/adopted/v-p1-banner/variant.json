@@ -1,0 +1,12 @@
+{
+  "id": "v-p1-banner",
+  "pattern_id": "p1",
+  "title": "t",
+  "slots": {},
+  "pattern_type": "banner",
+  "adopted_from": {
+    "run_id": "run-h1",
+    "variant_id": "v-p1-banner",
+    "at": "2026-11-13T22:53:00.408Z"
+  }
+}
