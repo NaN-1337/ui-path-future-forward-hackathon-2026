@@ -1,0 +1,55 @@
+{
+  "$id": "history-event.schema.json",
+  "title": "One line of history/<shop_id>.jsonl \u2014 the shop's history book across runs (written by the runner via lib/history.js, read by patterns and console)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ts",
+    "shop_id",
+    "run_id",
+    "event"
+  ],
+  "properties": {
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "shop_id": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "event": {
+      "enum": [
+        "run_started",
+        "patterns_proposed",
+        "patterns_selected",
+        "variant_built",
+        "lab_scored",
+        "went_live",
+        "live_final",
+        "winner",
+        "adopted",
+        "reverted"
+      ]
+    },
+    "pattern_key": {
+      "type": "string",
+      "description": "<type>@<page>, e.g. benefits@product \u2014 the identity of an idea across runs"
+    },
+    "pattern_id": {
+      "type": "string"
+    },
+    "variant_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "description": "event details: patterns_proposed {patterns:[{key,id,title,rank,score,origin}]}, patterns_selected {keys}, variant_built {status, revision, attempts, model, cost_usd}, lab_scored {probability, decision, revision, persona_count}, went_live {arms}, live_final {arms:[{variant_id,visitors,add_to_cart,rate,ci_low,ci_high}]}, winner {winner, adopt}, adopted {builtin_dir, github_url}"
+    }
+  }
+}

@@ -8,6 +8,8 @@ import { appendLog, readLog } from '../../lib/log.js';
 import { ROOT } from '../../lib/env.js';
 import { acquireLock } from './lock.js';
 import { publishVariant } from '../../lib/publish.js';
+import { appendHistory, patternKey, mirrorHistory } from '../../lib/history.js';
+import { shopForBrief, shopPaths } from '../../lib/shops.js';
 const stubbed = (name) => { const s = process.env.STAGES || ''; return s === 'stub' || (s.startsWith('stub:') && s.slice(5).split(',').includes(name)); };
 const load = (name) => import(process.env.STAGES_DIR ? pathToFileURL(path.resolve(process.env.STAGES_DIR, `${name}.js`)).href : stubbed(name) ? `../stubs/${name}.js` : `../${name}/index.js`);
 const [discovery, patterns, builder, lab] = await Promise.all(['discovery', 'patterns', 'builder', 'lab'].map(load));
@@ -30,6 +32,19 @@ async function advanceLocked(runDir, opts) {
     keys.add(key);
   };
   const o = { ...opts, offline: Boolean(brief.options?.offline || opts.offline), log: (e) => once(`stage:${hash(e)}`, e) };
+  // History book: each event once per run (keys persisted next to the runner's own state). Never fails the run.
+  const shopId = shopForBrief(brief).id;
+  const histKeysFile = path.join(runDir, 'runner', 'history-keys.json');
+  const histKeys = new Set(fs.existsSync(histKeysFile) ? JSON.parse(fs.readFileSync(histKeysFile, 'utf8')) : []);
+  const hist = (key, e) => {
+    if (histKeys.has(key) || process.env.HISTORY === 'off') return;
+    try {
+      appendHistory(shopId, { run_id: brief.run_id, ...e });
+      histKeys.add(key);
+      fs.mkdirSync(path.dirname(histKeysFile), { recursive: true });
+      fs.writeFileSync(histKeysFile, JSON.stringify([...histKeys]));
+    } catch (err) { once(`history-fail:${key}`, { step: 'error', decision: 'history_failed', level: 'warn', reason: 'Could not update the shop history book.', data: { error: String(err.message).slice(0, 200) } }); }
+  };
   const approvals = () => validate('approvals', readJson(runDir, 'approvals.json', {}));
   const wait = (gate, reason, context = '') => {
     once(`wait:${gate}:${context}`, { step: 'approval', decision: 'wait_approval', reason, input: { gate }, data: { gate } });
@@ -39,6 +54,7 @@ async function advanceLocked(runDir, opts) {
     once(`reject:${gate}:${hash(a)}`, { step: 'approval', decision: 'rejected', reason: `You rejected the ${gate} approval, so this run has stopped.`, input: { gate } });
     return { state: 'stopped', rejected: gate };
   };
+  hist('run_started', { event: 'run_started', data: { shop_url: brief.shop_url, lucky: Boolean(brief.options?.lucky) } });
   once('start', { step: 'start', decision: 'start', reason: `Run started for ${brief.shop_url}.`, input: { category: brief.category, country: brief.country } });
   if (!exists(runDir, 'competitors.json')) await discovery.discover(runDir, o);
   const comps = readJson(runDir, 'competitors.json');
@@ -69,7 +85,9 @@ async function advanceLocked(runDir, opts) {
   if (!exists(runDir, 'patterns.json')) await patterns.run(runDir, { ...o, usableSiteIds: usable });
   const pats = readJson(runDir, 'patterns.json').patterns;
   once('patterns', { step: 'patterns', decision: 'ranked_gaps', reason: `Ranked ${pats.length} possible improvements for your shop.`, input: { patterns: pats.map((p) => p.id) } });
+  hist('patterns_proposed', { event: 'patterns_proposed', data: { patterns: pats.map((p) => ({ key: patternKey(p), id: p.id, title: p.title, rank: p.rank, score: p.score, origin: p.origin ?? 'niche', needs_facts: p.needs_facts })) } });
   const a2 = approvals().patterns;
+  if (a2?.approved) hist('patterns_selected', { event: 'patterns_selected', data: { keys: pats.filter((p) => a2.items.includes(p.id)).map(patternKey) } });
   if (!a2) return wait('patterns', 'Waiting for you to choose the patterns to build.');
   if (!a2.approved) return rejected('patterns', a2);
   let aa = validFile(runDir, 'lab/aa.json', 'lab-result');
@@ -89,6 +107,7 @@ async function advanceLocked(runDir, opts) {
       let res = validFile(runDir, `lab/${vid}.json`, 'lab-result');
       const recordLab = (result, variant) => {
         const decision = result.decision === 'revise' && variant.revision >= maxRounds ? 'ask' : result.decision;
+        hist(`lab:${vid}:${result.revision}`, { event: 'lab_scored', pattern_key: patternKey(p), pattern_id: p.id, variant_id: vid, title: p.title, data: { probability: result.probability, decision, revision: result.revision, persona_count: result.persona_count } });
         once(`lab:${vid}:${result.revision}`, { step: 'lab', decision, variant_id: vid, reason: ({ promote: 'Shoppers preferred this variant, so we recommend including it in the live test.', drop: 'Shoppers preferred the current shop, so we recommend leaving this variant out.', revise: 'The result is unclear, so we will improve this variant using shopper feedback.', ask: 'The result is still unclear, so you will decide whether this variant goes live.' })[decision], input: { probability: result.probability, personas: result.persona_count, revision: result.revision }, data: { low_confidence: lowConfidence } });
         return decision;
       };
@@ -107,6 +126,7 @@ async function advanceLocked(runDir, opts) {
         v = await builder.build(runDir, { patternId: p.id, variantId: vid, revision, feedback, ...o }, o);
       }
       for (const at of v.attempts) if (at.error || Object.values(at.checks).some((c) => c?.pass === false)) once(`retry:${vid}:${v.revision}:${at.n}`, { step: 'build', decision: at.n < v.attempts.length ? 'retry_build' : 'failed_attempt', variant_id: vid, reason: at.n < v.attempts.length ? `Build attempt ${at.n} failed a check, so the builder tried again with that failure as feedback.` : `Build attempt ${at.n} failed a check and the builder stopped.`, input: { revision: v.revision, attempt: at.n, error: at.error } });
+      hist(`built:${vid}:${v.revision}:${v.status}`, { event: 'variant_built', pattern_key: patternKey(p), pattern_id: p.id, variant_id: vid, title: p.title, data: { status: v.status, revision: v.revision, attempts: v.attempts.length, model: v.attempts.at(-1)?.model ?? null, cost_usd: v.cost_usd ?? null } });
       once(`built:${vid}:${v.revision}:${v.status}`, { step: 'build', decision: v.status, variant_id: vid, reason: v.status === 'verified' ? `${p.title} passed its build, shopping, visibility and phone checks.` : `${p.title} could not be verified and will stay out of the live test.`, input: { revision: v.revision, attempts: v.attempts.length } });
       if (v.status !== 'verified') return;
       await publishOnce(runDir, brief, vid, v, p, once);
@@ -147,6 +167,7 @@ async function advanceLocked(runDir, opts) {
     exp = { run_id: brief.run_id, status: 'live', arms: Object.entries(split).map(([variant_id, weight]) => ({ variant_id, weight })), winner: null, updated_at: now() };
     writeExperiment(exp);
   }
+  hist('went_live', { event: 'went_live', data: { arms: exp.arms.map((a) => ({ variant_id: a.variant_id, weight: a.weight })) } });
   once('golive', { step: 'golive', decision: 'live', reason: `Your approved traffic split is active for ${exp.arms.length} arms.`, input: { split }, data: { overrides: a3.overrides ?? {} } });
   for (const arm of exp.arms.filter((a) => a.paused)) once(`paused:${arm.variant_id}:${exp.updated_at}`, { step: 'live', decision: 'kill_switch_pause', variant_id: arm.variant_id, reason: 'The kill switch paused this variant to protect shoppers.', input: { status: exp.status } });
   if (exp.status === 'paused') once(`paused:${exp.updated_at}`, { step: 'live', decision: 'kill_switch_pause', reason: 'The live experiment is paused to protect shoppers.', input: { status: exp.status } });
@@ -157,7 +178,15 @@ async function advanceLocked(runDir, opts) {
   }
   if (!a4.approved) return rejected('winner', a4);
   if (a4.items.length !== 1 || !exp.arms.some((a) => a.variant_id === a4.items[0])) throw new Error('Winner must be one arm of this experiment');
-  if (exp.status !== 'ended') writeExperiment({ ...exp, status: 'ended', winner: a4.items[0], updated_at: now() });
+  if (exp.status !== 'ended') {
+    const final = await fetchFinalResults(brief).catch(() => null);
+    if (final) hist('live_final', { event: 'live_final', data: { arms: final.arms.map((a) => ({ variant_id: a.variant_id, visitors: a.visitors, add_to_cart: a.add_to_cart, rate: a.rate, ci_low: a.ci_low, ci_high: a.ci_high })) } });
+    writeExperiment({ ...exp, status: 'ended', winner: a4.items[0], updated_at: now() });
+  }
+  const winner = a4.items[0];
+  const adopt = winner !== 'control' && a4.adopt !== false;
+  hist('winner', { event: 'winner', variant_id: winner, data: { winner, adopt } });
+  if (adopt) await adoptWinner(runDir, brief, shopId, winner, hist, once);
   once('winner', { step: 'winner', decision: 'winner', reason: `You chose ${a4.items[0]} as the winner, so the live test has ended.`, input: { winner: a4.items[0] } });
   once('done', { step: 'done', decision: 'done', reason: 'Your experiment is complete.' });
   return { state: 'done' };
@@ -205,4 +234,33 @@ async function publishOnce(runDir, brief, vid, v, p, once) {
   fs.writeFileSync(file, JSON.stringify(state, null, 2));
   if (r.ok) once(`publish:${key}`, { step: 'build', decision: 'published_code', variant_id: vid, reason: `The code for ${p.title} is saved on GitHub (branch ${r.branch}).`, input: { revision: v.revision, commit: r.commit?.slice(0, 7) }, data: { url: r.url, commit_url: r.commit_url } });
   else once(`publish-fail:${key}`, { step: 'build', decision: 'publish_failed', level: 'warn', variant_id: vid, reason: 'Could not save this variant\'s code to GitHub; the test continues without it.', input: { revision: v.revision }, data: { error: r.error } });
+}
+
+/** Final live numbers at the moment the winner is picked (real visitors only). */
+async function fetchFinalResults(brief) {
+  if (brief.options?.offline || process.env.OFFLINE === '1') return null;
+  const url = new URL('/api/results', process.env.SHOP_URL || brief.shop_url);
+  url.searchParams.set('run_id', brief.run_id);
+  const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
+  return res.ok ? res.json() : null;
+}
+/** Make the winning variant part of the shop: copy it into the shop's adopted builtins (engine renders it for everyone). */
+async function adoptWinner(runDir, brief, shopId, vid, hist, once) {
+  const paths = shopPaths(shopForBrief(brief));
+  const adoptedDir = process.env.ADOPTED_DIR || (paths.pack ? path.join(paths.pack, 'runtime', 'adopted') : path.join(ROOT, 'shop', 'data', 'adopted'));
+  const src = path.join(process.env.SHOP_VARIANTS_DIR || paths.variantsDir, vid);
+  const v = readJson(runDir, `variants/${vid}.json`, null);
+  const p = readJson(runDir, 'patterns.json', { patterns: [] }).patterns.find((x) => x.id === v?.pattern_id);
+  const dest = path.join(adoptedDir, vid);
+  if (!fs.existsSync(dest)) {
+    if (!fs.existsSync(src)) { once(`adopt-missing:${vid}`, { step: 'winner', decision: 'adopt_failed', level: 'warn', variant_id: vid, reason: 'The winning variant files are missing, so it could not be made permanent.' }); return; }
+    fs.mkdirSync(adoptedDir, { recursive: true });
+    fs.cpSync(src, dest, { recursive: true });
+    const meta = JSON.parse(fs.readFileSync(path.join(dest, 'variant.json'), 'utf8'));
+    fs.writeFileSync(path.join(dest, 'variant.json'), JSON.stringify({ ...meta, pattern_type: p?.type ?? meta.pattern_type, adopted_from: { run_id: brief.run_id, variant_id: vid, at: now() } }, null, 2));
+  }
+  hist(`adopted:${vid}`, { event: 'adopted', pattern_key: p ? patternKey(p) : undefined, pattern_id: p?.id, variant_id: vid, title: p?.title, data: { builtin_dir: path.relative(ROOT, dest) } });
+  once(`adopted:${vid}`, { step: 'winner', decision: 'adopted', variant_id: vid, reason: `${p?.title ?? vid} is now a permanent part of your shop, and future runs know it.`, input: { variant: vid } });
+  const m = mirrorHistory(shopId, { adoptedDir, message: `history: ${shopId} adopted ${vid} (run ${brief.run_id})` });
+  if (m.ok) once(`history-mirror:${vid}`, { step: 'winner', decision: 'history_saved', reason: 'The shop history book is saved on GitHub.', data: { url: m.url } });
 }

@@ -40,3 +40,10 @@ Stages never prompt the user and never write approvals.json.
 - The user approves inspiration sites at the competitors gate like any other site; captures run as usual.
 - **patterns** tags each pattern with `origin` (niche / cross_niche / research), `novelty` and supporting `research` finding ids; frequency still counts competitors only; research support and niche novelty raise the score. Research-only patterns may have no screenshot evidence but must cite findings.
 - The runner logs a `research` step. Builder and console show the research behind a pattern.
+
+## History book (memory across runs) — history/<shop_id>.jsonl
+Every run appends events for its shop through `lib/history.js` (runner only): run_started, patterns_proposed, patterns_selected, variant_built, lab_scored, went_live, live_final (final live numbers at winner time), winner, adopted, reverted. An idea's identity across runs is `pattern_key = <type>@<page>`.
+- `summary(shopId)` folds the ledger per pattern_key into an outcome: new · proposed_only · dropped · inconclusive · lost_live · won_live · adopted.
+- **patterns** attaches `history` to each pattern and ranks with it: adopted ideas count as things the shop has; ideas that lost live or were dropped twice are pushed down with the reason; inconclusive ones may come back with a new design; never-tried ideas get a small novelty bonus — so runs don't loop over the same ideas.
+- **Winner + adopt**: when the winner is a variant and `approvals.winner.adopt` is true (default), the runner copies the variant into the shop's adopted builtins (`<pack>/runtime/adopted/<variant_id>/`, Poteca `shop/data/adopted/`), which the engine renders for everyone like a builtin — the shop's baseline improves run after run. A `reverted` event undoes it.
+- The ledger and adopted folders are mirrored to GitHub on branch `history` (one commit per event batch) when PUBLISH_VARIANTS=1.

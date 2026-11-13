@@ -193,6 +193,59 @@
             "minimum": 0,
             "maximum": 1,
             "description": "How new this is in our niche (1 = no competitor does it)"
+          },
+          "history": {
+            "type": "object",
+            "description": "What earlier runs on this shop learned about this idea (from lib/history.js summary)",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "times_proposed": {
+                "type": "integer"
+              },
+              "times_tested": {
+                "type": "integer"
+              },
+              "best_probability": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "last_decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "live_rate_lift": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "outcome": {
+                "enum": [
+                  "new",
+                  "proposed_only",
+                  "dropped",
+                  "inconclusive",
+                  "lost_live",
+                  "won_live",
+                  "adopted"
+                ]
+              },
+              "last_run": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
+            }
           }
         }
       }
