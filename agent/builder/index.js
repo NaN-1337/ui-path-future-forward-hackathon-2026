@@ -218,7 +218,7 @@ export async function build(runDir, { patternId, variantId, revision = 0, feedba
       attempts.push(attempt);
       if (ok) {
         install(variantId, produced);
-        final = { status: 'verified', failure_reason: null, preview_url: `${SHOP_URL}/?variant=${variantId}`, screenshots: { [pattern.page]: checks.visibility.artifact, ...(checks.mobile.artifact && { [`${pattern.page}-mobile`]: checks.mobile.artifact }), ...(checks.design?.artifact && { [`${pattern.page}-design`]: checks.design.artifact }) } };
+        final = { status: 'verified', failure_reason: null, preview_url: `${(process.env.PUBLIC_SHOP_URL || SHOP_URL).replace(/\/+$/, '')}${pagePaths()[pattern.page] || '/'}?variant=${variantId}`, screenshots: { [pattern.page]: checks.visibility.artifact, ...(checks.mobile.artifact && { [`${pattern.page}-mobile`]: checks.mobile.artifact }), ...(checks.design?.artifact && { [`${pattern.page}-design`]: checks.design.artifact }) } };
         break;
       }
       save({ status: 'building', attempts, checks, failure_reason: null });

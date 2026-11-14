@@ -574,6 +574,35 @@ const parseAgentLog = (txt = '') => ({
 });
 
 /** Adds model / cost / agent message to each attempt (older records only have them inside agent_log). */
+/** Path of a page type on the run's shop (first category/product of its catalog). */
+function shopPagePath(runId, page) {
+  if (!page || page === 'home') return '/';
+  if (page === 'cart') return '/cart';
+  try {
+    const shop = shopForBrief(JSON.parse(fs.readFileSync(path.join(runDir(runId), 'brief.json'), 'utf8')));
+    const catFile = shop.pack ? path.join(ROOT, shop.pack, 'catalog.json') : path.join(ROOT, 'shop/data/catalog.json');
+    const cat = JSON.parse(fs.readFileSync(catFile, 'utf8'));
+    return page === 'product' ? `/p/${cat.products[0].slug}` : page === 'category' ? `/c/${cat.categories[0].slug}` : '/';
+  } catch { return '/'; }
+}
+/** Preview links must open on the public shop, never on localhost (the console is used remotely). */
+export function publicPreview(v, runId) {
+  if (!v?.preview_url) return v;
+  try {
+    const u = new URL(v.preview_url);
+    if (!/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(u.hostname)) return v;
+    const pub = runShop(runId).publicUrl;
+    if (!pub) return v;
+    const base = new URL(pub);
+    // Old runs previewed '/' for every variant; a forced preview isn't sticky, so open the variant's own page instead.
+    let pathname = u.pathname;
+    if (pathname === '/') {
+      const page = (readRunJson(runDir(runId), 'patterns.json', { patterns: [] })?.patterns || []).find((x) => x.id === v.pattern_id)?.page;
+      pathname = shopPagePath(runId, page) || '/';
+    }
+    return { ...v, preview_url: `${base.origin}${pathname}${u.search}` };
+  } catch { return v; }
+}
 function enrichVariant(v) {
   const attempts = (v.attempts || []).map((a) => {
     const p = parseAgentLog(a.agent_log);
@@ -773,7 +802,7 @@ export function getRunState(runId, { withFiles = true, fresh = false } = {}) {
   const pendingGate = crash ? null : getPendingGate(log, approvals, { runnerRunning: runner.running });
   const status = runStatus(log, runner, pendingGate, crash);
 
-  const variants = Object.fromEntries(readDirJson(dir, 'variants').filter((v) => v.variant_id).map((v) => [v.variant_id, enrichVariant(v)]));
+  const variants = Object.fromEntries(readDirJson(dir, 'variants').filter((v) => v.variant_id).map((v) => [v.variant_id, enrichVariant(publicPreview(v, runId))]));
   const labResults = Object.fromEntries(readDirJson(dir, 'lab', ['aa.json']).filter((r) => r.variant_id).map((r) => [r.variant_id, r]));
   const captures = readCaptures(dir);
   const phases = variantPhases({ log, approvals, patterns, variants, labResults });

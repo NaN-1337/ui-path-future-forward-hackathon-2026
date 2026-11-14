@@ -5,7 +5,7 @@ import { SHOP_URL } from '../../lib/env.js';
 export async function build(runDir, { patternId, variantId, revision = 0, feedback = [] }, opts = {}) {
   const pattern = readJson(runDir, 'patterns.json').patterns.find((p) => p.id === patternId);
   if (!pattern) throw new Error(`unknown pattern ${patternId}`);
-  const base = { variant_id: variantId, pattern_id: patternId, flag: variantId, revision, revise_feedback: feedback, preview_url: `${SHOP_URL}/?variant=${variantId}`, updated_at: now() };
+  const base = { variant_id: variantId, pattern_id: patternId, flag: variantId, revision, revise_feedback: feedback, preview_url: `${(process.env.PUBLIC_SHOP_URL || SHOP_URL).replace(/\/+$/, '')}/?variant=${variantId}`, updated_at: now() };
   if (pattern.needs_facts) {
     const checks = { build: null, smoke: null, visibility: null };
     return writeJson(runDir, `variants/${variantId}.json`, { ...base, status: 'blocked_needs_facts', attempts: [], checks, failure_reason: pattern.facts_note || 'needs facts the shop cannot back', preview_url: null });
