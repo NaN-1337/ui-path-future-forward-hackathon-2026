@@ -18,6 +18,16 @@ The slides do not show sources. They are kept here for questions.
 
 **+43% cumpărări cu B.** EA SimCity pre-order page, 2013, without the $20-off banner (Optimizely case study). Details in `slides/shots/ab/SOURCES.md`.
 
+## Slides 04–08, the product
+
+Facts come from the code on main (commit c7162bd): `docs/BRIEF.md`, `agent/lab/README.md`, `agent/builder/`, `agent/runner/`, `shop/README.md` (kill switch: an arm pauses on errors, control never).
+
+- **Slide 08, "cam 7 din 10 ori".** Synthetic A/B panels predict the winning direction about 70% of the time:
+  - SimAB: 67% overall, 75–83% on high-confidence cases. https://arxiv.org/html/2603.01024v1
+  - SimGym v2: 77%. https://arxiv.org/html/2605.19219v1
+  - Data-driven personas: 0.75–0.90. https://arxiv.org/html/2609.01038
+- **~2 minute pe variantă.** Measured on Poteca, 20 votes + 12 sessions (`agent/lab/README.md`).
+
 ## For questions: what is missing on the market
 
 The slide no longer shows this. Some tools cover parts: Coframe generates and tests page variants live; Shopify SimGym and Wingify offer synthetic shoppers. None that we found learns from competitors, changes the live site and simulates shoppers end to end. Phrase it that way if asked.

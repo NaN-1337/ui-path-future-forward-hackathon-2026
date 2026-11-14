@@ -121,13 +121,193 @@
 </div></div>
 </section>
 
+<!-- ============ 04 · Ce face SplitPath ============ -->
+<section class="item" data-tag="<b>04</b> · Ce face SplitPath">
+<div class="frame"><div class="slide" style="padding-top:88px">
+  <style>
+    .what { display:grid; grid-template-columns:repeat(4,1fr); gap:32px; margin-top:110px; }
+    .what .col { padding-top:28px; }
+    .what .h3 { display:block; margin-top:28px; }
+    .what p { margin:14px 0 0; }
+    .what__ex { margin-top:120px; border-top:1px solid var(--line); padding-top:28px; }
+  </style>
+  <h1 class="h1" style="max-width:none">Ce face SplitPath<span class="uip-stop">.</span></h1>
+  <p class="lede" style="max-width:1500px">Îi dai adresa magazinului. Agenții fac munca de la idee până la test, iar tu aprobi.</p>
+  <div class="what">
+    <div class="col anim" data-k="slide" style="border-top:6px solid var(--agentic-teal);--d:300ms"><span class="row" style="align-items:center;gap:16px"><span class="num">1</span><svg class="ic agents"><use href="#i-search"/></svg></span>
+      <span class="h3">Se uită la concurență</span>
+      <p class="small muted">Găsește 3–5 magazine rivale și ce elemente au ele, dar tu nu.</p></div>
+    <div class="col anim" data-k="slide" style="border-top:6px solid var(--agentic-teal);--d:500ms"><span class="row" style="align-items:center;gap:16px"><span class="num">2</span><svg class="ic agents"><use href="#i-code"/></svg></span>
+      <span class="h3">Construiește variante</span>
+      <p class="small muted">Pune fiecare idee pe magazinul tău, ca variantă separată. Originalul rămâne neatins.</p></div>
+    <div class="col anim" data-k="slide" style="border-top:6px solid var(--testing-purple);--d:700ms"><span class="row" style="align-items:center;gap:16px"><span class="num">3</span><svg class="ic testing"><use href="#i-people"/></svg></span>
+      <span class="h3">Le testează</span>
+      <p class="small muted">Întâi pe cumpărători sintetici, apoi pe vizitatori reali, jumătate-jumătate.</p></div>
+    <div class="col anim" data-k="slide" style="border-top:6px solid var(--black);--d:900ms"><span class="row" style="align-items:center;gap:16px"><span class="num">4</span><svg class="ic"><use href="#i-gate"/></svg></span>
+      <span class="h3">Tu alegi</span>
+      <p class="small muted">Câștigătorul ajunge la toți vizitatorii doar cu OK-ul tău.</p></div>
+  </div>
+  <p class="what__ex small muted anim" data-k="fade" style="--d:1300ms"><b style="color:var(--ink)">Ce tipare caută:</b> bannere, pop-up-uri, recenzii, oferte, beneficii, carusele, recompense, produse puse în evidență.</p>
+  <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>04</span></div>
+</div></div>
+</section>
+
+<!-- ============ 05 · Arhitectura ============ -->
+<section class="item" data-tag="<b>05</b> · Arhitectura">
+<div class="frame"><div class="slide" style="padding-top:88px">
+  <style>
+    .arch { position:relative; height:640px; margin-top:48px; }
+    .arch .node { position:absolute; display:flex; align-items:center; gap:16px; border:1px solid var(--line); padding:16px 20px; background:#fff; }
+    .arch .node b { font-family:var(--font-display); font-weight:600; font-size:26px; letter-spacing:-0.025em; display:block; line-height:1.15; }
+    .arch .node .t { display:block; font-size:20px; color:var(--ink-muted); line-height:1.3; margin-top:2px; }
+    .arch .node--agent { box-shadow:inset 4px 0 0 var(--agentic-teal); }
+    .arch .node--test { box-shadow:inset 4px 0 0 var(--testing-purple); }
+    .arch .node--people { box-shadow:inset 0 0 0 2px var(--black); border:0; }
+    .arch .wire { position:absolute; background:var(--neutral-2); }
+    .arch .loop { position:absolute; border:2px solid var(--agentic-teal); border-left:0; }
+    .arch .tag { position:absolute; font-size:20px; font-weight:700; color:var(--agent-ink); }
+    .arch .bar { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:16px; padding:16px 20px; background:var(--test-tint); font-size:22px; }
+  </style>
+  <h1 class="h1" style="max-width:none">Cum e construit<span class="uip-stop">.</span></h1>
+  <p class="lede" style="max-width:1600px">Un agent care merge pas cu pas. Fiecare pas scrie fișiere, așa că oricare se poate relua.</p>
+  <div class="arch">
+    <!-- wires: the agent's bus to the stages, the stages' bus to files and shop -->
+    <div class="wire" style="left:400px;top:52px;width:2px;height:408px"></div>
+    <div class="wire" style="left:360px;top:256px;width:40px;height:2px"></div>
+    <div class="wire" style="left:400px;top:52px;width:60px;height:2px"></div>
+    <div class="wire" style="left:400px;top:188px;width:60px;height:2px"></div>
+    <div class="wire" style="left:400px;top:324px;width:60px;height:2px"></div>
+    <div class="wire" style="left:400px;top:460px;width:60px;height:2px"></div>
+    <div class="wire" style="left:1210px;top:52px;width:2px;height:408px"></div>
+    <div class="wire" style="left:1180px;top:52px;width:30px;height:2px"></div>
+    <div class="wire" style="left:1180px;top:188px;width:30px;height:2px"></div>
+    <div class="wire" style="left:1180px;top:324px;width:30px;height:2px"></div>
+    <div class="wire" style="left:1180px;top:460px;width:60px;height:2px"></div>
+    <div class="wire" style="left:1210px;top:120px;width:30px;height:2px"></div>
+    <!-- revise loop: lab back up to builder, in the gap between them -->
+    <svg class="anim" data-k="fade" style="position:absolute;left:1000px;top:374px;width:20px;height:36px;--d:900ms" viewBox="0 0 20 36"><path d="M10 36V4M3 11l7-7 7 7" fill="none" stroke="var(--agentic-teal)" stroke-width="2.5"/></svg>
+    <div class="tag anim" data-k="fade" style="left:1030px;top:378px;--d:900ms">revizuire</div>
+    <!-- left: you and the agent -->
+    <div class="node node--people" style="left:0;top:96px;width:360px"><svg class="ic"><use href="#i-window"/></svg><div><b>Consola</b><span class="t">Tu vezi tot și aprobi</span></div></div>
+    <div class="node node--agent" style="left:0;top:216px;width:360px"><svg class="ic agents"><use href="#i-terminal"/></svg><div><b>Agentul</b><span class="t">Ține pașii, te așteaptă</span></div></div>
+
+    <!-- middle: the four stages -->
+    <div class="node node--agent" style="left:460px;top:0;width:720px;height:104px"><svg class="ic agents"><use href="#i-search"/></svg><div><b>Descoperire</b><span class="t">Exa găsește rivalii · Firecrawl și Playwright capturează paginile</span></div></div>
+    <div class="node node--agent" style="left:460px;top:136px;width:720px;height:104px"><svg class="ic agents"><use href="#i-grid"/></svg><div><b>Tipare</b><span class="t">Un model vizual citește capturile și ordonează ce îți lipsește</span></div></div>
+    <div class="node node--agent" style="left:460px;top:272px;width:720px;height:104px"><svg class="ic agents"><use href="#i-code"/></svg><div><b>Builder</b><span class="t">Agentul de cod OpenCode scrie varianta · 5 verificări automate</span></div></div>
+    <div class="node node--test" style="left:460px;top:408px;width:720px;height:104px"><svg class="ic testing"><use href="#i-people"/></svg><div><b>Lab sintetic</b><span class="t">Cumpărători sintetici, 7 familii de modele AI</span></div></div>
+
+    <!-- right: files and shop -->
+    <div class="node" style="left:1240px;top:68px;width:456px;height:104px"><svg class="ic"><use href="#i-folder"/></svg><div><b class="mono" style="font-size:24px">runs/&lt;id&gt;/</b><span class="t">Starea în fișiere JSON</span></div></div>
+    <div class="node node--test" style="left:1240px;top:408px;width:456px;height:104px"><svg class="ic testing"><use href="#i-shop"/></svg><div><b>Magazin + test live</b><span class="t">Vizitatori reali, jumătate-jumătate</span></div></div>
+
+    <div class="bar"><svg class="ic ic--sm testing"><use href="#i-router"/></svg><span><b>Toate modelele AI prin OpenRouter.</b> Fiecare apel e salvat, așa că o rulare se poate reda offline, fără costuri.</span></div>
+  </div>
+  <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>05</span></div>
+</div></div>
+</section>
+
+<!-- ============ 06 · Agentul vs tu ============ -->
+<section class="item" data-tag="<b>06</b> · Unde e agentul, unde ești tu">
+<div class="frame"><div class="slide" style="padding-top:88px">
+  <style>
+    .who { display:grid; grid-template-columns:72px 1fr 560px; margin-top:44px; border-top:1px solid var(--line); }
+    .who > div { border-top:1px solid var(--line); padding:22px 24px 20px 0; font-size:24px; line-height:1.35; }
+    .who > .hd { border-top:0; padding:14px 0; font-family:var(--font-display); font-weight:600; font-size:28px; letter-spacing:-0.025em; display:flex; align-items:center; gap:14px; }
+    .who > .n { padding:16px 0; }
+    .who .gate { display:flex; align-items:center; gap:14px; font-weight:700; }
+    .who .gate svg { flex:none; }
+    .who > div:nth-last-child(-n+3) { border-bottom:1px solid var(--line); }
+  </style>
+  <h1 class="h1" style="max-width:none"><span class="agents">Agentul</span> muncește. <span class="people">Tu</span> decizi<span class="uip-stop">.</span></h1>
+  <div class="who">
+    <div class="hd"></div><div class="hd"><i class="role role--agent"></i>Agentul decide singur</div><div class="hd"><i class="role role--people"></i>Tu aprobi</div>
+
+    <div class="n"><span class="num">1</span></div><div>Caută 3–5 rivali. Sare peste site-urile care îl blochează.</div><div class="gate"><svg class="ic ic--sm"><use href="#i-gate"/></svg>Lista de competitori</div>
+    <div class="n"><span class="num">2</span></div><div>Extrage tiparele și le ordonează după cât de des apar și cât costă.</div><div class="gate"><svg class="ic ic--sm"><use href="#i-gate"/></svg>Ce tipare se construiesc</div>
+    <div class="n"><span class="num">3</span></div><div>Construiește și verifică fiecare variantă. Dacă pică, reîncearcă de până la 3 ori.</div><div class="muted">—</div>
+    <div class="n"><span class="num">4</span></div><div>După lab: <b>promovează</b>, <b>revizuiește</b> sau <b>renunță</b>. Când nu e sigur, te întreabă.</div><div class="muted">—</div>
+    <div class="n"><span class="num">5</span></div><div>Pornește testul live. Oprește singur o variantă care dă erori.</div><div class="gate"><svg class="ic ic--sm"><use href="#i-gate"/></svg>Go-live și cât trafic primește</div>
+    <div class="n"><span class="num">6</span></div><div>Raportează rezultatele, cu marja de eroare.</div><div class="gate"><svg class="ic ic--sm"><use href="#i-gate"/></svg>Câștigătorul</div>
+  </div>
+  <p class="small muted" style="margin-top:28px">Agentul nu își poate da singur OK-ul: aprobările se dau doar din consolă.</p>
+  <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>06</span></div>
+</div></div>
+</section>
+
+<!-- ============ 07 · Ce e valoros ============ -->
+<section class="item" data-tag="<b>07</b> · Ce e valoros">
+<div class="frame"><div class="slide" style="padding-top:88px">
+  <style>
+    .best { display:grid; grid-template-columns:repeat(2,1fr); gap:32px; margin-top:72px; }
+    .best .card { padding:40px 44px 44px; }
+    .best .card__top { display:flex; align-items:center; gap:18px; }
+    .best p { margin:16px 0 0; }
+  </style>
+  <h1 class="h1" style="max-width:none">De ce merge<span class="uip-stop">.</span></h1>
+  <div class="best">
+    <div class="card anim" data-k="pop" style="--d:300ms"><div class="card__top"><svg class="ic agents"><use href="#i-loop"/></svg><span class="h3">Tot drumul, într-o rulare</span></div>
+      <p class="small muted">De la ce face concurența până la un test live pe magazinul tău. Fără designer, fără developer, fără săptămâni de așteptare.</p></div>
+    <div class="card anim" data-k="pop" style="--d:500ms"><div class="card__top"><svg class="ic agents"><use href="#i-browser"/></svg><span class="h3">Se verifică singur</span></div>
+      <p class="small muted">Fiecare variantă trece 5 verificări: pornește, coșul merge, se vede, merge pe mobil, arată bine. Lucrează pe o copie, originalul nu e atins.</p></div>
+    <div class="card anim" data-k="pop" style="--d:700ms"><div class="card__top"><svg class="ic"><use href="#i-lock"/></svg><span class="h3">Nu inventează nimic</span></div>
+      <p class="small muted">Textele vin doar din faptele reale ale magazinului. Un tipar care ar cere o promisiune pe care n-o poți ține e marcat, nu construit.</p></div>
+    <div class="card anim" data-k="pop" style="--d:900ms"><div class="card__top"><svg class="ic"><use href="#i-folder"/></svg><span class="h3">Fiecare decizie, explicată</span></div>
+      <p class="small muted">Vezi ce a făcut agentul și de ce. Dacă serverul pică, rularea continuă de unde a rămas.</p></div>
+  </div>
+  <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>07</span></div>
+</div></div>
+</section>
+
+<!-- ============ 08 · Lab sintetic ============ -->
+<section class="item" data-tag="<b>08</b> · Lab sintetic">
+<div class="frame"><div class="slide" style="padding-top:88px">
+  <style>
+    .lab { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; margin-top:44px; }
+    .lab .col { border-top:6px solid var(--testing-purple); padding-top:24px; display:flex; flex-direction:column; align-items:flex-start; }
+    .lab .big { margin-top:auto; padding-top:20px; }
+    .lab .h3 { display:block; margin-top:20px; }
+    .lab p { margin:12px 0 0; }
+    .lab .dp__n { display:block; font-size:64px; }
+    .scale { position:relative; margin-top:56px; height:64px; display:grid; grid-template-columns:20fr 60fr 20fr; font-size:22px; font-weight:700; }
+    .scale > span { display:flex; align-items:center; justify-content:center; }
+    .scale__drop { background:var(--neutral-2); }
+    .scale__mid { background:#fff; box-shadow:inset 0 0 0 1px var(--line); }
+    .scale__go { background:var(--testing-purple); color:#fff; }
+    .scale__ticks { position:relative; height:28px; margin-top:10px; font-size:20px; color:var(--ink-muted); }
+    .scale__ticks span { position:absolute; top:0; transform:translateX(-50%); }
+  </style>
+  <h1 class="h1" style="max-width:none">Lab sintetic: cumpărătorii votează <span class="testing">înainte</span> de vizitatori<span class="uip-stop">.</span></h1>
+  <div class="lab">
+    <div class="col anim" data-k="slide" style="--d:300ms"><svg class="ic testing"><use href="#i-people"/></svg>
+      <span class="h3">Cumpărători din catalogul tău</span>
+      <p class="small muted">Generați pentru fiecare magazin, în 5 tipuri: fideli, începători, cumpărători de cadouri sau cu plata ramburs, sceptici care compară prețuri.</p>
+      <span class="big"><span class="dp__n testing">20–100</span><span class="small muted">de cumpărători pe magazin</span></span></div>
+    <div class="col anim" data-k="slide" style="--d:500ms"><svg class="ic testing"><use href="#i-split"/></svg>
+      <span class="h3">Votează pe capturi</span>
+      <p class="small muted">Văd „Versiunea A” și „Versiunea B”, fără să știe care e nouă. Dau note și spun de ce.</p>
+      <span class="big"><span class="dp__n testing">7 familii</span><span class="small muted">de modele AI, ca să nu decidă unul singur</span></span></div>
+    <div class="col anim" data-k="slide" style="--d:700ms"><svg class="ic testing"><use href="#i-browser"/></svg>
+      <span class="h3">Navighează magazinul</span>
+      <p class="small muted">Într-un browser real: derulează, deschid produse, închid pop-up-uri, pun în coș sau pleacă.</p>
+      <span class="big"><span class="dp__n testing">12 sesiuni</span><span class="small muted">de cumpărături, pe variantă</span></span></div>
+  </div>
+  <div class="anim" data-k="fade" style="--d:1100ms">
+    <div class="scale"><span class="scale__drop">renunță</span><span class="scale__mid">revizuiește o dată sau te întreabă</span><span class="scale__go">promovează</span></div>
+    <div class="scale__ticks"><span style="left:0;transform:none">0</span><span style="left:20%">0,20</span><span style="left:50%">șansa ca varianta să fie mai bună</span><span style="left:80%">0,80</span><span style="left:auto;right:0;transform:none">1</span></div>
+  </div>
+  <p class="small muted" style="margin-top:28px">~2 minute pe variantă. Testul A/A, cu două pagini identice, iese pe la 0,5. Labul e un filtru, nu verdictul: studiile arată că astfel de paneluri ghicesc direcția corectă cam 7 din 10 ori. Decid vizitatorii reali.</p>
+  <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>08</span></div>
+</div></div>
+</section>
+
 <!-- ============ 9B · Takeaway, Deep Blue close ============ -->
-<section class="item" data-tag="<b>04</b> · Final">
+<section class="item" data-tag="<b>09</b> · Final">
 <div class="frame"><div class="slide slide--deep">
   <div class="brand brand--xl" style="color:#fff;margin-top:220px"><span class="mark"><i></i><i></i></span>SplitPath</div>
   <h1 class="h1" style="margin-top:64px">Tu dai OK. <span style="color:var(--robotic-orange)">Agenții</span> fac restul<span class="uip-stop">.</span></h1>
   <p class="lede">Mulțumim! Întrebări? Promitem răspunsuri mai rapide decât un test A/B.</p>
-  <div class="foot" style="color:var(--ink-muted)"><span>1337 Team</span><span>04</span></div>
+  <div class="foot" style="color:var(--ink-muted)"><span>1337 Team</span><span>09</span></div>
 </div></div>
 </section>
 
