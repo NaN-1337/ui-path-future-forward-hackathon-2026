@@ -1,20 +1,65 @@
 /* pages/overview.css | owner: page: Overview (/: the dashboard) + Runs (/runs) (js/views/overview.js).
-   Classes owned here: .ov-* (stats row, panels, lists, rows, needs-you items, Runs filter), .runs-table, .run-err.
-   The connect stepper, shoppers stepper and health line moved to pages/shops.css with the Shops page.
+   Classes owned here: .ov-* (key figures wrapper, section titles and icon tiles, panels, lists, rows, needs-you items,
+   live test cards and leader bars, agent step squares, empty-state pixel art, first-shop card, Runs filter), .runs-table,
+   .run-err. Accent colours by meaning (tokens.css "Accents", owner decision): attn = needs you, live = live tests,
+   agent = agents working, auto = automatic, spend = AI spend.
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 
-/* ---------- at a glance: one stats row ---------- */
+/* ---------- key figures (components/kpi.css inside) ---------- */
 .ov-stats {
   margin: 0 0 var(--space-6);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--line);
-  background: var(--bright-white);
+}
+
+/* ---------- section titles: an icon tile in the section's accent ---------- */
+.ov-head {
+  align-items: center;
+}
+.ov-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+.ov-ic {
+  --t: var(--accent-spend-tint);
+  --k: var(--accent-spend-ink);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: var(--t);
+  color: var(--k);
+}
+.ov-ic .ic {
+  width: 16px;
+  height: 16px;
+}
+.ov-ic--attn {
+  --t: var(--accent-attn-tint);
+  --k: var(--accent-attn-ink);
+}
+.ov-ic--live {
+  --t: var(--accent-live-tint);
+  --k: var(--accent-live-ink);
+}
+.ov-ic--agent {
+  --t: var(--accent-agent-tint);
+  --k: var(--accent-agent-ink);
+}
+.ov-ic--auto {
+  --t: var(--accent-auto-tint);
+  --k: var(--accent-auto-ink);
 }
 
 /* ---------- panels: Needs your input (full width), then live / agents / next in a grid ---------- */
+.ov-panel {
+  transition: border-color var(--dur-instant) var(--ease-out);
+}
 .ov-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
   margin-top: var(--space-4);
@@ -26,23 +71,68 @@
 .ov-count {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  min-height: 22px;
+  gap: var(--space-1);
+  min-height: 24px;
   padding: 0 var(--space-2);
-  background: var(--attn-tint);
-  color: var(--deep-blue);
+  background: var(--accent-attn);
+  color: var(--bright-white);
   font-weight: 700;
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
-}
-.ov-empty {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: var(--lh-body);
+  white-space: nowrap;
 }
 .ov-list {
   display: flex;
   flex-direction: column;
+}
+
+/* empty states: a small stepped pixel run in the section's accent, then one sentence */
+.ov-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0 var(--space-1);
+}
+.ov-empty p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--lh-body);
+}
+.ov-art {
+  --px: 10px;
+  --fill: var(--accent-spend);
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, var(--px));
+  grid-auto-rows: var(--px);
+}
+.ov-art i {
+  background: var(--line);
+}
+.ov-art i:nth-child(1) {
+  grid-area: 3 / 1;
+}
+.ov-art i:nth-child(2) {
+  grid-area: 2 / 2;
+}
+.ov-art i:nth-child(3) {
+  grid-area: 1 / 3;
+  background: var(--fill);
+}
+.ov-art i:nth-child(4) {
+  grid-area: 3 / 3;
+}
+.ov-art--attn {
+  --fill: var(--accent-attn);
+}
+.ov-art--live {
+  --fill: var(--accent-live);
+}
+.ov-art--agent {
+  --fill: var(--accent-agent);
+}
+.ov-art--auto {
+  --fill: var(--accent-auto);
 }
 
 /* a row of a panel: icon, two lines, numbers on the right */
@@ -61,8 +151,16 @@
   background-color: var(--bg-subtle);
 }
 .ov-row__ic {
-  display: inline-flex;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
   color: var(--agent-ink);
+}
+.ov-row__ic--auto {
+  background: var(--accent-auto-tint);
+  color: var(--accent-auto-ink);
 }
 .ov-row__main {
   display: flex;
@@ -110,13 +208,13 @@
   min-height: 56px;
   padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
   border-top: 1px solid var(--line-soft);
-  box-shadow: inset 3px 0 0 var(--robotic-orange);
+  box-shadow: inset 3px 0 0 var(--accent-attn);
   color: inherit;
   text-decoration: none;
   transition: background-color var(--dur-instant) var(--ease-out);
 }
 a.ov-todo:hover {
-  background-color: var(--attn-tint);
+  background-color: var(--accent-attn-tint);
 }
 .ov-todo--paused {
   box-shadow: inset 3px 0 0 var(--warn-mark);
@@ -137,6 +235,10 @@ a.ov-todo:hover {
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
+.ov-todo__step {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
 .ov-todo__go {
   display: inline-flex;
   align-items: center;
@@ -144,9 +246,186 @@ a.ov-todo:hover {
   font-weight: 700;
   font-size: var(--text-sm);
   white-space: nowrap;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
+a.ov-todo:hover .ov-todo__go {
+  transform: translateX(2px);
+}
+
+/* ---------- live tests: the shop's home page, visitors, and the leader against your current shop ---------- */
+.ov-livetag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 700;
+  color: var(--accent-live-ink);
+}
+.ov-livetag i {
+  width: 8px;
+  height: 8px;
+  background: var(--accent-live);
+  animation: ov-blink 1.6s steps(2, jump-none) infinite;
+}
+@keyframes ov-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+.ov-lives {
+  display: grid;
+  gap: var(--space-3);
+}
+.ov-live {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3);
+  border: 1px solid var(--line-soft);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--dur-instant) var(--ease-out), background-color var(--dur-instant) var(--ease-out);
+}
+.ov-live:hover {
+  border-color: var(--accent-live);
+  background-color: var(--accent-live-tint);
+}
+.ov-live__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ov-live__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ov-live__shop,
+.ov-live__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-live__visitors {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ov-bars {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.ov-bar {
+  display: grid;
+  gap: 2px;
+}
+.ov-bar__label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ov-bar__label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-bar__label .ic {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--accent-live);
+}
+.ov-bar__track {
+  display: block;
+  height: 6px;
+  background: var(--line-soft);
+}
+.ov-bar__track i {
+  display: block;
+  height: 100%;
+  background: var(--slate-1);
+  transform-origin: left center;
+  animation: ov-grow var(--dur-slow) var(--ease-out) both;
+}
+.ov-bar--lead .ov-bar__track i {
+  background: var(--accent-live);
+}
+@keyframes ov-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---------- agents working now: the run's steps as squares, the current one blinking ---------- */
+.ov-steps {
+  display: flex;
+  gap: 3px;
+  margin-top: var(--space-1);
+}
+.ov-steps__s {
+  width: 10px;
+  height: 6px;
+  background: var(--line);
+}
+.ov-steps__s--done {
+  background: var(--accent-agent);
+}
+.ov-steps__s--running {
+  background: var(--accent-agent);
+  animation: ov-blink 1.2s steps(2, jump-none) infinite;
+}
+.ov-steps__s--waiting {
+  background: var(--accent-attn);
+}
+.ov-steps__s--failed {
+  background: var(--fail);
+}
+
+/* ---------- no runs yet: add your first shop ---------- */
 .ov-first {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-6);
   margin-bottom: var(--space-6);
+  padding: var(--space-6);
+}
+.ov-first p {
+  margin: 0 0 var(--space-1);
+}
+.ov-first__art {
+  display: grid;
+  grid-template-columns: repeat(3, 16px);
+  grid-auto-rows: 16px;
+}
+.ov-first__art i {
+  background: var(--line);
+}
+.ov-first__art i:nth-child(1) {
+  grid-area: 3 / 1;
+}
+.ov-first__art i:nth-child(2) {
+  grid-area: 2 / 2;
+  background: var(--accent-agent);
+}
+.ov-first__art i:nth-child(3) {
+  grid-area: 1 / 3;
+  background: var(--accent-attn);
+}
+.ov-first__art i:nth-child(4) {
+  grid-area: 3 / 2;
+}
+.ov-first__art i:nth-child(5) {
+  grid-area: 2 / 3;
 }
 
 /* ---------- Runs: who started it ---------- */
@@ -177,13 +456,23 @@ a.ov-todo:hover {
   .ov-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .ov-grid > .ov-panel--live {
+    grid-column: 1 / -1;
+  }
 }
 @media (max-width: 760px) {
   .ov-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ov-stats {
-    padding: var(--space-3) var(--space-4);
+  .ov-first {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .ov-todo__step {
+    display: none;
+  }
+  .ov-live {
+    grid-template-columns: 80px minmax(0, 1fr);
   }
   .ov-row,
   .ov-todo {

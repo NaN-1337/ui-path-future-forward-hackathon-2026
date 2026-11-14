@@ -4,7 +4,8 @@ import { morphInto, esc } from './dom.js';
 import './dropdown.js';
 import { ICONS, statusIcon, duration, GATE_COPY } from './ui.js';
 import { renderOverview, renderRunsPage } from './views/overview.js';
-import { renderShops, renderShop, settingsForm, scheduleForm, guardForm, autopilotForm, CONNECT_DEFAULT, serverShopFor, guessLocale } from './views/shops.js';
+import { renderShops, renderShop, settingsForm, scheduleForm, guardForm, autopilotForm, CONNECT_DEFAULT, serverShopFor, guessLocale, catalogue } from './views/shops.js';
+import { countUp } from './motion.js';
 import { renderHistory } from './views/history.js';
 import { renderConnections } from './views/connections.js';
 import { rebalance, addArm, removeArm, evenSplit } from './split.js';
@@ -77,7 +78,9 @@ const S = {
     codeFile: {},
     refreshing: false,
     by: remembered('splitpath.by', 'owner'),
-    connect: { ...CONNECT_DEFAULT }, // "Connect your shop" stepper on /shops
+    connect: { ...CONNECT_DEFAULT }, // "Add a shop" drawer on /shops (open, source, three-step stepper)
+    shopsFilter: 'all', // Shops catalogue: all | full | analysis | scheduled
+    shopsQuery: '', // Shops catalogue: find by name, vertical or address
     shopForm: {}, // shop id -> run settings being edited ({ persona_count, lucky, known_competitors, competitors_abroad, dirty })
     schedForm: {}, // shop id -> schedule being edited ({ every, weekday, day, time, dirty })
     apForm: {}, // shop id -> autopilot of scheduled runs being edited (on/off, the winner toggle, its numbers)
@@ -212,10 +215,17 @@ function onRoute() {
   if (S.route.name === 'shops') {
     // /shops?url=<address> (Connections, an old /new?url= link) starts the stepper with that address.
     const url = q.get('url');
-    if (url && /^https?:\/\//i.test(url) && S.ui.connect.shop_url !== url) S.ui.connect = { ...CONNECT_DEFAULT, shop_url: url };
+    if (url && /^https?:\/\//i.test(url) && S.ui.connect.shop_url !== url) S.ui.connect = { ...CONNECT_DEFAULT, open: true, source: 'url', shop_url: url };
+    else if (q.get('add') === '1' && !S.ui.connect.open) S.ui.connect = { ...CONNECT_DEFAULT, open: true };
+    if (q.has('url') || q.has('add')) history.replaceState(null, '', '/shops');
+    if (S.ui.connect.open) openedDrawer();
     loadShops();
   }
-  if (S.route.name === 'shop') loadShop(S.route.shopId);
+  if (S.route.name === 'shop') {
+    loadShop(S.route.shopId);
+    loadShops(); // health for the shop's header
+  }
+  if (S.route.name !== 'shops') S.ui.connect.open = false;
   if (S.route.name === 'connections') {
     loadConnections();
     loadDetect();
@@ -528,6 +538,7 @@ function draw() {
   if (S.ui.xp && !keys.includes(S.ui.xp)) S.ui.xp = null;
   const xpIndex = S.ui.xp ? keys.indexOf(S.ui.xp) + 1 : 0;
   morphInto(overlayEl, overlays({ n: xpIndex, total: keys.length }, panelHtml, lightboxHtml));
+  countUp(appEl); // KPI figures count up when their value changed (js/motion.js)
   for (const m of document.querySelectorAll('.xp[data-xp]')) m.setAttribute('aria-expanded', String(m.dataset.xp === S.ui.xp));
   placeXp();
   galleryAfterRender(S.ui.lightbox);
@@ -541,7 +552,7 @@ function draw() {
       window.scrollBy(0, -72);
     }
   }
-  document.body.classList.toggle('has-overlay', Boolean(S.ui.panel || S.ui.lightbox || S.ui.file));
+  document.body.classList.toggle('has-overlay', Boolean(S.ui.panel || S.ui.lightbox || S.ui.file || (S.route.name === 'shops' && S.ui.connect.open)));
   // Keep the newest event in view.
   const f2 = document.getElementById('feed');
   if (f2 && S.ui.feedFollow && (f2.children.length !== feedCount || f2.dataset.followed !== '1')) {
@@ -808,14 +819,24 @@ function connectNext(step) {
     }
     c.shop_url = url.origin;
     const m = serverShopFor(c.shop_url, S.shops?.shops || S.detect?.shops);
+    if (m && m.in_catalogue === false) {
+      // One of our shops that is not in the catalogue yet: the server path, with what the server knows about it.
+      Object.assign(c, { path: 'server', pick: m.id, step: 2 });
+      render();
+      focusDrawer();
+      return;
+    }
     if (m) {
       c.match = { id: m.id, name: m.name };
       render();
       return;
     }
+    c.path = 'url';
     const loc = guessLocale(c.shop_url);
     if (loc && !c.touchedLocale) [c.country, c.language] = loc;
     c.step = 2;
+  } else if (step === 2 && c.path === 'server') {
+    c.step = 3;
   } else if (step === 2) {
     if (!c.category.trim()) c.error = 'Say what the shop sells, so the agent can find shops like it.';
     else if (!/^[a-z]{2}$/i.test(c.country.trim())) c.error = 'Country must be a two-letter code, like RO or DE.';
@@ -827,7 +848,33 @@ function connectNext(step) {
     c.step = 3;
   }
   render();
-  requestAnimationFrame(() => document.querySelector(`.shp-connect__body input, .shp-connect__body .uip-cta`)?.focus());
+  focusDrawer();
+}
+/** Focus the first field of the drawer's current step (or its first button). */
+function focusDrawer() {
+  requestAnimationFrame(() => document.querySelector('#add-drawer .shp-connect__body input:not([type="radio"]), #add-drawer .shp-src__opt.is-on, #add-drawer .drawer__foot button[type="submit"], #add-drawer .icon-btn')?.focus());
+}
+let drawerReturn = null; // where focus goes back to when the drawer closes
+function openedDrawer() {
+  drawerReturn = document.activeElement?.closest?.('button, a') || null;
+  if (S.ui.connect.source === 'hosting') loadHosting();
+  focusDrawer();
+}
+function closeDrawer() {
+  S.ui.connect = { ...CONNECT_DEFAULT };
+  render();
+  requestAnimationFrame(() => (drawerReturn?.isConnected ? drawerReturn : document.querySelector('.shp-addbtn'))?.focus());
+}
+/** "From your hosting": the connection, then its projects (only with CONSOLE_FEATURES=vercel). */
+function loadHosting() {
+  if (!FEATURES.vercel) return;
+  if (!S.connections) {
+    getJson('connections', '/api/connections', (d, res) => {
+      if (!res.ok) return;
+      S.connections = d;
+      if (d.vercel?.connected && !S.vercel) loadVercel();
+    });
+  } else if (S.connections.vercel?.connected && !S.vercel) loadVercel();
 }
 async function connectSave() {
   const c = S.ui.connect;
@@ -836,10 +883,11 @@ async function connectSave() {
   c.error = '';
   render();
   try {
-    const d = await post('/api/shops/connect', { shop_url: c.shop_url, name: c.name, category: c.category, country: c.country, language: c.language, price_positioning: c.price_positioning });
+    const server = c.path === 'server' && c.pick;
+    const d = await post('/api/shops/connect', server ? { shop_id: c.pick } : { shop_url: c.shop_url, name: c.name, category: c.category, country: c.country, language: c.language, price_positioning: c.price_positioning });
     S.ui.connect = { ...CONNECT_DEFAULT };
     if (d.shop) applyShop(d.id, d);
-    toast(d.existing ? `${d.shop?.name || 'That shop'} is already here.` : `${d.shop?.name || 'Shop'} connected. Choose its run settings next.`, 'done');
+    toast(server ? `${d.shop?.name || 'The shop'} is in your catalogue. Choose its run settings next.` : d.existing ? `${d.shop?.name || 'That shop'} is already here.` : `${d.shop?.name || 'Shop'} added. Choose its run settings next.`, 'done');
     loadShops();
     navigate(`/shops/${encodeURIComponent(d.id)}`);
   } catch (err) {
@@ -956,7 +1004,9 @@ async function saveShopAutopilot(id) {
   }
 }
 async function startShopRun(id) {
-  const d = S.shop[id];
+  // From the shop's page, or from its card in the catalogue (then the card's own "would wait" sentence).
+  const entry = catalogue(S.shops).find((x) => x.id === id);
+  const d = S.shop[id] || (entry ? { busy: entry.profile?.busy || null } : null);
   if (!d || S.ui.shopBusy[id]) return;
   if (d.busy && !window.confirm(`${d.busy}\n\nStart another run of this shop anyway? Only one live test per shop can run at a time.`)) return;
   S.ui.shopBusy[id] = 'start';
@@ -1069,10 +1119,40 @@ const ACTIONS = {
   'shoppers-preset': (el) => setShoppers(el.dataset.shop, Number(el.dataset.n)),
   'connect-next': (el) => connectNext(Number(el.dataset.step)),
   'connect-back': (el) => {
-    S.ui.connect.step = Number(el.dataset.step) || 1;
-    S.ui.connect.error = '';
-    S.ui.connect.match = null;
+    const c = S.ui.connect;
+    c.step = Number(el.dataset.step) || 1;
+    c.error = '';
+    c.match = null;
+    if (c.step === 1) c.path = null;
     render();
+    focusDrawer();
+  },
+  'connect-open': () => {
+    S.ui.connect = { ...CONNECT_DEFAULT, open: true };
+    openedDrawer();
+    render();
+    focusDrawer();
+  },
+  'connect-close': () => closeDrawer(),
+  'connect-source': (el) => {
+    const c = S.ui.connect;
+    c.source = el.dataset.source;
+    c.error = '';
+    c.match = null;
+    if (c.source === 'hosting') loadHosting();
+    render();
+    requestAnimationFrame(() => (c.source === 'url' ? document.getElementById('connect-url') : document.querySelector(`.shp-src__opt[data-source="${c.source}"]`))?.focus());
+  },
+  // A shop on this server: step 2 shows what the server already knows about it.
+  'connect-pick': (el) => {
+    Object.assign(S.ui.connect, { path: 'server', pick: el.dataset.shop, step: 2, error: '' });
+    render();
+    focusDrawer();
+  },
+  // A hosting project: its address and name are filled in, then the same steps as an address.
+  'connect-hosting': (el) => {
+    Object.assign(S.ui.connect, { source: 'hosting', shop_url: el.dataset.url, name: el.dataset.name || '', error: '', match: null });
+    connectNext(1);
   },
   'connect-save': () => connectSave(),
   'shop-save-settings': (el) => saveShopSettings(el.dataset.shop),
@@ -1413,11 +1493,27 @@ document.addEventListener('keydown', (ev) => {
     toggleExplain();
     return;
   }
+  // The Add a shop drawer keeps Tab inside itself (an open Explain card, which sits outside it, still gets focus).
+  if (ev.key === 'Tab' && S.ui.connect.open && !S.ui.xp) {
+    const box = document.getElementById('add-drawer');
+    const f = box ? [...box.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea, [tabindex]:not([tabindex="-1"])')].filter((e) => e.offsetParent !== null) : [];
+    if (f.length) {
+      const i = f.indexOf(document.activeElement);
+      if (ev.shiftKey && (i <= 0)) {
+        ev.preventDefault();
+        f.at(-1).focus();
+      } else if (!ev.shiftKey && (i === f.length - 1 || i < 0)) {
+        ev.preventDefault();
+        f[0].focus();
+      }
+    }
+  }
   if (ev.key === 'Escape') {
     if (S.ui.xp) S.ui.xp = null;
     else if (S.ui.lightbox) S.ui.lightbox = null;
     else if (S.ui.file) S.ui.file = null;
     else if (S.ui.panel) S.ui.panel = null;
+    else if (S.ui.connect.open) return closeDrawer();
     else if (S.ui.navOpen) S.ui.navOpen = false;
     else if (S.ui.railOpen) S.ui.railOpen = false;
     else return;

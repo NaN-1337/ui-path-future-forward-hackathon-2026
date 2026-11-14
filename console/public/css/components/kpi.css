@@ -1,0 +1,169 @@
+/* components/kpi.css | owner: design system. A band of key figures in ONE box (DESIGN.md §7: numbers that belong together
+   stay together): .kpis > .kpi (a or div) with .kpi__top (.kpi__ic icon tile + label), .kpi__value (data-count for the
+   count-up in js/motion.js), .kpi__sub, and optionally .kpi__bars (a day-by-day bar row). Accent by meaning:
+   .kpi--attn (needs you), --live (live tests), --agent (agents working), --auto (automatic), --spend (AI spend).
+   .is-on: the figure is not zero, so the icon tile fills with its accent; .kpi__pulse marks something live right now. */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line-soft);
+  border: 1px solid var(--line);
+}
+.kpi {
+  --kpi-solid: var(--accent-spend);
+  --kpi-ink: var(--accent-spend-ink);
+  --kpi-tint: var(--accent-spend-tint);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4) var(--space-6) var(--space-4) var(--space-4);
+  background: var(--bright-white);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur-instant) var(--ease-out);
+}
+a.kpi:hover {
+  background-color: var(--bg-subtle);
+}
+.kpi--attn {
+  --kpi-solid: var(--accent-attn);
+  --kpi-ink: var(--accent-attn-ink);
+  --kpi-tint: var(--accent-attn-tint);
+}
+.kpi--live {
+  --kpi-solid: var(--accent-live);
+  --kpi-ink: var(--accent-live-ink);
+  --kpi-tint: var(--accent-live-tint);
+}
+.kpi--agent {
+  --kpi-solid: var(--accent-agent);
+  --kpi-ink: var(--accent-agent-ink);
+  --kpi-tint: var(--accent-agent-tint);
+}
+.kpi--auto {
+  --kpi-solid: var(--accent-auto);
+  --kpi-ink: var(--accent-auto-ink);
+  --kpi-tint: var(--accent-auto-tint);
+}
+.kpi__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--lh-snug);
+  color: var(--ink);
+}
+.kpi__top > span:not(.kpi__ic) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kpi__ic {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: var(--kpi-tint);
+  color: var(--kpi-ink);
+  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
+}
+.kpi__ic .ic {
+  width: 16px;
+  height: 16px;
+}
+.kpi.is-on .kpi__ic {
+  background: var(--kpi-solid);
+  color: var(--bright-white);
+}
+.kpi--agent.is-on .kpi__ic,
+.kpi--auto.is-on .kpi__ic {
+  color: var(--deep-blue);
+}
+.kpi__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.kpi__value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-kpi);
+  line-height: var(--lh-tight);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kpi__sub {
+  min-width: 0;
+  font-size: var(--text-xs);
+  line-height: var(--lh-snug);
+  color: var(--ink-muted);
+}
+.kpi__sub b {
+  color: var(--ink);
+}
+/* something is live right now: one small square, blinking in two steps like the pixel loader */
+.kpi__pulse {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  background: var(--kpi-solid);
+  animation: kpi-pulse 1.6s steps(2, jump-none) infinite;
+}
+@keyframes kpi-pulse {
+  50% {
+    opacity: 0.2;
+  }
+}
+/* day-by-day bars (oldest left, today right); heights are computed values (style="--h: 40%") */
+.kpi__bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 2px;
+  width: 112px;
+  height: 32px;
+  flex: none;
+}
+.kpi__bars i {
+  display: block;
+  height: max(2px, var(--h, 0%));
+  background: var(--line);
+}
+.kpi__bars i.has {
+  background: var(--accent-spend);
+}
+.kpi__bars i.is-today {
+  background: var(--deep-blue);
+}
+@media (max-width: 1100px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .kpi {
+    padding: var(--space-3);
+  }
+  .kpi--spend {
+    grid-column: 1 / -1;
+  }
+  .kpi__value {
+    font-size: var(--text-2xl);
+  }
+  .kpi__bars {
+    width: 70px;
+    height: 24px;
+  }
+}

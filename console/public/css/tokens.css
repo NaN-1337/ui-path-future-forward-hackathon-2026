@@ -120,3 +120,34 @@
   --skel: var(--neutral-1);
   --skel-hi: #ececec;
 }
+
+/* =====================================================================================================
+   Accents for Overview and Shops (owner decision, 2026-11-14: "Overview and Shops are too bland"). Only those two pages
+   (and the shared drawer / kpi / site-frame components they use) pick these. Each accent keeps the console's colour
+   meaning; the tint is the ground of an icon tile, the ink is text or an icon on that tint (>= 4.5:1).
+   All from the UiPath palette (/ds/tokens.css); no colour from outside it.
+   ===================================================================================================== */
+:root {
+  --accent-attn: var(--robotic-orange); /* needs you: one of your four approvals, a paused schedule */
+  --accent-attn-ink: var(--offset-orange);
+  --accent-attn-tint: var(--attn-tint);
+  --accent-agent: var(--agentic-teal); /* agents working now */
+  --accent-agent-ink: var(--dark-blue);
+  --accent-agent-tint: var(--bright-blue);
+  --accent-live: var(--testing-purple); /* live tests: testing is purple everywhere in the console */
+  --accent-live-ink: var(--purple-3);
+  --accent-live-tint: var(--test-tint);
+  --accent-auto: var(--teal-4); /* automatic: schedules, autopilot, what changed on its own */
+  --accent-auto-ink: var(--dark-blue);
+  --accent-auto-tint: #e3f4f7; /* teal-1 at 30% on white */
+  --accent-spend: var(--slate-2); /* AI spend: neutral, money is not an alarm */
+  --accent-spend-ink: var(--slate-3);
+  --accent-spend-tint: var(--neutral-1);
+
+  /* Motion for cards that arrive together (Geist-style: quick, ease-out, staggered a little, never on polling). */
+  --stagger: 40ms; /* delay between neighbouring cards; capped at 8 steps in the components */
+  --rise: 6px; /* how far an arriving card travels */
+  --dur-count: 600ms; /* KPI numbers counting up to their value */
+  --drawer-w: 560px;
+  --text-kpi: 32px; /* the four KPI figures of the Overview (UiPath headline-md) */
+}

@@ -731,11 +731,12 @@ test('Vercel: token checked against a mocked API, stored 0600 outside the repo, 
     assert.equal(projects[0].repo, 'me/shop');
     assert.ok(seen.some((x) => x.startsWith('GET /v10/projects?limit=100&from=c2')), 'next page requested');
     assert.ok(seen.some((x) => x.startsWith('GET /v9/projects/prj_2/domains?production=true&verified=true')));
-    // The Shops page lists them as analysis-only external sites
+    // The Shops page knows them as analysis-only sites; they join the catalogue only when added (or used by a run)
     const shops = await (await fetch(`${base}/api/shops`)).json();
     const ext = shops.external.find((e) => e.source === 'vercel' && e.name === 'shop-front');
     assert.equal(ext.capability, 'analysis');
     assert.equal(ext.public_url, 'https://www.myshop.ro');
+    assert.equal(ext.in_catalogue, false, 'a hosting project is offered in Add a shop, not put in the catalogue');
     // Disconnect deletes the token
     const del = await (await fetch(`${base}/api/connections/vercel`, { method: 'DELETE' })).json();
     assert.equal(del.vercel.connected, false);
@@ -1929,7 +1930,13 @@ test('AI spend and the trigger badge: all time and last 7 days; Manual vs Schedu
     { cost: 2, trigger: 'manual', brief: { created_at: '2026-10-01T09:00:00Z' } },
     { cost: null, brief: { created_at: '2026-11-14T09:00:00Z' } },
   ];
-  assert.deepEqual(spendOf(runs, now), { total: 3.5, last7: 1.5, runs: 4, runs7: 3, scheduled7: 1.2 });
+  const sp = spendOf(runs, now);
+  assert.deepEqual({ ...sp, daily: undefined }, { total: 3.5, last7: 1.5, runs: 4, runs7: 3, scheduled7: 1.2, daily: undefined });
+  assert.equal(sp.daily.length, 14, 'the last 14 days, oldest first');
+  assert.equal(sp.daily.at(-1).usd, 0, 'today: a run without cost counts 0');
+  assert.equal(sp.daily.at(-1).runs, 1);
+  assert.equal(sp.daily.at(-2).usd, 1.2, 'yesterday');
+  assert.equal(sp.daily.reduce((t, d) => t + d.usd, 0), 1.5, 'the 2-month-old run is outside the 14 days');
   const { triggerBadge } = await import('../public/js/ui.js');
   assert.match(triggerBadge({ brief: {} }), /tag--people[^]*Manual/, 'old briefs without trigger are manual');
   assert.match(triggerBadge({ trigger: 'scheduled', brief: { schedule: 'Every week on Monday at 09:00' } }), /tag--agent[^]*Scheduled · weekly/);
@@ -1951,7 +1958,12 @@ test('AI spend and the trigger badge: all time and last 7 days; Manual vs Schedu
   assert.match(ov, /href="\/runs\/s1\?approve=patterns"/, 'needs your input links straight to the approval');
   assert.match(ov, /No agent is working right now\. 1 run waits for you\./, 'a watching runner that waits is not "working"');
   const empty = renderOverview({ runs: [], overview: { live: [], scheduled: [], spend: { total: 0, last7: 0, runs: 0, runs7: 0, scheduled7: 0 } }, ui: {} });
-  assert.match(empty, /Connect your first shop[^]*href="\/shops"/);
+  assert.match(empty, /Add your first shop[^]*href="\/shops\?add=1"/, 'no runs yet: the first-shop card opens Add a shop');
+  // The key figures: four in one band, each with its accent; values carry data-count for the count-up.
+  assert.match(ov, /class="kpis"/);
+  for (const k of ['kpi--attn', 'kpi--live', 'kpi--agent', 'kpi--spend']) assert.ok(ov.includes(k), k);
+  assert.match(ov, /kpi kpi--attn rise is-on/, 'a run waits for you: the needs-you figure lights up');
+  assert.match(ov, /data-count="1" data-format="int">1</);
 });
 
 test('pre-checks (fake clock): monthly budget, cool-down after a winner, auto-pause after 3 bad scheduled runs + Resume; spending limit stops a run', async () => {
@@ -2255,4 +2267,52 @@ test('autopilot pass (fake clock): writes each approval as the panel would, by "
       assert.equal(wins[0].r.set_by, 'Bo', 'the winner rule’s own who/when');
     } else assert.equal(A.readRunAutopilot(wid).waiting.reason, 'Clear winner found — waiting for you to make it permanent.');
   }
+});
+
+test('Shops catalogue: server shops join by "Add a shop" (or a run), add by id, design cues, filters; drawer markup', async () => {
+  const P = await import('../lib/shop-profiles.js');
+  const { shopsPage } = await import('../lib/shops-page.js');
+  const { designCues } = await import('../lib/shop-directory.js');
+  const { listShops } = await import('../../lib/shops.js');
+  const registry = listShops().filter((s) => ['volt', 'casa-lemn'].includes(s.id));
+  for (const id of ['volt', 'casa-lemn']) fs.rmSync(path.join(process.env.SHOPS_STATE_DIR, `${id}.json`), { force: true });
+  let page = await shopsPage({ shops: registry, runs: [], fetchResults: async () => null });
+  assert.deepEqual(page.shops.map((s) => [s.id, s.in_catalogue]), [['volt', false], ['casa-lemn', false]], 'no profile, no run: offered in Add a shop');
+  assert.throws(() => P.connectShop({ shop_id: 'nope' }), /not on this server/);
+  assert.deepEqual(P.connectShop({ shop_id: 'volt' }), { id: 'volt', existing: true });
+  const prof = JSON.parse(fs.readFileSync(path.join(process.env.SHOPS_STATE_DIR, 'volt.json'), 'utf8'));
+  assert.equal(prof.kind, 'registry');
+  assert.ok(prof.added_at, 'added_at written');
+  assert.ok(!prof.settings && !prof.schedule, 'adding never touches settings or schedule');
+  page = await shopsPage({ shops: registry, runs: [], fetchResults: async () => null });
+  assert.equal(page.shops.find((s) => s.id === 'volt').in_catalogue, true);
+  assert.equal(page.shops.find((s) => s.id === 'volt').profile.autopilot, true, 'autopilot on by default (for scheduled runs)');
+  // The shop's own look, read-only from its theme
+  const cues = designCues(registry.find((s) => s.id === 'volt'));
+  assert.equal(cues.font_heading, 'Space Grotesk');
+  assert.ok(cues.colors.every((c) => /^#[0-9a-f]{6}$/.test(c.hex)));
+  assert.equal(cues.mark.letter, 'V');
+  // The view: catalogue and filters, the drawer's three sources
+  const V = await import('../public/js/views/shops.js');
+  const d = { shops: page.shops, external: [{ id: 'site-x-ro', kind: 'external', name: 'x.ro', vertical: 'Mugs', public_url: 'https://x.ro', capability: 'analysis', in_catalogue: true, profile: { every: 'weekly', next_at: null }, run_count: 0 }], tz: 'UTC' };
+  assert.deepEqual(V.catalogue(d).map((s) => s.id), ['volt', 'site-x-ro']);
+  assert.deepEqual(V.filterShops(V.catalogue(d), 'analysis').map((s) => s.id), ['site-x-ro']);
+  assert.deepEqual(V.filterShops(V.catalogue(d), 'scheduled').map((s) => s.id), ['site-x-ro']);
+  assert.deepEqual(V.filterShops(V.catalogue(d), 'all', 'VOLT').map((s) => s.id), ['volt']);
+  const S = { shops: d, ui: { connect: { ...V.CONNECT_DEFAULT }, shopBusy: {}, shopsFilter: 'all', shopsQuery: '' } };
+  let html = V.renderShops(S);
+  assert.ok(!/role="dialog"/.test(html), 'Add a shop is on demand: no drawer until asked');
+  assert.match(html, /data-action="connect-open"/);
+  assert.match(html, /class="shp-tile rise[^"]*" data-key="volt"/);
+  assert.match(html, /site-frame[^]*\/api\/shops\/volt\/thumb/, 'a server shop card shows its home page');
+  assert.match(html, /shp-cues__sw" style="--sw: #/, 'and its own colours');
+  S.ui.connect = { ...V.CONNECT_DEFAULT, open: true };
+  html = V.renderShops(S);
+  assert.match(html, /role="dialog" aria-modal="true"/);
+  for (const t of ['On this server', 'From a web address', 'From your hosting']) assert.ok(html.includes(t), t);
+  assert.match(html, /data-action="connect-pick" data-shop="casa-lemn"/, 'only shops not in the catalogue are offered');
+  assert.ok(!/data-action="connect-pick" data-shop="volt"/.test(html));
+  S.ui.connect = { ...V.CONNECT_DEFAULT, open: true, path: 'server', pick: 'casa-lemn', step: 3 };
+  assert.match(V.renderShops(S), /Add to catalogue/);
+  fs.rmSync(path.join(process.env.SHOPS_STATE_DIR, 'volt.json'), { force: true });
 });

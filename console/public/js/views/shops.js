@@ -1,14 +1,17 @@
-// Shops (/shops): "Connect your shop" as a three-step stepper (address, about the shop, confirm), then every shop the
-// agent can work on with its last run and its schedule. A shop's page (/shops/<id>): its four run settings, "Start a
-// run now", automatic runs (off / daily / weekly / every 2 weeks / monthly, time of day, next run, cost per run, the
-// latest triggers) and the shop's runs. Settings and schedules live in state/shops/<id>.json on the server.
+// Shops (/shops): the catalogue. One grid of shop cards: shops on this server and sites added by their address live
+// together; each card shows the home page (thumbnail), the shop's own design cues (palette, fonts, mark), health, last
+// run, automatic runs and autopilot. "Add a shop" (page header) opens a three-step drawer: pick a shop on this server
+// that is not in the catalogue yet, or enter any website's address; then about the shop; then confirm.
+// A shop's page (/shops/<id>): the same header treatment (thumbnail, cues, status), its four run settings, "Start a run
+// now", automatic runs, autopilot, thresholds and the shop's runs. Settings live in state/shops/<id>.json on the server.
 import { esc, attr } from '../dom.js';
-import { statusIcon, statusPill, chip, host, dateTime, num, money, headline, ICONS, GATE_COPY, safeHref, triggerBadge } from '../ui.js';
+import { statusIcon, statusPill, chip, host, dateTime, num, money, headline, ICONS, GATE_COPY, safeHref, triggerBadge, siteFrame, ago } from '../ui.js';
 import { estimate, dollars, shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX } from '../estimate.js';
 import { dropdown } from '../dropdown.js';
 import { xp } from '../explain.js';
 import { EVERY, WEEKDAYS, describeSchedule, whenText } from '../schedule.js';
 import { runsTable } from './overview.js';
+import { FEATURES } from '../features.js';
 
 const CAPABILITY = {
   full: { label: 'Full loop', tone: 'done', title: 'Runs on the Splitpath engine: discovery, patterns, building, the lab, live tests and adopting winners.' },
@@ -19,6 +22,7 @@ export const ANALYSIS_NOTE = 'Analysis only: build and live test need the Splitp
 const PRESETS = [10, 20, 50, 100];
 const SEG_LABEL = { off: 'Off', daily: 'Daily', weekly: 'Weekly', biweekly: 'Every 2 weeks', monthly: 'Monthly' };
 const PRICE = { budget: 'Budget', mid: 'Mid-range', premium: 'Premium' };
+const HEX = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
 
 export function healthLine(h) {
   if (!h) return `<span class="health">${statusIcon('pending', { size: 'xs', label: false })}<span>Checking…</span></span>`;
@@ -27,13 +31,30 @@ export function healthLine(h) {
     : `<span class="health health--down" title="${esc(h.error || '')}">${statusIcon('failed', { size: 'xs', label: false })}<span>Not running</span></span>`;
 }
 
-export function thumb(s, cls = '') {
-  if (s.kind === 'external' || !s.thumb) {
-    const letter = esc(String(s.name || '?').trim().charAt(0).toUpperCase());
-    return `<div class="thumb thumb--blank ${cls}" aria-hidden="true"><span>${letter}</span></div>`;
-  }
-  const bucket = Math.floor(Date.now() / 600000); // the server caches 10 minutes; the bucket keeps morphing stable
-  return `<div class="thumb ${cls}"><img src="${esc(s.thumb)}?t=${bucket}" alt="" loading="lazy" decoding="async" width="320" height="200"></div>`;
+/** The shop's home page in a browser frame: a thumbnail for shops on this server, its initial for any other site. */
+export function thumb(s, { small = false, cls = '' } = {}) {
+  return siteFrame({ thumb: s.kind === 'external' ? null : s.thumb || null, host: host(s.public_url || s.shop_url || ''), name: s.name, small, cls });
+}
+
+/** The shop's mark: its initial on its own accent colour (computed values from its theme), or deep blue. */
+function mark(s, cues) {
+  const m = cues?.mark;
+  const letter = esc(String(m?.letter || s.name || '?').trim().charAt(0).toUpperCase());
+  const style = m && HEX.test(m.bg) && HEX.test(m.ink) ? ` style="--mk-bg: ${m.bg}; --mk-ink: ${m.ink}"` : '';
+  return `<span class="shp-mark" aria-hidden="true"${style}>${letter}</span>`;
+}
+
+/** The shop's own design cues: its palette as squares and its two fonts (read-only, from its theme). */
+export function cuesStrip(cues, { compact = false } = {}) {
+  if (!cues) return '';
+  const sw = cues.colors
+    .filter((c) => HEX.test(c.hex))
+    .map((c) => `<i class="shp-cues__sw" style="--sw: ${c.hex}" title="${esc(`${c.name} ${c.hex}`)}"></i>`)
+    .join('');
+  const fonts = [cues.font_heading, cues.font_body].filter(Boolean);
+  return `<span class="shp-cues${compact ? ' shp-cues--compact' : ''}" aria-label="${esc(`The shop’s own look: ${cues.colors.map((c) => `${c.name} ${c.hex}`).join(', ')}${fonts.length ? `; fonts ${fonts.join(' and ')}` : ''}`)}" role="img">
+    <span class="shp-cues__sws">${sw}</span>${fonts.length ? `<span class="shp-cues__fonts" title="${esc(`Headings: ${cues.font_heading || '–'}. Text: ${cues.font_body || '–'}.`)}"><b>Aa</b>${esc(fonts.join(' / '))}</span>` : ''}
+  </span>`;
 }
 
 /** Is this URL one of the shops on this server? (same origin as its public URL) */
@@ -64,147 +85,277 @@ export function guessLocale(url) {
   }
 }
 
-// ---------- connect your shop: the stepper ----------
-const CONNECT_STEPS = ['Address', 'About the shop', 'Confirm'];
-export const CONNECT_DEFAULT = { step: 1, shop_url: '', name: '', category: '', country: 'RO', language: 'ro', price_positioning: 'mid', error: '', busy: false, match: null };
+// ---------- Add a shop: the drawer with its three-step stepper ----------
+const CONNECT_STEPS = ['Which shop', 'About the shop', 'Confirm'];
+/**
+ * open: the drawer is showing. source: what step 1 shows (server | url | hosting). path: what is being added, 'server'
+ * (a shop on this server, `pick` is its id) or 'url' (any website; a hosting project fills in its address and name).
+ */
+export const CONNECT_DEFAULT = { open: false, source: null, path: null, pick: null, step: 1, shop_url: '', name: '', category: '', country: 'RO', language: 'ro', price_positioning: 'mid', error: '', busy: false, match: null };
+/** Shops on this server that are not in the catalogue yet: what step 1 offers. */
+export const availableShops = (d) => (d?.shops || []).filter((s) => !s.in_catalogue);
 
 function stepBar(step) {
-  return `<ol class="shp-steps" aria-label="Connect your shop, step ${step} of 3">${CONNECT_STEPS.map((label, i) => {
+  return `<ol class="shp-steps" aria-label="Add a shop, step ${step} of 3">${CONNECT_STEPS.map((label, i) => {
     const n = i + 1;
     const st = n < step ? 'done' : n === step ? 'now' : 'next';
     return `<li class="shp-steps__s shp-steps__s--${st}"${n === step ? ' aria-current="step"' : ''}><span class="shp-steps__n">${n < step ? ICONS.check : n}</span><span class="shp-steps__label">${esc(label)}</span></li>`;
   }).join('')}</ol>`;
 }
 
+const SOURCES = [
+  ['server', 'server', 'On this server', 'Our shops: the whole loop'],
+  ['url', 'globe', 'From a web address', 'Any site: analysis only'],
+  ['hosting', 'plug', 'From your hosting', 'Your Vercel projects'],
+];
+/** The source step 1 shows: what the owner picked, else this server when it still has shops to add, else an address. */
+export const sourceOf = (S) => S.ui.connect.source || (availableShops(S.shops).length || !S.shops ? 'server' : 'url');
+
+function serverSource(S) {
+  const d = S.shops;
+  const avail = availableShops(d);
+  if (!d) return `<div class="shp-pick">${'<span class="shp-pick__opt shp-pick__opt--skel"><span class="skel skel--block"></span></span>'.repeat(2)}</div>`;
+  if (!avail.length) return `<p class="shp-add__all muted small">${statusIcon('done', { size: 'xs', label: false })}<span>All ${num(d.shops.length)} shops on this server are already in your catalogue.</span></p>`;
+  return `<p class="muted small shp-add__p">Shops that are not in your catalogue yet. The agent can build variants, run the lab and live tests on them.${xp('connect-server')}</p>
+    <div class="shp-pick" role="list">${avail
+      .map(
+        (s, i) => `<button type="button" class="shp-pick__opt rise" role="listitem" data-action="connect-pick" data-shop="${esc(s.id)}" data-key="pick-${esc(s.id)}"${attr('style', `--i: ${i}`)} aria-label="${esc(`${s.name}, ${s.vertical}: choose`)}">
+          ${thumb(s, { small: true, cls: 'shp-pick__thumb' })}
+          <span class="shp-pick__text"><b>${esc(s.name)}</b><span class="muted small">${esc(s.vertical)}</span>${cuesStrip(s.cues, { compact: true })}</span>
+          <span class="shp-pick__go" aria-hidden="true">${ICONS.chevron}</span>
+        </button>`,
+      )
+      .join('')}</div>`;
+}
+
+function urlSource(S) {
+  const c = S.ui.connect;
+  const m = c.match;
+  const err = c.error ? `<p class="field__error" role="alert">${esc(c.error)}</p>` : '';
+  return `<div class="field field--hero">
+      <label for="connect-url">The site’s address${xp('connect-url')}</label>
+      <div class="shp-connect__row">
+        <input id="connect-url" type="url" inputmode="url" autocomplete="url" placeholder="https://myshop.ro" data-bind="connect.shop_url"${attr('value', c.shop_url)} aria-describedby="connect-url-hint">
+        <button type="submit" class="btn">Continue${ICONS.chevron}</button>
+      </div>
+      ${err || (m
+        ? `<p class="field__hint" id="connect-url-hint">${capabilityChip('full')} <b>${esc(m.name)}</b> is on this server and already in your catalogue. <a class="link" href="/shops/${encodeURIComponent(m.id)}" data-nav>Open ${esc(m.name)}</a></p>`
+        : '<p class="field__hint" id="connect-url-hint">The public address shoppers use. The agent only reads public pages. Next: what it sells and where.</p>')}
+    </div>`;
+}
+
+/** Projects of a connected hosting account (Vercel today): pick one and the address and name are filled in for you. */
+function hostingSource(S) {
+  const intro = `<p class="muted small shp-add__p">Sites you host elsewhere. They get the analysis: competitors, patterns and screenshot comparisons.${xp('connect-hosting')}</p>`;
+  if (!FEATURES.vercel) {
+    return `${intro}<div class="shp-host shp-host--off" data-key="host-off"><span class="shp-host__logo" aria-hidden="true">${ICONS.plug}</span><div><b>Vercel</b><p class="muted small">Not switched on on this server. Whoever runs it can turn it on with CONSOLE_FEATURES=vercel. Meanwhile, add the site by its web address.</p></div><button type="button" class="btn btn--sm btn--ghost" data-action="connect-source" data-source="url">Use its address</button></div>
+      <p class="muted small shp-add__p">Netlify, Cloudflare Pages and others: not available yet.</p>`;
+  }
+  const conn = S.connections?.vercel;
+  if (!conn) return `${intro}<div class="pad">${skeletonLines(2)}</div>`;
+  if (!conn.connected) {
+    return `${intro}<div class="shp-host" data-key="host-connect"><span class="shp-host__logo" aria-hidden="true">${ICONS.plug}</span><div><b>Vercel</b><p class="muted small">Connect your account once with a read-only token; your projects then show up here.</p></div><a class="btn btn--sm" href="/connections" data-nav>Connect Vercel</a></div>
+      <p class="muted small shp-add__p">Netlify, Cloudflare Pages and others: not available yet.</p>`;
+  }
+  const v = S.vercel;
+  const inCat = new Set(catalogue(S.shops).map((x) => host(x.public_url)));
+  const list = (v?.projects || []).filter((p) => p.production_url);
+  const body = !v || v.loading
+    ? `<p class="small">${statusIcon('running')}<span class="muted"> Loading your Vercel projects…</span></p>`
+    : v.error
+      ? `<p class="field__error" role="alert">${esc(v.error)}</p>`
+      : !list.length
+        ? '<p class="muted small">No project with a public address in this account.</p>'
+        : `<div class="shp-pick" role="list">${list
+            .map((p, i) => {
+              const added = inCat.has(host(p.production_url));
+              return `<button type="button" class="shp-pick__opt rise" role="listitem" data-action="connect-hosting" data-url="${esc(p.production_url)}" data-name="${esc(p.name)}" data-key="vp-${esc(p.id)}"${attr('style', `--i: ${i}`)}${attr('disabled', added)}>
+                ${siteFrame({ host: host(p.production_url), name: p.name, small: true, cls: 'shp-pick__thumb' })}
+                <span class="shp-pick__text"><b>${esc(p.name)}</b><span class="muted small">${esc(host(p.production_url))}${p.framework ? ` · ${esc(p.framework)}` : ''}</span>${added ? '<span class="small muted">Already in your catalogue</span>' : ''}</span>
+                <span class="shp-pick__go" aria-hidden="true">${added ? ICONS.check : ICONS.chevron}</span>
+              </button>`;
+            })
+            .join('')}</div>`;
+  return `${intro}<p class="shp-host__acct small">${ICONS.plug}<span>Vercel · ${esc(conn.account?.username || 'connected')}</span><a class="link link--quiet" href="/connections" data-nav>Manage</a></p>${body}`;
+}
+const skeletonLines = (n) => `<div class="skel-stack" aria-hidden="true"><div>${'<span class="skel skel--line"></span>'.repeat(n)}</div></div>`;
+
+/** Step 1: where the shop comes from. Three sources; the one picked shows underneath. */
+function stepWhich(S) {
+  const src = sourceOf(S);
+  const avail = availableShops(S.shops).length;
+  const tabs = `<div class="shp-src" role="radiogroup" aria-label="Where the shop comes from">${SOURCES.map(
+    ([k, icon, label, sub]) => `<button type="button" class="shp-src__opt${src === k ? ' is-on' : ''}" role="radio" aria-checked="${src === k}" data-action="connect-source" data-source="${k}" data-key="src-${k}">
+      <span class="shp-src__ic" aria-hidden="true">${ICONS[icon]}</span><span class="shp-src__text"><b>${esc(label)}</b><span class="small muted">${k === 'server' && S.shops ? `${avail ? `${num(avail)} ready to add` : 'All added'}` : esc(sub)}</span></span>
+    </button>`,
+  ).join('')}</div>`;
+  const body = src === 'server' ? serverSource(S) : src === 'hosting' ? hostingSource(S) : urlSource(S);
+  return `${tabs}<div class="shp-add__section arrive" data-key="src-body-${src}">${body}</div>`;
+}
+
+/** Step 2 and 3 of a shop on this server: what the registry says about it (nothing to fill in), then confirm. */
+function serverAbout(s, step) {
+  const def = s.defaults || {};
+  return `<div class="shp-add__preview" data-key="srv-${esc(s.id)}">
+      ${thumb(s, { cls: 'shp-add__shot' })}
+      <div class="shp-add__who">${mark(s, s.cues)}<div><p class="h4">${esc(s.name)}</p><p class="muted small">${esc(s.vertical)} · ${esc(host(s.public_url))}</p></div>${healthLine(s.health)}</div>
+      ${cuesStrip(s.cues)}
+    </div>
+    <dl class="stats shp-connect__sum">
+      <div><dt>Sells</dt><dd title="${esc(def.category || s.vertical)}">${esc(def.category || s.vertical)}</dd></div>
+      <div><dt>Market</dt><dd>${esc(String(def.country || '').toUpperCase())} · ${esc(String(def.language || '').toLowerCase())}</dd></div>
+      <div><dt>Price level</dt><dd>${esc(PRICE[def.price_positioning] || def.price_positioning || '–')}</dd></div>
+      <div><dt>Already has</dt><dd>${num((s.builtins || []).length + (s.adopted || []).length)} ideas</dd></div>
+    </dl>
+    ${step === 3 ? `<p class="note shp-connect__cap">${capabilityChip('full')}<span>${esc(s.name)} runs on this server, so the agent can do the whole loop: competitors, patterns, building variants, the lab and live tests.${xp('connect-confirm')}</span></p>` : `<p class="muted small">These come from the shop itself (shops/${esc(s.id)}); you can add competitors you know on its page.${xp('connect-details')}</p>`}`;
+}
+
 function connectBody(S) {
   const c = S.ui.connect;
   const err = c.error ? `<p class="field__error" role="alert">${esc(c.error)}</p>` : '';
-  if (c.step === 1) {
-    const m = c.match;
-    return `<form class="shp-connect__body" data-form="connect" data-key="cstep-1" novalidate>
-      <div class="field field--hero">
-        <label for="connect-url">Your shop’s address${xp('connect-url')}</label>
-        <div class="shp-connect__row">
-          <input id="connect-url" type="url" inputmode="url" autocomplete="url" placeholder="https://myshop.ro" data-bind="connect.shop_url"${attr('value', c.shop_url)} aria-describedby="connect-url-hint">
-          <button type="submit" class="btn">Continue${ICONS.chevron}</button>
-        </div>
-        ${err || (m
-          ? `<p class="field__hint" id="connect-url-hint">${capabilityChip('full')} <b>${esc(m.name)}</b> is already on this server, with the whole loop. <a class="link" href="/shops/${encodeURIComponent(m.id)}" data-nav>Open ${esc(m.name)}</a></p>`
-          : '<p class="field__hint" id="connect-url-hint">The public address shoppers use. The agent only reads public pages.</p>')}
-      </div>
-    </form>`;
-  }
+  const nav = (back, label, cta = false) => `<div class="drawer__foot shp-connect__nav">
+      ${back ? `<button type="button" class="btn btn--ghost" data-action="connect-back" data-step="${back}">Back</button>` : '<span></span>'}
+      ${cta ? `<button type="submit" class="uip-cta btn-cta${c.busy ? ' is-busy' : ''}"${attr('disabled', c.busy)}>${c.busy ? 'Adding…' : label}</button>` : `<button type="submit" class="btn">${label}${ICONS.chevron}</button>`}
+    </div>`;
+  const form = (key, body, foot) => `<form class="shp-add__form" data-form="connect" data-key="${key}" novalidate><div class="drawer__body shp-connect__body">${body}</div>${foot}</form>`;
+  if (c.step === 1) return form('cstep-1', stepWhich(S), '');
+  const pick = c.path === 'server' ? (S.shops?.shops || []).find((s) => s.id === c.pick) : null;
+  if (pick) return form(`cstep-${c.step}s`, `${serverAbout(pick, c.step)}${err}`, c.step === 2 ? nav(1, 'Continue') : nav(2, 'Add to catalogue', true));
   if (c.step === 2) {
     const radio = (value, label) => `<label class="seg__opt"><input type="radio" name="connect-price" value="${value}" data-bind="connect.price_positioning"${attr('checked', c.price_positioning === value)}><span>${label}</span></label>`;
-    return `<form class="shp-connect__body" data-form="connect" data-key="cstep-2" novalidate>
-      <p class="shp-connect__for">${ICONS.shop}<span>${esc(host(c.shop_url))}</span><button type="button" class="link link--quiet small" data-action="connect-back" data-step="1">Change</button></p>
+    return form(
+      'cstep-2',
+      `<p class="shp-connect__for">${ICONS.globe}<span>${esc(host(c.shop_url))}</span><button type="button" class="link link--quiet small" data-action="connect-back" data-step="1">Change</button></p>
       <div class="shp-connect__grid">
         <div class="field field--wide"><label for="connect-category">What it sells${xp('connect-details')}</label><input id="connect-category" placeholder="Trail running shoes" maxlength="120" data-bind="connect.category"${attr('value', c.category)}><p class="field__hint">In a few words, as a shopper would search for it. The agent looks for shops that sell the same.</p></div>
         <div class="field"><label for="connect-country">Country</label><input id="connect-country" maxlength="2" autocapitalize="characters" data-bind="connect.country"${attr('value', c.country)}><p class="field__hint">Two letters, like RO.</p></div>
         <div class="field"><label for="connect-language">Language</label><input id="connect-language" maxlength="8" data-bind="connect.language"${attr('value', c.language)}><p class="field__hint">Like ro or en.</p></div>
-        <fieldset class="field"><legend>Price level</legend><div class="seg">${radio('budget', 'Budget')}${radio('mid', 'Mid-range')}${radio('premium', 'Premium')}</div></fieldset>
-        <div class="field"><label for="connect-name">Name in the console <span class="legend-note">Optional</span></label><input id="connect-name" maxlength="80" placeholder="${esc(host(c.shop_url))}" data-bind="connect.name"${attr('value', c.name)}></div>
+        <fieldset class="field field--wide"><legend>Price level</legend><div class="seg">${radio('budget', 'Budget')}${radio('mid', 'Mid-range')}${radio('premium', 'Premium')}</div></fieldset>
+        <div class="field field--wide"><label for="connect-name">Name in the console <span class="legend-note">Optional</span></label><input id="connect-name" maxlength="80" placeholder="${esc(host(c.shop_url))}" data-bind="connect.name"${attr('value', c.name)}></div>
       </div>
-      ${err}
-      <div class="shp-connect__nav">
-        <button type="button" class="btn btn--ghost" data-action="connect-back" data-step="1">Back</button>
-        <button type="submit" class="btn">Continue${ICONS.chevron}</button>
-      </div>
-    </form>`;
+      ${err}`,
+      nav(1, 'Continue'),
+    );
   }
-  return `<form class="shp-connect__body" data-form="connect" data-key="cstep-3" novalidate>
+  return form(
+    'cstep-3',
+    `<p class="shp-connect__for">${ICONS.globe}<span>${esc(host(c.shop_url))}</span></p>
     <dl class="stats shp-connect__sum">
       <div><dt>Shop</dt><dd title="${esc(c.shop_url)}">${esc(c.name.trim() || host(c.shop_url))}</dd></div>
       <div><dt>Sells</dt><dd title="${esc(c.category)}">${esc(c.category)}</dd></div>
       <div><dt>Market</dt><dd>${esc(c.country.toUpperCase())} · ${esc(c.language.toLowerCase())}</dd></div>
       <div><dt>Price level</dt><dd>${esc(PRICE[c.price_positioning] || c.price_positioning)}</dd></div>
     </dl>
-    <p class="note shp-connect__cap">${capabilityChip('analysis')}<span>This shop is not on this server, so it stays analysis only: the agent finds competitors, spots what they do that you don’t and compares screenshots. Building variants and live tests need the Splitpath snippet.${xp('connect-confirm')}</span></p>
+    <p class="note shp-connect__cap">${capabilityChip('analysis')}<span>This site is not on this server, so it stays analysis only: the agent finds competitors, spots what they do that you don’t and compares screenshots. Building variants and live tests need the Splitpath snippet.${xp('connect-confirm')}</span></p>
     ${err}
-    <div class="shp-connect__nav">
-      <button type="button" class="btn btn--ghost" data-action="connect-back" data-step="2">Back</button>
-      <button type="submit" class="uip-cta btn-cta${c.busy ? ' is-busy' : ''}"${attr('disabled', c.busy)}>${c.busy ? 'Connecting…' : 'Connect shop'}</button>
-    </div>
-    <p class="muted small">Next you choose its run settings and, if you like, a schedule. Nothing runs until you say so.</p>
-  </form>`;
+    <p class="muted small">Next you choose its run settings and, if you like, a schedule. Nothing runs until you say so.</p>`,
+    nav(2, 'Add shop', true),
+  );
 }
 
-function connectCard(S) {
-  return `<section class="card shp-connect" aria-labelledby="connect-title" data-key="connect">
-    <div class="card__head"><h2 class="h3" id="connect-title">Connect your shop${xp('connect-shop')}</h2><span class="muted small">Step ${S.ui.connect.step} of 3</span></div>
-    ${stepBar(S.ui.connect.step)}
+function addDrawer(S) {
+  const c = S.ui.connect;
+  if (!c.open) return '';
+  return `<div class="drawer-scrim" data-action="connect-close" data-key="add-scrim"></div>
+  <section class="drawer shp-connect" role="dialog" aria-modal="true" aria-labelledby="connect-title" data-key="add-drawer" id="add-drawer">
+    <div class="drawer__head">
+      <div><h2 class="h3" id="connect-title">Add a shop${xp('connect-shop')}</h2><p class="muted small shp-add__stepof">Step ${c.step} of 3</p></div>
+      <button type="button" class="icon-btn" data-action="connect-close" aria-label="Close">${ICONS.close}</button>
+    </div>
+    <div class="shp-add__bar">${stepBar(c.step)}</div>
     ${connectBody(S)}
   </section>`;
 }
 
-// ---------- the list ----------
-function lastRunCell(s) {
+// ---------- the catalogue ----------
+export const SHOP_FILTERS = [
+  ['all', 'All'],
+  ['full', 'Full loop'],
+  ['analysis', 'Analysis only'],
+  ['scheduled', 'Scheduled'],
+];
+const matches = (s, f, q) =>
+  (f === 'all' || (f === 'full' && s.capability === 'full') || (f === 'analysis' && s.capability === 'analysis') || (f === 'scheduled' && s.profile && s.profile.every !== 'off')) &&
+  (!q || [s.name, s.vertical, s.public_url].some((x) => String(x || '').toLowerCase().includes(q)));
+/** The catalogue: shops on this server that were added (or ran), then sites added by address. */
+export const catalogue = (d) => (d ? [...d.shops, ...d.external].filter((s) => s.in_catalogue !== false) : []);
+export const filterShops = (list, f = 'all', q = '') => list.filter((s) => matches(s, f, String(q || '').trim().toLowerCase()));
+
+function lastRunFact(s) {
   const r = s.latest;
   if (!r) return '<span class="muted">No runs yet</span>';
   const href = `/runs/${encodeURIComponent(r.run_id)}`;
   const gate = r.pendingGate && r.status !== 'error' ? GATE_COPY[r.pendingGate] : null;
-  return `<div class="shp-cell">
-    <span class="shp-cell__top">${gate ? '' : statusPill(r.status)}${triggerBadge(r, { short: true })}</span>
-    <span class="muted small"><a class="link link--quiet" href="${href}" data-nav>${esc(r.run_id)}</a> · ${esc(dateTime(r.created_at))}</span>
-    ${gate ? `<a class="shp-attn" href="${href}?approve=${r.pendingGate}" data-nav>${ICONS.bang}Needs you: ${esc(gate.short)}</a>` : ''}
-  </div>`;
+  if (gate) return `<a class="shp-attn" href="${href}?approve=${r.pendingGate}" data-nav>${ICONS.bang}Needs you: ${esc(gate.short)}</a>`;
+  return `<span class="shp-fact__line">${statusPill(r.status)}${triggerBadge(r, { short: true })}<a class="link link--quiet small" href="${href}" data-nav title="${esc(`${r.run_id}, ${dateTime(r.created_at)}`)}">${esc(ago(r.created_at))}</a></span>`;
 }
-function scheduleCell(s, tz) {
+function scheduleFact(s, tz) {
   const p = s.profile;
-  if (!p) return '<span class="muted">Not available</span>';
-  if (p.every === 'off') return '<span class="muted">Off</span>';
-  return `<div class="shp-cell">
-    <span class="shp-sched">${ICONS.calendar}<span>${esc(p.schedule_text)}</span></span>
-    <span class="small">${p.next_at ? `Next: <b>${esc(whenText(p.next_at, tz))}</b>` : '<span class="muted">No next run</span>'}</span>
-    ${p.busy ? `<span class="small shp-warn" title="${esc(p.busy)}">${statusIcon('warn', { size: 'xs', label: false })}<span>Would be skipped now</span></span>` : ''}
-  </div>`;
+  if (!p || p.every === 'off') return '<span class="muted">Off</span>';
+  if (p.paused) return `<span class="shp-fact__line shp-warn">${statusIcon('paused', { size: 'xs', label: false })}<span>Paused</span></span>`;
+  return `<span class="shp-fact__line" title="${esc(p.schedule_text)}"><b>${p.next_at ? esc(whenText(p.next_at, tz)) : 'No next run'}</b>${p.busy ? `<span class="shp-warn" title="${esc(p.busy)}">${statusIcon('warn', { size: 'xs', label: false })}<span>Would be skipped</span></span>` : ''}</span>`;
 }
-function shopRows(list, tz) {
-  return list
-    .map((s) => {
-      const href = `/shops/${encodeURIComponent(s.id)}`;
-      const url = safeHref(s.public_url);
-      const ok = Boolean(s.profile);
-      return `<tr data-key="${esc(s.id)}" class="${ok ? 'row-link' : ''}"${ok ? ` data-href="${href}"` : ''}>
-        <td><div class="shp-cell">
-          <span class="shp-cell__top">${ok ? `<a class="cell-title" href="${href}" data-nav>${esc(s.name)}</a>` : `<b>${esc(s.name)}</b>`}${capabilityChip(s.capability)}</span>
-          <span class="muted small">${esc(s.vertical || '')}${url ? `${s.vertical ? ' · ' : ''}${esc(host(url))}` : ''}</span>
-          ${s.kind === 'external' ? '' : healthLine(s.health)}
-        </div></td>
-        <td>${lastRunCell(s)}</td>
-        <td class="num">${num(s.run_count)}</td>
-        <td>${scheduleCell(s, tz)}</td>
-        <td class="actions">${ok ? `<a class="btn btn--sm btn--ghost" href="${href}" data-nav>Open</a>` : ''}</td>
-      </tr>`;
-    })
-    .join('');
+function autopilotFact(s) {
+  const p = s.profile;
+  if (!p || p.every === 'off') return '<span class="muted">Only for automatic runs</span>';
+  return p.autopilot ? `<span class="shp-fact__line shp-auto">${ICONS.bolt}<span>Runs on its own${p.auto_winner ? ', winner too' : ''}</span></span>` : `<span class="shp-fact__line">${ICONS.person}<span>Asks you at each step</span></span>`;
 }
-function shopTable(list, tz, label) {
-  return `<div class="card table-card shp-table">
-    <table class="table" aria-label="${esc(label)}">
-      <thead><tr><th>Shop</th><th>Last run</th><th class="num">Runs</th><th>Automatic runs</th><th class="actions"><span class="sr-only">Actions</span></th></tr></thead>
-      <tbody>${shopRows(list, tz)}</tbody>
-    </table>
-  </div>`;
+
+function shopTile(s, i, S, tz) {
+  const href = `/shops/${encodeURIComponent(s.id)}`;
+  const url = safeHref(s.public_url);
+  const ok = Boolean(s.profile);
+  const ext = s.kind === 'external';
+  const starting = S.ui.shopBusy?.[s.id] === 'start';
+  const name = ok ? `<a class="shp-tile__name" href="${href}" data-nav>${esc(s.name)}</a>` : `<span class="shp-tile__name">${esc(s.name)}</span>`;
+  return `<article class="shp-tile rise${ext ? ' shp-tile--ext' : ''}${s.needs_you?.length ? ' shp-tile--attn' : ''}" data-key="${esc(s.id)}"${attr('style', `--i: ${Math.min(i, 8)}`)} aria-label="${esc(s.name)}">
+    ${ok ? `<a class="shp-tile__shot" href="${href}" data-nav tabindex="-1" aria-hidden="true">${thumb(s)}</a>` : `<span class="shp-tile__shot">${thumb(s)}</span>`}
+    <div class="shp-tile__body">
+      <div class="shp-tile__head">
+        ${mark(s, s.cues)}
+        <div class="shp-tile__id"><h3 class="h4">${name}</h3><p class="muted small" title="${esc(`${s.vertical || ''} ${url ? host(url) : ''}`)}">${esc(s.vertical || '')}${url ? `${s.vertical ? ' · ' : ''}${esc(host(url))}` : ''}</p></div>
+        ${capabilityChip(s.capability)}
+      </div>
+      ${ext ? `<p class="shp-tile__note small">${ICONS.globe}<span>Not on this server: competitors, patterns and screenshot comparisons. No building or live tests.</span></p>` : cuesStrip(s.cues)}
+      <dl class="shp-facts">
+        <div><dt>Last run</dt><dd>${lastRunFact(s)}</dd></div>
+        <div><dt>${ICONS.calendar}Next automatic run</dt><dd>${scheduleFact(s, tz)}</dd></div>
+        <div><dt>${ICONS.bolt}Autopilot</dt><dd>${autopilotFact(s)}</dd></div>
+      </dl>
+    </div>
+    <div class="shp-tile__foot">
+      ${ext ? `<span class="small muted">${num(s.run_count)} ${s.run_count === 1 ? 'run' : 'runs'}</span>` : `${healthLine(s.health)}<span class="small muted">· ${num(s.run_count)} ${s.run_count === 1 ? 'run' : 'runs'}</span>`}
+      ${ok ? `<span class="shp-tile__acts"><button type="button" class="btn btn--sm btn--ghost${starting ? ' is-busy' : ''}" data-action="shop-start-run" data-shop="${esc(s.id)}"${attr('disabled', starting)}>${starting ? 'Starting…' : `${ICONS.play}Start a run`}</button><a class="btn btn--sm" href="${href}" data-nav>Open</a></span>` : ''}
+    </div>
+  </article>`;
 }
 
 export function renderShops(S) {
   const d = S.shops;
-  const head = `<header class="page__head">
-      ${headline('Shops.')}
-      <p class="lede">Connect a shop once. Then start runs from its page, by hand or on a schedule.</p>
+  const all = catalogue(d);
+  const f = S.ui.shopsFilter || 'all';
+  const q = S.ui.shopsQuery || '';
+  const list = filterShops(all, f, q);
+  const count = (k) => filterShops(all, k).length;
+  const head = `<header class="page__head page__head--row">
+      <div>${headline('Shops.')}<p class="lede">Your catalogue: every shop the agent works on. Open one to start a run or set a schedule.</p></div>
+      <button type="button" class="uip-cta btn-cta shp-addbtn" data-action="connect-open" aria-haspopup="dialog" aria-expanded="${S.ui.connect.open ? 'true' : 'false'}" aria-controls="add-drawer">${ICONS.plus}Add a shop</button>
     </header>`;
-  const list = !d
-    ? `<div class="card table-card"><div class="pad">${statusIcon('running')}<span class="muted"> Checking the shops on this server…</span></div></div>`
-    : `<section class="block" aria-labelledby="shops-server">
-        <div class="block__head"><h2 class="h2" id="shops-server">On this server${xp('shops-list')}</h2><span class="muted">${d.shops.filter((s) => s.health?.ok).length} of ${d.shops.length} running. Full loop: build, lab and live test.</span></div>
-        ${shopTable(d.shops, d.tz, 'Shops on this server')}
-      </section>
-      <section class="block" aria-labelledby="shops-ext">
-        <div class="block__head"><h2 class="h2" id="shops-ext">Connected sites</h2><span class="muted">${esc(ANALYSIS_NOTE)}</span></div>
-        ${d.external.length ? shopTable(d.external, d.tz, 'Connected sites') : '<div class="card empty-card"><p class="h3">No connected sites yet</p><p class="muted">Connect a shop above and it shows up here, with its runs and schedule.</p></div>'}
-      </section>`;
-  return `<section class="page page--shops">${head}${connectCard(S)}${list}</section>`;
+  const toolbar = d && all.length
+    ? `<div class="shp-bar" data-key="bar">
+        <div class="seg shp-bar__seg" role="group" aria-label="Show">${SHOP_FILTERS.map(([k, label]) => `<label class="seg__opt"><input type="radio" name="shops-filter" value="${k}" data-bind="shopsFilter"${attr('checked', f === k)}><span>${esc(label)} <small class="shp-bar__n">${count(k)}</small></span></label>`).join('')}</div>
+        <label class="shp-search">${ICONS.search}<span class="sr-only">Find a shop</span><input type="search" placeholder="Find a shop" data-bind="shopsQuery"${attr('value', q)} autocomplete="off"></label>
+        <span class="muted small shp-bar__sum">${xp('shops-list')}${d.shops.filter((s) => s.in_catalogue !== false && s.health?.ok).length} running on this server</span>
+      </div>`
+    : '';
+  const grid = !d
+    ? `<div class="shp-grid-cat" aria-busy="true">${Array.from({ length: 3 }, () => `<div class="shp-tile shp-tile--skel"><div class="pad">${'<span class="skel skel--block"></span>'}${'<span class="skel skel--line"></span>'.repeat(3)}</div></div>`).join('')}</div>`
+    : !all.length
+      ? `<section class="card shp-empty" data-key="empty"><span class="shp-empty__art" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><p class="h3">Your catalogue is empty${xp('shops-list')}</p><p class="muted">Add a shop on this server for the whole loop, or any website by its address for the analysis. ${availableShops(d).length ? `${num(availableShops(d).length)} shops on this server are ready to add.` : ''}</p></div><button type="button" class="btn" data-action="connect-open">${ICONS.plus}Add a shop</button></section>`
+      : list.length
+        ? `<div class="shp-grid-cat">${list.map((s, i) => shopTile(s, i, S, d.tz)).join('')}</div>`
+        : `<div class="card empty-card shp-none" data-key="none"><p class="h3">No shop matches</p><p class="muted">Try another filter${q ? ' or clear the search' : ''}.</p></div>`;
+  return `<section class="page page--shops">${head}${toolbar}${grid}${addDrawer(S)}</section>`;
 }
 
 // ---------- one shop ----------
@@ -240,7 +391,7 @@ function settingsCard(S, d) {
   const busy = S.ui.shopBusy[id] === 'settings';
   const err = S.ui.shopError[id]?.settings;
   return `<section class="card shp-card" aria-labelledby="shp-settings-t" data-key="settings">
-    <div class="card__head"><h2 class="h3" id="shp-settings-t">Run settings${xp('shop-settings')}</h2><span class="muted small">${d.shop.settings_saved ? 'Used by every run from now on' : 'Defaults until you save'}</span></div>
+    <div class="card__head shp-card__head"><h2 class="h3 shp-title" id="shp-settings-t"><span class="shp-ic" aria-hidden="true">${ICONS.sliders}</span><span>Run settings</span>${xp('shop-settings')}</h2><span class="muted small">${d.shop.settings_saved ? 'Used by every run from now on' : 'Defaults until you save'}</span></div>
     <div class="shp-card__body">
       ${shoppersField(id, f)}
       <div class="field">
@@ -301,8 +452,10 @@ function autopilotBlock(S, d) {
   const on = f.enabled === 'on';
   const n = (key, step, min, max, w = '') => `<input class="shp-ap__num" id="ap-${key}" type="number" inputmode="decimal" step="${step}" min="${min}" max="${max}" data-bind="apForm.${esc(id)}.${key}"${attr('value', f[key])}aria-label="${esc(w)}">`;
   const seg = [['on', 'Run on its own'], ['off', 'Ask me at every step']].map(([v, l]) => `<label class="seg__opt"><input type="radio" name="ap-enabled" value="${v}" data-bind="apForm.${esc(id)}.enabled"${attr('checked', f.enabled === v)}><span>${l}</span></label>`).join('');
-  return `<div class="shp-ap" data-key="autopilot">
-    <h3 class="h5">Scheduled runs${xp('autopilot')}</h3>
+  return `<section class="card shp-card shp-apcard" aria-labelledby="shp-ap-t" data-key="autopilot">
+    <div class="card__head shp-card__head"><h2 class="h3 shp-title" id="shp-ap-t"><span class="shp-ic shp-ic--auto" aria-hidden="true">${ICONS.bolt}</span><span>Autopilot</span>${xp('autopilot')}</h2>${d.shop.schedule.every === 'off' ? '<span class="muted small">For scheduled runs</span>' : a.enabled ? '<span class="tag tag--agent">On its own</span>' : '<span class="tag tag--people">Asks you</span>'}</div>
+    <div class="shp-ap">
+    <p class="muted small">How a scheduled run goes. Runs you start by hand always ask you.</p>
     <div class="seg shp-ap__seg" role="group" aria-label="How scheduled runs go">${seg}</div>
     <p class="field__hint">${
       on
@@ -331,7 +484,8 @@ function autopilotBlock(S, d) {
       <button type="button" class="btn${busy ? ' is-busy' : ''}" data-action="shop-save-autopilot" data-shop="${esc(id)}"${attr('disabled', busy || !f.dirty)}>${busy ? 'Saving…' : 'Save'}</button>
       <span class="muted small">${f.dirty ? 'Unsaved changes.' : ''}</span>
     </div>
-  </div>`;
+    </div>
+  </section>`;
 }
 
 function scheduleCard(S, d) {
@@ -351,7 +505,7 @@ function scheduleCard(S, d) {
   const time = f.every !== 'off' ? `<div class="field shp-time"><label for="sched-time">Time of day</label><input id="sched-time" type="time" step="60" data-bind="schedForm.${esc(id)}.time"${attr('value', f.time)}></div>` : '';
   const triggers = d.shop.triggers || [];
   return `<section class="card shp-card" aria-labelledby="shp-sched-t" data-key="schedule">
-    <div class="card__head"><h2 class="h3" id="shp-sched-t">Automatic runs${xp('shop-schedule')}</h2>${d.shop.paused ? '<span class="tag">Paused</span>' : saved.every !== 'off' ? `<span class="tag tag--agent">${ICONS.calendar}<span>On</span></span>` : '<span class="muted small">Off</span>'}</div>
+    <div class="card__head shp-card__head"><h2 class="h3 shp-title" id="shp-sched-t"><span class="shp-ic shp-ic--auto" aria-hidden="true">${ICONS.calendar}</span><span>Automatic runs</span>${xp('shop-schedule')}</h2>${d.shop.paused ? '<span class="tag">Paused</span>' : saved.every !== 'off' ? `<span class="tag tag--agent">${ICONS.calendar}<span>On</span></span>` : '<span class="muted small">Off</span>'}</div>
     <div class="shp-card__body">
       ${
         d.shop.paused
@@ -382,7 +536,6 @@ function scheduleCard(S, d) {
         <button type="button" class="btn${busy ? ' is-busy' : ''}" data-action="shop-save-schedule" data-shop="${esc(id)}"${attr('disabled', busy || !f.dirty)}>${busy ? 'Saving…' : 'Save schedule'}</button>
         <span class="muted small">${f.dirty ? 'Unsaved changes.' : ''}</span>
       </div>
-      ${autopilotBlock(S, d)}
       <div class="shp-triggers">
         <h3 class="h5">Latest scheduled triggers${xp('schedule-triggers')}</h3>
         ${
@@ -411,7 +564,7 @@ function guardsCard(S, d) {
   const spentPct = g.monthly_budget_usd > 0 ? Math.min(100, Math.round(((gs.month_spend || 0) / g.monthly_budget_usd) * 100)) : 0;
   const now = gs.would_skip;
   return `<section class="card shp-card shp-guards" aria-labelledby="shp-guards-t" data-key="guards">
-    <div class="card__head"><h2 class="h3" id="shp-guards-t">Thresholds for scheduled runs${xp('guards')}</h2><span class="muted small">${d.shop.guards_saved ? 'Saved' : 'Defaults until you save'}</span></div>
+    <div class="card__head shp-card__head"><h2 class="h3 shp-title" id="shp-guards-t"><span class="shp-ic" aria-hidden="true">${ICONS.shield}</span><span>Thresholds for scheduled runs</span>${xp('guards')}</h2><span class="muted small">${d.shop.guards_saved ? 'Saved' : 'Defaults until you save'}</span></div>
     <div class="shp-card__body">
       <p class="shp-guards__now small" data-key="guards-now">${
         d.shop.schedule.every === 'off'
@@ -450,19 +603,28 @@ export function renderShop(S) {
   const d = S.shop[id];
   const back = '<a class="link link--quiet small shp-back" href="/shops" data-nav>← All shops</a>';
   if (d === undefined || (d && (!S.ui.shopForm[id] || !S.ui.guardForm[id] || !S.ui.apForm[id]))) return `<section class="page page--shop">${back}<div class="card"><div class="pad">${statusIcon('running')}<span class="muted"> Loading the shop…</span></div></div></section>`;
-  if (d === null) return `<section class="page page--shop">${back}<div class="card empty-card"><p class="h3">We can’t find that shop</p><p class="muted"><a class="link" href="/shops" data-nav>Connect it on the Shops page</a> and it gets a page of its own.</p></div></section>`;
+  if (d === null) return `<section class="page page--shop">${back}<div class="card empty-card"><p class="h3">We can’t find that shop</p><p class="muted"><a class="link" href="/shops?add=1" data-nav>Add it on the Shops page</a> and it gets a page of its own.</p></div></section>`;
   const s = d.shop;
   const url = safeHref(s.shop_url);
   const starting = S.ui.shopBusy[id] === 'start';
   const startErr = S.ui.shopError[id]?.start;
   const mine = (S.runs || []).filter((r) => d.runs.some((x) => x.run_id === r.run_id));
   const last = d.runs[0];
+  const health = (S.shops?.shops || []).find((x) => x.id === id)?.health || null;
   return `<section class="page page--shop">
     ${back}
-    <header class="page__head page__head--row shp-head">
-      <div>
-        <div class="shp-head__title">${headline(`${s.name}.`)}${capabilityChip(s.capability)}</div>
+    <header class="shp-hero" data-key="hero">
+      <div class="shp-hero__shot">${thumb({ ...s, kind: d.look ? 'server' : 'external', thumb: d.look?.thumb, public_url: s.shop_url })}</div>
+      <div class="shp-hero__main">
+        <div class="shp-head__title">${mark(s, d.look?.cues)}${headline(`${s.name}.`)}${capabilityChip(s.capability)}</div>
         <p class="lede">${esc(s.details?.category || s.vertical || '')}${url ? ` · <a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(host(url))}${ICONS.external}</a>` : ''}</p>
+        ${d.look?.cues ? `<div class="shp-hero__cues"><span class="shp-hero__k small muted">${ICONS.palette}Its own look${xp('shop-look')}</span>${cuesStrip(d.look.cues)}</div>` : ''}
+        <ul class="shp-hero__status" aria-label="Status">
+          ${health ? `<li>${healthLine(health)}</li>` : ''}
+          <li>${last ? `<span class="small muted">Last run</span>${statusPill(last.status)}${triggerBadge(last, { short: true })}` : '<span class="small muted">No runs yet</span>'}</li>
+          <li><span class="shp-ic shp-ic--sm shp-ic--auto" aria-hidden="true">${ICONS.calendar}</span><span class="small">${s.paused ? '<b>Schedule paused</b>' : s.next_at ? `Next run <b>${esc(whenText(s.next_at, d.tz))}</b>` : '<span class="muted">No automatic runs</span>'}</span></li>
+          ${s.schedule.every !== 'off' ? `<li><span class="shp-ic shp-ic--sm shp-ic--auto" aria-hidden="true">${ICONS.bolt}</span><span class="small">${s.autopilot.enabled ? 'Autopilot on' : 'Asks you at each step'}</span></li>` : ''}
+        </ul>
       </div>
       <div class="shp-start">
         <button type="button" class="${d.busy ? 'btn' : 'uip-cta btn-cta'}${starting ? ' is-busy' : ''}" data-action="shop-start-run" data-shop="${esc(id)}"${attr('disabled', starting)}>${starting ? 'Starting…' : `${ICONS.play}Start a run now`}</button>${xp('start-now')}
@@ -482,6 +644,7 @@ export function renderShop(S) {
     <div class="shp-grid">
       ${settingsCard(S, d)}
       ${scheduleCard(S, d)}
+      ${autopilotBlock(S, d)}
       ${guardsCard(S, d)}
     </div>
     <section class="block" aria-labelledby="shp-runs-t">

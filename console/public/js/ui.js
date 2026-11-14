@@ -213,6 +213,17 @@ export const ICONS = {
   dashboard: svg('<rect x="2.5" y="2.5" width="4.5" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="2.5" width="4.5" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.5" y="9" width="4.5" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="4.5" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'),
   calendar: svg('<rect x="2.5" y="3.5" width="11" height="10" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="2.2" height="2.2" fill="currentColor"/>'),
   quote: svg('<path d="M3 4h4v4H5v3H3zM9 4h4v4h-2v3H9z" fill="currentColor"/>'),
+  // Overview and Shops (same square-cut line style)
+  globe: svg('<rect x="2.5" y="2.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 8h11M8 2.5c-2 2-2 9 0 11M8 2.5c2 2 2 9 0 11" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
+  server: svg('<rect x="2.5" y="2.5" width="11" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.5" y="9" width="11" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="4.5" y="4.1" width="1.6" height="1.4" fill="currentColor"/><rect x="4.5" y="10.6" width="1.6" height="1.4" fill="currentColor"/>'),
+  bolt: svg('<path d="M9.5 1.5L3.5 9h4l-1 5.5 6-7.5h-4z" fill="none" stroke="currentColor" stroke-width="1.4"/>'),
+  live: svg('<rect x="6.5" y="6.5" width="3" height="3" fill="currentColor"/><path d="M4.2 4.2a5.4 5.4 0 0 0 0 7.6M11.8 4.2a5.4 5.4 0 0 1 0 7.6M2.1 2.1a8.4 8.4 0 0 0 0 11.8M13.9 2.1a8.4 8.4 0 0 1 0 11.8" fill="none" stroke="currentColor" stroke-width="1.4"/>'),
+  coin: svg('<rect x="2.5" y="3.5" width="11" height="9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 5v6M9.8 6.3H7.1a1.1 1.1 0 0 0 0 2.2h1.8a1.1 1.1 0 0 1 0 2.2H6.2" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
+  search: svg('<rect x="2.5" y="2.5" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>'),
+  inbox: svg('<path d="M2.5 8.5l2-5.5h7l2 5.5v5h-11zM2.5 8.5h3.5l.8 1.6h2.4l.8-1.6h3.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'),
+  sliders: svg('<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="3" width="2.6" height="3" fill="currentColor"/><rect x="4.2" y="6.5" width="2.6" height="3" fill="currentColor"/><rect x="8" y="10" width="2.6" height="3" fill="currentColor"/>'),
+  shield: svg('<path d="M8 1.8l5.2 2v4c0 3.2-2.3 5.2-5.2 6.4C5.1 13 2.8 11 2.8 7.8v-4z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.6 8l1.8 1.8 3.2-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>'),
+  palette: svg('<rect x="2.5" y="2.5" width="5" height="5" fill="currentColor"/><rect x="8.5" y="2.5" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.5" y="8.5" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="8.5" y="8.5" width="5" height="5" fill="currentColor"/>'),
 };
 
 /** Square status icon. state: pending | running | waiting | done | failed | stopped | paused | warn | queued */
@@ -295,3 +306,19 @@ export function triggerBadge(r, { short = false } = {}) {
   const mode = on ? 'autopilot' : rule ? 'you took over' : every;
   return `<span class="tag tag--agent" title="${esc(`${text ? `Started by the schedule: ${text}` : 'Started by the schedule'}${on ? '. Autopilot: steps are approved for you when their checks pass' : rule ? '. You took it over from autopilot' : ''}`)}">${ICONS.calendar}<span>${short || !mode ? 'Scheduled' : `Scheduled · ${mode}`}</span></span>`;
 }
+
+/**
+ * A shop's home page in a small browser frame (components/frame.css). thumb: /api/shops/<id>/thumb (shops on this server);
+ * without it the frame shows the name's initial on a light ground and a globe (a site that is not on this server).
+ * The 10-minute bucket matches the server's thumbnail cache and keeps the URL stable between polls.
+ */
+export function siteFrame({ thumb = null, host: h = '', name = '', small = false, cls = '' } = {}) {
+  const bar = `<span class="site-frame__bar" aria-hidden="true"><i></i><i></i><i></i><span class="site-frame__host">${esc(h)}</span></span>`;
+  if (!thumb) {
+    const letter = esc(String(name || h || '?').trim().charAt(0).toUpperCase());
+    return `<span class="site-frame site-frame--blank${small ? ' site-frame--sm' : ''}${cls ? ` ${cls}` : ''}">${bar}<span class="site-frame__view" role="img" aria-label="${esc(`No preview of ${name || h}`)}"><span>${letter}</span>${ICONS.globe}</span></span>`;
+  }
+  const bucket = Math.floor(Date.now() / 600000);
+  return `<span class="site-frame${small ? ' site-frame--sm' : ''}${cls ? ` ${cls}` : ''}">${bar}<span class="site-frame__view"><img src="${esc(thumb)}?t=${bucket}" alt="${esc(`Home page of ${name || h}`)}" loading="lazy" decoding="async" width="320" height="200"></span></span>`;
+}
+

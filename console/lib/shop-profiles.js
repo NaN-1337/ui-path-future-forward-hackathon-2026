@@ -142,6 +142,13 @@ export function resolveShop(id, { registry = listShops(), runs = [] } = {}) {
  * server (registry) is not duplicated: the answer names it. Returns { id, existing }.
  */
 export function connectShop(input = {}, { registry = listShops() } = {}) {
+  // A shop on this server, picked by id in "Add a shop": it joins the catalogue (a profile file), nothing else changes.
+  if (input.shop_id && !input.shop_url) {
+    const reg = registry.find((s) => s.id === input.shop_id);
+    if (!reg) throw Object.assign(new Error('That shop is not on this server.'), { status: 404 });
+    addToCatalogue(reg);
+    return { id: reg.id, existing: true };
+  }
   const url = normalizeUrl(input.shop_url);
   if (!url) throw new Error('Add your shop’s address.');
   let origin;
@@ -153,7 +160,10 @@ export function connectShop(input = {}, { registry = listShops() } = {}) {
     throw new Error(`"${input.shop_url}" is not a web address. Try something like https://myshop.ro.`);
   }
   const reg = registryShopIdFor({ shop_url: origin }, registry);
-  if (reg) return { id: reg, existing: true };
+  if (reg) {
+    addToCatalogue(registry.find((s) => s.id === reg));
+    return { id: reg, existing: true };
+  }
   const category = String(input.category || '').trim();
   if (!category) throw new Error('Say what the shop sells, so the agent can find shops like it.');
   if (category.length > 120) throw new Error('Keep “What it sells” under 120 characters.');
@@ -177,6 +187,14 @@ export function connectShop(input = {}, { registry = listShops() } = {}) {
     connected_at: existing?.connected_at || new Date().toISOString(),
   });
   return { id, existing: false };
+}
+
+/** Put a shop on this server in the Shops catalogue: its profile file, with added_at. Never touches its settings. */
+function addToCatalogue(reg) {
+  if (!reg) return;
+  const p = readProfile(reg.id);
+  if (p?.added_at) return;
+  writeProfile({ ...(p || { id: reg.id, kind: 'registry', name: reg.name, shop_url: reg.public_url }), added_at: new Date().toISOString() });
 }
 
 // ---------- settings and schedule ----------

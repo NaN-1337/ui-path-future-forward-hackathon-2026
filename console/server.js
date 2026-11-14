@@ -25,7 +25,7 @@ import {
 import { renderShell } from './lib/shell.js';
 import { listShops } from '../lib/shops.js';
 import { HISTORY_DIR } from '../lib/history.js';
-import { detectShops, localUrlFor } from './lib/shop-directory.js';
+import { detectShops, localUrlFor, designCues } from './lib/shop-directory.js';
 import { shopsPage } from './lib/shops-page.js';
 import { thumbnail, staleThumbnail, closeThumbs, PLACEHOLDER_SVG } from './lib/thumbs.js';
 import { historyPage } from './lib/history-view.js';
@@ -235,8 +235,11 @@ export function createApp({ scheduler = null } = {}) {
     const now = new Date();
     const won = lastAdoptedAt(id);
     const est = runCostEstimate(shop, runs);
+    const reg = listShops().find((s) => s.id === id);
     return {
       shop,
+      // The shop's own look for the page header: its home page thumbnail and design cues (shops on this server only).
+      look: reg ? { thumb: `/api/shops/${encodeURIComponent(id)}/thumb`, cues: designCues(reg) } : null,
       // The numbers behind the thresholds: this month's spend, one run's cost, the last winner, and what a scheduled
       // run would meet if it were due right now.
       guard_state: {

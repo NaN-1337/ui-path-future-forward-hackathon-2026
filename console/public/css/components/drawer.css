@@ -1,0 +1,83 @@
+/* components/drawer.css | owner: design system. A side panel that slides in over the page for a task you open on demand
+   (Add a shop). Bottom sheet on phones. Markup: .drawer-scrim + <section class="drawer" role="dialog" aria-modal="true">
+   with .drawer__head / .drawer__body / .drawer__foot. app.js traps focus inside it and closes it on Escape. */
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: color-mix(in srgb, var(--deep-blue) 45%, transparent);
+  animation: drawer-fade var(--dur-fast) var(--ease-out);
+}
+.drawer {
+  position: fixed;
+  z-index: var(--z-modal);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(var(--drawer-w), 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--bright-white);
+  border-left: 1px solid var(--deep-blue);
+  animation: drawer-in var(--dur-slow) var(--ease-out);
+}
+.drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+.drawer__head .h3 {
+  margin: 0;
+}
+.drawer__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-6);
+}
+.drawer__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--line);
+  background: var(--bright-white);
+}
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+@keyframes drawer-up {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+@keyframes drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 760px) {
+  .drawer {
+    top: auto;
+    width: 100vw;
+    max-height: 92vh;
+    border-left: 0;
+    border-top: 1px solid var(--deep-blue);
+    animation-name: drawer-up;
+  }
+  .drawer__head,
+  .drawer__body,
+  .drawer__foot {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}

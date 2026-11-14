@@ -5,7 +5,7 @@ import { listShops } from '../../lib/shops.js';
 import { detectShops, registryShopIdFor, hostOf } from './shop-directory.js';
 import { listAllRuns, fetchShopResults } from './run-state.js';
 import { publicConnections, listVercelProjects } from './connections.js';
-import { listProfiles, resolveShop, busyReason, siteIdFor } from './shop-profiles.js';
+import { listProfiles, readProfile, resolveShop, busyReason, siteIdFor } from './shop-profiles.js';
 
 const slim = (r) => ({
   run_id: r.run_id,
@@ -63,6 +63,9 @@ export async function shopsPage({ fetchImpl, fetchResults = fetchShopResults, ru
   const shops = await Promise.all(
     detected.map(async (s) => {
       const entry = withRuns({ ...s, kind: 'server' }, byShop.get(s.id));
+      // In the catalogue: added with "Add a shop" (a profile in state/shops/) or already used by a run. The rest are
+      // offered in the Add a shop drawer.
+      entry.in_catalogue = Boolean(entry.run_count || readProfile(s.id));
       entry.live = await liveOf(runs.find((r) => r.run_id === entry.latest?.run_id), fetchResults);
       return entry;
     }),
@@ -78,9 +81,14 @@ export async function shopsPage({ fetchImpl, fetchResults = fetchShopResults, ru
       vercel.total = v.projects.length;
       for (const p of v.projects.filter((x) => x.production_url)) {
         const h = hostOf(p.production_url);
+        // Added from "Add a shop" (a connected profile of its address): listed once, as that shop.
+        if (readProfile(siteIdFor(new URL(p.production_url).origin))?.kind === 'connected') continue;
         const own = byHost.get(h);
         byHost.delete(h);
-        external.push(withRuns({ id: `vercel-${p.id}`, kind: 'external', source: 'vercel', name: p.name, vertical: p.framework ? `Vercel project (${p.framework})` : 'Vercel project', public_url: p.production_url, capability: 'analysis', repo: p.repo }, own?.runs || []));
+        const entry = withRuns({ id: `vercel-${p.id}`, kind: 'external', source: 'vercel', name: p.name, vertical: p.framework ? `Vercel project (${p.framework})` : 'Vercel project', public_url: p.production_url, capability: 'analysis', repo: p.repo }, own?.runs || []);
+        // A project joins the catalogue on demand (Add a shop) or once a run used it; the rest wait in the drawer.
+        entry.in_catalogue = entry.run_count > 0;
+        external.push(entry);
       }
     } catch (err) {
       vercel.error = err.message;
@@ -102,7 +110,11 @@ export async function shopsPage({ fetchImpl, fetchResults = fetchShopResults, ru
     if (external.some((e) => e.id === p.id) || detected.some((d) => d.id === p.id)) continue;
     external.push(withRuns({ id: p.id, kind: 'external', source: 'connected', name: p.name, vertical: p.details?.category || '', public_url: p.shop_url, capability: 'analysis' }, []));
   }
-  for (const e of external) e.live = null;
+  for (const e of external) {
+    e.live = null;
+    e.in_catalogue ??= true;
+    e.cues = null;
+  }
   // Each shop's run settings and schedule (state/shops/<id>.json), and whether a scheduled run would wait right now.
   for (const e of [...shops, ...external]) {
     const prof = resolveShop(e.id, { registry, runs });
@@ -116,6 +128,9 @@ export async function shopsPage({ fetchImpl, fetchResults = fetchShopResults, ru
       next_at: prof.next_at,
       last_trigger: prof.triggers[0] || null,
       busy: busy?.reason || null,
+      paused: Boolean(prof.paused),
+      autopilot: Boolean(prof.autopilot?.enabled),
+      auto_winner: Boolean(prof.autopilot?.enabled && prof.autopilot?.auto_adopt_winner),
     };
   }
   return { shops, external, vercel, checked_at: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone || null };

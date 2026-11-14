@@ -19,6 +19,9 @@
 @import url('css/components/code.css');
 @import url('css/components/steps.css');
 @import url('css/components/fold.css');
+@import url('css/components/drawer.css');
+@import url('css/components/kpi.css');
+@import url('css/components/frame.css');
 
 @import url('css/pages/overview.css');
 @import url('css/pages/run.css');

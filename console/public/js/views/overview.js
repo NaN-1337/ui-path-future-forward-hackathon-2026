@@ -1,13 +1,67 @@
-// Overview (/): a dashboard of what needs you, what is running and what comes next: needs your input, live tests,
-// agents working now, next scheduled runs, AI spend and the latest runs. Runs (/runs): every run, filterable by who
-// started it (manual / scheduled). Runs start from a shop's page (/shops/<id>), never from here.
+// Overview (/): a dashboard of what needs you, what is running and what comes next. A band of four key figures (needs
+// you, live tests, agents working, AI spend with its last 14 days), then needs your input, what changed automatically,
+// live tests (with the shop's thumbnail and the leader against your current shop), agents working now (the step each is
+// on), next scheduled runs and the latest runs. Each section has its icon and accent colour by meaning (owner decision,
+// see console/DESIGN.md "Accents"). Runs (/runs): every run, filterable by who started it (manual / scheduled).
+// Runs start from a shop's page (/shops/<id>), never from here.
 import { esc, attr } from '../dom.js';
-import { statusPill, statusIcon, dateTime, host, money, headline, ICONS, GATE_COPY, skeleton, num, pct, ago, triggerBadge } from '../ui.js';
+import { statusPill, statusIcon, dateTime, host, money, headline, ICONS, GATE_COPY, skeleton, num, pct, ago, triggerBadge, siteFrame } from '../ui.js';
 import { xp } from '../explain.js';
 import { whenText } from '../schedule.js';
 
 const needsYou = (r) => Boolean(r.pendingGate && r.status !== 'error');
+/** style="--i: n" for the staggered entrance (components/frame.css .rise). */
+const rise = (i) => ` style="--i: ${i}"`;
 
+/** A section title with its icon tile, coloured by what the section means: attn | live | agent | auto | spend. */
+const title = (id, tone, icon, text, marker) => `<h2 class="h3 ov-title" id="${id}"><span class="ov-ic ov-ic--${tone}" aria-hidden="true">${ICONS[icon]}</span><span>${esc(text)}</span>${marker}</h2>`;
+
+/** A tiny pixel run (the brand's motif) above an empty state's sentence, in the section's accent. */
+const art = (tone) => `<span class="ov-art ov-art--${tone}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+const empty = (tone, html) => `<div class="ov-empty">${art(tone)}<p class="muted">${html}</p></div>`;
+
+// ---------- the band of key figures ----------
+function kpiBand(ov, runs, working) {
+  const s = ov?.spend;
+  const waiting = runs ? runs.filter(needsYou).length : null;
+  const failed = runs ? runs.filter((r) => r.status === 'error').length : 0;
+  const paused = ov?.paused?.length || 0;
+  const live = ov ? ov.live.length : null;
+  const visitors = ov ? ov.live.reduce((t, l) => t + (l.visitors || 0), 0) : 0;
+  const next = ov?.scheduled?.[0];
+  const daily = s?.daily || [];
+  const top = Math.max(...daily.map((d) => d.usd), 0);
+  const value = (n, fmt = 'int') => (n == null ? '–' : `<span data-count="${n}" data-format="${fmt}">${fmt === 'money' ? money(n) : num(n)}</span>`);
+  const bars = daily.length
+    ? `<span class="kpi__bars" role="img" aria-label="${esc(`AI spend per day, last 14 days: ${daily.filter((d) => d.usd > 0).length} days with spend, highest ${money(top)}`)}">${daily
+        .map((d, i) => `<i class="${d.usd > 0 ? 'has' : ''}${i === daily.length - 1 ? ' is-today' : ''}" style="--h: ${top > 0 ? Math.round((d.usd / top) * 100) : 0}%" title="${esc(`${d.day}: ${money(d.usd)}, ${d.runs} ${d.runs === 1 ? 'run' : 'runs'} started`)}"></i>`)
+        .join('')}</span>`
+    : '';
+  return `<div class="ov-stats" data-key="spend">${xp('ov-spend', { corner: true })}<div class="kpis">
+    <a class="kpi kpi--attn rise${waiting ? ' is-on' : ''}" href="#ov-needs"${rise(0)} data-key="k-needs">
+      <span class="kpi__top"><span class="kpi__ic">${ICONS.inbox}</span><span>Need you</span></span>
+      <span class="kpi__value">${value(waiting)}</span>
+      <span class="kpi__sub">${runs ? (waiting ? `${waiting === 1 ? 'An approval waits' : 'Approvals wait'} for you${failed ? `; ${failed} failed` : ''}` : failed || paused ? `${failed ? `${failed} failed` : ''}${failed && paused ? ', ' : ''}${paused ? `${paused} schedule paused` : ''}` : 'Nothing waits for you') : '&nbsp;'}</span>
+    </a>
+    <a class="kpi kpi--live rise${live ? ' is-on' : ''}" href="#ov-live"${rise(1)} data-key="k-live">
+      <span class="kpi__top"><span class="kpi__ic">${ICONS.live}</span><span>Live tests</span>${live ? '<span class="kpi__pulse" title="Real visitors are in a test right now"></span>' : ''}</span>
+      <span class="kpi__value">${value(live)}</span>
+      <span class="kpi__sub">${ov ? (live ? `<b>${num(visitors)}</b> visitors so far` : 'No test with real visitors') : '&nbsp;'}</span>
+    </a>
+    <a class="kpi kpi--agent rise${working?.length ? ' is-on' : ''}" href="#ov-agents"${rise(2)} data-key="k-agents">
+      <span class="kpi__top"><span class="kpi__ic">${ICONS.agent}</span><span>Agents working</span>${working?.length ? statusIcon('running', { size: 'xs', label: false }) : ''}</span>
+      <span class="kpi__value">${value(working ? working.length : null)}</span>
+      <span class="kpi__sub">${ov ? (next ? `Next scheduled: <b>${esc(next.name)}</b>, ${esc(whenText(next.next_at, ov.tz))}` : 'No automatic runs planned') : '&nbsp;'}</span>
+    </a>
+    <div class="kpi kpi--spend rise"${rise(3)} data-key="k-spend" title="${s ? esc(`${s.runs7} runs started in the last 7 days; ${money(s.scheduled7)} of it from scheduled runs`) : ''}">
+      <span class="kpi__top"><span class="kpi__ic">${ICONS.coin}</span><span>AI spend, last 7 days</span></span>
+      <span class="kpi__row"><span class="kpi__value">${value(s ? s.last7 : null, 'money')}</span>${bars}</span>
+      <span class="kpi__sub">AI spend, all time <b>${s ? money(s.total) : '–'}</b>${runs ? ` · ${num(runs.length)} ${runs.length === 1 ? 'run' : 'runs'} in all` : ''}</span>
+    </div>
+  </div></div>`;
+}
+
+// ---------- needs your input ----------
 function needsPanel(runs, ov) {
   const waiting = (runs || []).filter(needsYou);
   const failed = (runs || []).filter((r) => r.status === 'error');
@@ -18,16 +72,16 @@ function needsPanel(runs, ov) {
     ),
     ...waiting.map(
       (r) => `<a class="ov-todo" data-key="w-${esc(r.run_id)}" href="/runs/${encodeURIComponent(r.run_id)}?approve=${r.pendingGate}" data-nav>
-        ${statusIcon('waiting')}<span class="ov-todo__text"><b>${esc(GATE_COPY[r.pendingGate].title)}</b><span class="muted small">${esc(host(r.brief.shop_url))} · ${esc(r.run_id)} · ${triggerBadge(r, { short: true })}</span></span><span class="ov-todo__go">Review${ICONS.chevron}</span></a>`,
+        ${statusIcon('waiting')}<span class="ov-todo__text"><b>${esc(GATE_COPY[r.pendingGate].title)}</b><span class="muted small">${esc(host(r.brief.shop_url))} · ${esc(r.run_id)} · ${triggerBadge(r, { short: true })}</span></span><span class="ov-todo__step small muted">Step ${GATE_COPY[r.pendingGate].n} of 4</span><span class="ov-todo__go">Review${ICONS.chevron}</span></a>`,
     ),
     ...failed.map(
       (r) => `<div class="ov-todo ov-todo--failed" data-key="f-${esc(r.run_id)}">
         ${statusIcon('failed')}<span class="ov-todo__text"><b>Failed: ${esc(r.error || 'the agent stopped on an error')}</b><span class="muted small">${esc(host(r.brief.shop_url))} · <a class="link link--quiet" href="/runs/${encodeURIComponent(r.run_id)}" data-nav>${esc(r.run_id)}</a></span></span><button type="button" class="btn btn--sm btn--ghost" data-action="resume" data-run="${esc(r.run_id)}">${ICONS.play}Resume</button></div>`,
     ),
   ];
-  return `<section class="card ov-panel ov-panel--needs" aria-labelledby="ov-needs-t" data-key="needs">
-    <div class="card__head"><h2 class="h3" id="ov-needs-t">Needs your input${xp('ov-needs')}</h2>${waiting.length ? `<span class="ov-count">${ICONS.bang}${waiting.length}</span>` : ''}</div>
-    ${!runs ? `<div class="pad">${skeleton({ lines: 2, title: false })}</div>` : items.length ? `<div class="ov-list">${items.join('')}</div>` : '<p class="ov-empty muted">Nothing waits for you. A run stops here when it needs one of your four approvals, and a paused schedule shows here too.</p>'}
+  return `<section class="card ov-panel ov-panel--needs rise" aria-labelledby="ov-needs-t" data-key="needs" id="ov-needs"${rise(4)}>
+    <div class="card__head ov-head">${title('ov-needs-t', 'attn', 'inbox', 'Needs your input', xp('ov-needs'))}${waiting.length ? `<span class="ov-count">${ICONS.bang}${waiting.length} waiting</span>` : ''}</div>
+    ${!runs ? `<div class="pad">${skeleton({ lines: 2, title: false })}</div>` : items.length ? `<div class="ov-list">${items.join('')}</div>` : empty('attn', 'Nothing waits for you. A run stops here when it needs one of your four approvals, and a paused schedule shows here too.')}
   </section>`;
 }
 
@@ -42,58 +96,83 @@ function autoPanel(runs) {
     a.gate === 'golive'
       ? a.approved ? `${a.names.join(', ')} went live on ${host(a.run.brief.shop_url)}` : `Run ended: nothing passed the lab (${host(a.run.brief.shop_url)})`
       : a.items[0] === 'control' ? `Live test ended, ${host(a.run.brief.shop_url)} stays as it is` : `${a.names[0]} is now part of ${host(a.run.brief.shop_url)}`;
-  return `<section class="card ov-panel ov-panel--auto" aria-labelledby="ov-auto-t" data-key="auto">
-    <div class="card__head"><h2 class="h3" id="ov-auto-t">Changed automatically${xp('ov-auto')}</h2><span class="muted small">By your autopilot rule; you were not asked</span></div>
+  return `<section class="card ov-panel ov-panel--auto rise" aria-labelledby="ov-auto-t" data-key="auto"${rise(5)}>
+    <div class="card__head ov-head">${title('ov-auto-t', 'auto', 'bolt', 'Changed automatically', xp('ov-auto'))}<span class="muted small">By your autopilot rule; you were not asked</span></div>
     <div class="ov-list">${acts
       .slice(0, 6)
       .map(
         (a) => `<a class="ov-row" data-key="a-${esc(a.run.run_id)}-${a.gate}" href="/runs/${encodeURIComponent(a.run.run_id)}${a.gate === 'golive' && a.approved ? '/live' : ''}" data-nav>
-          <span class="ov-row__ic">${a.gate === 'winner' && a.items[0] !== 'control' ? ICONS.check : ICONS.agent}</span><span class="ov-row__main"><b title="${esc(a.comment)}">${esc(AUTO_WORD[a.gate])}: ${esc(what(a))}</b><span class="muted small" title="${esc(a.comment)}">${esc(a.comment)}</span></span>
+          <span class="ov-row__ic ov-row__ic--auto">${a.gate === 'winner' && a.items[0] !== 'control' ? ICONS.check : a.gate === 'golive' && a.approved ? ICONS.live : ICONS.bolt}</span><span class="ov-row__main"><b title="${esc(a.comment)}">${esc(AUTO_WORD[a.gate])}: ${esc(what(a))}</b><span class="muted small" title="${esc(a.comment)}">${esc(a.comment)}</span></span>
           <span class="ov-row__nums small"><span>${esc(dateTime(a.at))}</span><span class="muted">${esc(a.run.run_id)}</span></span></a>`,
       )
       .join('')}</div>
   </section>`;
 }
 
-function liveItem(l) {
-  return `<a class="ov-row" data-key="${esc(l.run_id)}" href="/runs/${encodeURIComponent(l.run_id)}/live" data-nav>
-    <span class="ov-row__main"><b>${esc(host(l.shop_url))}</b><span class="muted small">${esc(l.run_id)} · ${num(l.arms)} versions</span></span>
-    <span class="ov-row__nums"><span><b>${l.visitors == null ? '–' : num(l.visitors)}</b> <span class="muted small">visitors</span></span>
-    <span class="small">${l.leader ? `Leading: <b title="${esc(l.leader.name)}">${esc(l.leader.name)}</b> ${pct(l.leader.rate, 1)}` : l.reachable ? '<span class="muted">No visitors yet</span>' : '<span class="muted">Shop not answering</span>'}</span></span>
+// ---------- live tests ----------
+/** Current shop against the version leading right now: two bars on the same scale, add-to-cart rate as text. */
+function leaderBars(l) {
+  if (!l.leader) return `<span class="ov-live__none small muted">${l.reachable ? 'No visitors yet' : 'Shop not answering'}</span>`;
+  const rows = [];
+  if (l.leader.variant_id !== 'control') rows.push(['lead', l.leader.name, l.leader.rate]);
+  if (l.control) rows.push(['control', 'Current shop', l.control.rate]);
+  if (l.leader.variant_id === 'control') rows.unshift(['lead', 'Current shop', l.leader.rate]);
+  const top = Math.max(...rows.map((r) => r[2] || 0), 0.0001);
+  return `<span class="ov-bars">${rows
+    .slice(0, 2)
+    .map(
+      ([k, name, rate]) => `<span class="ov-bar ov-bar--${k}"><span class="ov-bar__label small"><span title="${esc(name)}">${k === 'lead' ? `${ICONS.check}` : ''}${esc(name)}</span><b>${pct(rate, 1)}</b></span><span class="ov-bar__track"><i style="width: ${Math.round(((rate || 0) / top) * 100)}%"></i></span></span>`,
+    )
+    .join('')}</span>`;
+}
+function liveItem(l, i) {
+  return `<a class="ov-live rise" data-key="${esc(l.run_id)}" href="/runs/${encodeURIComponent(l.run_id)}/live" data-nav${rise(i)}>
+    ${siteFrame({ thumb: l.thumb, host: host(l.shop_url), name: host(l.shop_url), small: true, cls: 'ov-live__thumb' })}
+    <span class="ov-live__main">
+      <span class="ov-live__top"><b class="ov-live__shop">${esc(host(l.shop_url))}</b><span class="ov-live__visitors small"><b>${l.visitors == null ? '–' : num(l.visitors)}</b> visitors</span></span>
+      <span class="muted small ov-live__meta">${esc(l.run_id)} · ${num(l.arms)} versions${l.trigger === 'scheduled' ? ' · scheduled' : ''}</span>
+      ${leaderBars(l)}
+    </span>
   </a>`;
 }
 function livePanel(ov) {
-  return `<section class="card ov-panel" aria-labelledby="ov-live-t" data-key="live">
-    <div class="card__head"><h2 class="h3" id="ov-live-t">Live tests running${xp('ov-live')}</h2></div>
-    ${!ov ? `<div class="pad">${skeleton({ lines: 2, title: false })}</div>` : ov.live.length ? `<div class="ov-list">${ov.live.map(liveItem).join('')}</div>` : '<p class="ov-empty muted">No live test right now. A test goes live after you approve go-live; one at a time per shop.</p>'}
+  return `<section class="card ov-panel ov-panel--live rise" aria-labelledby="ov-live-t" data-key="live" id="ov-live"${rise(6)}>
+    <div class="card__head ov-head">${title('ov-live-t', 'live', 'live', 'Live tests running', xp('ov-live'))}${ov?.live.length ? '<span class="ov-livetag small"><i></i>Live</span>' : ''}</div>
+    ${!ov ? `<div class="pad">${skeleton({ lines: 2, title: false })}</div>` : ov.live.length ? `<div class="ov-lives">${ov.live.map(liveItem).join('')}</div>` : empty('live', 'No live test right now. A test goes live after you approve go-live; one at a time per shop.')}
   </section>`;
 }
 
-function agentsPanel(runs) {
-  const busy = (runs || []).filter((r) => r.runner?.running && !['done', 'stopped'].includes(r.status));
-  // A watching runner that waits for you is not working: it shows under Needs your input.
-  const working = busy.filter((r) => !needsYou(r));
-  return `<section class="card ov-panel" aria-labelledby="ov-agents-t" data-key="agents">
-    <div class="card__head"><h2 class="h3" id="ov-agents-t">Agents working now${xp('ov-agents')}</h2>${working.length ? `<span class="muted small">${working.length} ${working.length === 1 ? 'agent' : 'agents'}</span>` : ''}</div>
+// ---------- agents working now ----------
+/** The run's steps as squares: done, the one it is on (blinking), the rest still to come. */
+function stepSquares(r) {
+  const st = (r.stages || []).filter((s) => s.key !== 'research');
+  if (!st.length) return '';
+  const at = st.findIndex((s) => ['running', 'waiting', 'failed', 'paused'].includes(s.state));
+  return `<span class="ov-steps" role="img" aria-label="${esc(`Step ${at + 1} of ${st.length}: ${st[at]?.label || ''}`)}">${st.map((s) => `<i class="ov-steps__s ov-steps__s--${esc(s.state)}" title="${esc(`${s.label}: ${s.state}`)}"></i>`).join('')}</span>`;
+}
+function agentsPanel(runs, working, busy) {
+  return `<section class="card ov-panel rise" aria-labelledby="ov-agents-t" data-key="agents" id="ov-agents"${rise(7)}>
+    <div class="card__head ov-head">${title('ov-agents-t', 'agent', 'agent', 'Agents working now', xp('ov-agents'))}${working.length ? `<span class="muted small">${working.length} ${working.length === 1 ? 'agent' : 'agents'}</span>` : ''}</div>
     ${
       !runs
         ? `<div class="pad">${skeleton({ lines: 2, title: false })}</div>`
         : working.length
           ? `<div class="ov-list">${working
               .map(
-                (r) => `<a class="ov-row" data-key="${esc(r.run_id)}" href="/runs/${encodeURIComponent(r.run_id)}" data-nav>
-                  ${statusIcon('running', { size: 'sm', label: false })}<span class="ov-row__main"><b>${esc(r.stage?.label || 'Working')}</b><span class="muted small">${esc(host(r.brief.shop_url))} · ${esc(r.run_id)}</span></span>
+                (r) => `<a class="ov-row ov-agent" data-key="${esc(r.run_id)}" href="/runs/${encodeURIComponent(r.run_id)}" data-nav>
+                  ${statusIcon('running', { size: 'sm', label: false })}<span class="ov-row__main"><b>${esc(r.stage?.label || 'Working')}</b><span class="muted small">${esc(host(r.brief.shop_url))} · ${esc(r.run_id)}</span>${stepSquares(r)}</span>
                   <span class="ov-row__nums small">${triggerBadge(r, { short: true })}<span class="muted">${r.lastLog?.ts ? `last step ${esc(ago(r.lastLog.ts))}` : ''}</span></span></a>`,
               )
               .join('')}</div>`
-          : `<p class="ov-empty muted">No agent is working right now.${busy.length ? ` ${busy.length} ${busy.length === 1 ? 'run waits' : 'runs wait'} for you.` : ''}</p>`
+          : empty('agent', `No agent is working right now.${busy.length ? ` ${busy.length} ${busy.length === 1 ? 'run waits' : 'runs wait'} for you.` : ''}`)
     }
   </section>`;
 }
 
+// ---------- next scheduled runs ----------
 function nextPanel(ov) {
-  return `<section class="card ov-panel" aria-labelledby="ov-next-t" data-key="next">
-    <div class="card__head"><h2 class="h3" id="ov-next-t">Next scheduled runs${xp('ov-next')}</h2><a class="link small" href="/shops" data-nav>Shops</a></div>
+  return `<section class="card ov-panel rise" aria-labelledby="ov-next-t" data-key="next"${rise(8)}>
+    <div class="card__head ov-head">${title('ov-next-t', 'auto', 'calendar', 'Next scheduled runs', xp('ov-next'))}<a class="link small" href="/shops" data-nav>Shops</a></div>
     ${
       !ov
         ? `<div class="pad">${skeleton({ lines: 2, title: false })}</div>`
@@ -102,25 +181,13 @@ function nextPanel(ov) {
               .slice(0, 6)
               .map(
                 (s) => `<a class="ov-row" data-key="${esc(s.shop_id)}" href="/shops/${encodeURIComponent(s.shop_id)}" data-nav>
-                  <span class="ov-row__ic">${ICONS.calendar}</span><span class="ov-row__main"><b>${esc(s.name)}</b><span class="muted small">${esc(s.schedule_text)}</span></span>
+                  <span class="ov-row__ic ov-row__ic--auto">${ICONS.calendar}</span><span class="ov-row__main"><b>${esc(s.name)}</b><span class="muted small" title="${esc(s.schedule_text)}">${esc(s.schedule_text)}</span></span>
                   <span class="ov-row__nums small"><b>${esc(whenText(s.next_at, ov.tz))}</b>${s.would_skip ? `<span class="ov-warn" title="${esc(s.would_skip)}">${statusIcon('warn', { size: 'xs', label: false })}Would be skipped now</span>` : ''}</span></a>`,
               )
               .join('')}</div>`
-          : '<p class="ov-empty muted">No automatic runs yet. <a class="link" href="/shops" data-nav>Open a shop</a> to run it daily, weekly or monthly.</p>'
+          : empty('auto', 'No automatic runs yet. <a class="link" href="/shops" data-nav>Open a shop</a> to run it daily, weekly or monthly.')
     }
   </section>`;
-}
-
-function spendRow(ov, runs) {
-  const s = ov?.spend;
-  const waiting = (runs || []).filter(needsYou).length;
-  return `<div class="ov-stats" data-key="spend">${xp('ov-spend', { corner: true })}<dl class="stats">
-    <div><dt>Need you</dt><dd>${runs ? num(waiting) : '–'}</dd></div>
-    <div><dt>Live tests</dt><dd>${ov ? num(ov.live.length) : '–'}</dd></div>
-    <div><dt>Runs in all</dt><dd>${runs ? num(runs.length) : '–'}</dd></div>
-    <div title="${s ? `${s.runs7} runs started in the last 7 days; ${money(s.scheduled7)} of it from scheduled runs` : ''}"><dt>AI spend, last 7 days</dt><dd>${s ? money(s.last7) : '–'}</dd></div>
-    <div><dt>AI spend, all time</dt><dd>${s ? money(s.total) : '–'}</dd></div>
-  </dl></div>`;
 }
 
 /** The landing page (/): the dashboard. */
@@ -128,6 +195,9 @@ export function renderOverview(S) {
   const runs = S.runs;
   const ov = S.overview ? { ...S.overview, tz: S.overview.tz || S.shops?.tz } : null;
   const first = runs && !runs.length;
+  const busy = (runs || []).filter((r) => r.runner?.running && !['done', 'stopped'].includes(r.status));
+  // A watching runner that waits for you is not working: it shows under Needs your input.
+  const working = runs ? busy.filter((r) => !needsYou(r)) : null;
   return `<section class="page page--overview">
     <header class="page__head page__head--row">
       <div>${headline('Overview.')}<p class="lede">What needs you, what the agent is doing, and what comes next.</p></div>
@@ -135,15 +205,19 @@ export function renderOverview(S) {
     </header>
     ${
       first
-        ? `<section class="card empty-card ov-first" data-key="first"><p class="h3">Connect your first shop</p><p class="muted">Runs start from a shop: pick one on this server or connect your own, choose its run settings, then start a run or schedule one.</p><p><a class="uip-cta btn-cta" href="/shops" data-nav>Go to Shops</a></p></section>`
+        ? `<section class="card ov-first rise" data-key="first"${rise(0)}>
+            <span class="ov-first__art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <div><p class="h3">Add your first shop</p><p class="muted">Runs start from a shop: pick one on this server or add any site by its address, choose its run settings, then start a run or schedule one.</p></div>
+            <a class="uip-cta btn-cta" href="/shops?add=1" data-nav>${ICONS.plus}Add a shop</a>
+          </section>`
         : ''
     }
-    ${spendRow(ov, runs)}
+    ${kpiBand(ov, runs, working)}
     ${needsPanel(runs, ov)}
     ${autoPanel(runs)}
     <div class="ov-grid">
       ${livePanel(ov)}
-      ${agentsPanel(runs)}
+      ${agentsPanel(runs, working || [], busy)}
       ${nextPanel(ov)}
     </div>
     <section class="block" id="latest-runs">

@@ -76,6 +76,40 @@ export function briefDefaultsFor(shop) {
   };
 }
 
+// ---------- design cues ----------
+// Poteca has no shop.json theme; these are the values of shop/public/style.css (:root) and its two font families.
+const POTECA_THEME = { palette: { bg: '#f0f2ef', surface: '#ebefea', ink: '#1f2b26', accent: '#2d4a3b', accent_ink: '#ffffff', extra: '#c8322b' }, font_heading: 'Barlow Semi Condensed', font_body: 'Barlow', layout: 'outdoor' };
+const HEX = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i;
+/**
+ * A shop's own look, for the Shops catalogue: its palette (background, surface, ink, accent and one extra brand colour),
+ * its two font names and a mark (its initial on its accent colour). Read-only, from <pack>/shop.json "theme" (our own
+ * test shops' data). null when a value is missing or not a plain hex colour.
+ */
+export function designCues(shop) {
+  const s = shop.pack ? readJsonFile(path.join(ROOT, shop.pack, 'shop.json')) : null;
+  const t = shop.pack ? s?.theme : POTECA_THEME;
+  if (!t?.palette) return null;
+  const p = t.palette;
+  const extraKey = Object.keys(p).find((k) => !['bg', 'surface', 'ink', 'muted', 'accent', 'accent_ink', 'line'].includes(k));
+  const colors = [
+    ['Background', p.bg],
+    ['Text', p.ink],
+    ['Accent', p.accent],
+    [extraKey ? extraKey.charAt(0).toUpperCase() + extraKey.slice(1).replace(/_/g, ' ') : 'Surface', extraKey ? p[extraKey] : p.surface],
+  ]
+    .filter(([, hex]) => typeof hex === 'string' && HEX.test(hex))
+    .map(([name, hex]) => ({ name: name === 'Extra' ? 'Brand' : name, hex: hex.toLowerCase() }));
+  if (!colors.length) return null;
+  const font = (f) => (typeof f === 'string' && f.length <= 40 ? f : null);
+  return {
+    colors,
+    font_heading: font(t.font_heading),
+    font_body: font(t.font_body),
+    mark: HEX.test(p.accent || '') ? { bg: p.accent.toLowerCase(), ink: HEX.test(p.accent_ink || '') ? p.accent_ink.toLowerCase() : '#ffffff', letter: String(shop.name || '?').trim().charAt(0).toUpperCase() } : null,
+    tagline: typeof s?.tagline === 'string' ? s.tagline.slice(0, 140) : null,
+  };
+}
+
 // ---------- health ----------
 const healthCache = new Map(); // url -> { at, value }
 const HEALTH_TTL_MS = 5000;
@@ -129,6 +163,7 @@ export async function detectShops({ shops, fetchImpl, fresh = false } = {}) {
         adopted: adoptedFor(shop, health.adopted),
         defaults: briefDefaultsFor(shop),
         thumb: `/api/shops/${encodeURIComponent(shop.id)}/thumb`,
+        cues: designCues(shop),
       };
     }),
   );

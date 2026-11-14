@@ -19,7 +19,8 @@ These are the pages, and the views that each CSS file styles:
 
 | CSS | View(s) |
 |---|---|
-| `overview.css` | `overview.js`: Overview (`/`: connect card, waiting runs, latest runs) and Runs; the health line from `shops.js` |
+| `overview.css` | `overview.js`: Overview (`/`: key figures, needs your input, changed automatically, live tests, agents working, next scheduled runs, recent runs) and Runs |
+| `shops.css` | `shops.js`: Shops (`/shops`: the catalogue and the Add a shop drawer) and a shop's page (`/shops/<id>`); the health line |
 | `run.css` | `run.js`: run header (with the Research and Activity log links), pipeline (the step navigation), Runs list in the sidebar |
 | `feed.css` | `feed.js`: activity rail, Activity log |
 | `stages.css` | `stages.js`: Competitors, Captures, Patterns, Variants |
@@ -49,7 +50,9 @@ Use only `var(--…)`. Never use a hex, rgb or hsl colour in a page file.
 | Headings | the classes `.h1`–`.h5` and `.lede` (base.css), never font sizes of your own |
 | Line height | `--lh-tight` (headings, numbers), `--lh-snug` (labels), `--lh-body` |
 | Spacing | `--space-1` 4 … `--space-16` (UiPath scale). Use `--gutter` for page padding |
-| Motion | `--dur-instant` 80ms (hover, border), `--dur-fast` 140ms (open/close), `--dur-base` 220ms (content arriving), `--dur-slow` 360ms (panels); `--ease-out`, `--ease-in-out` |
+| Motion | `--dur-instant` 80ms (hover, border), `--dur-fast` 140ms (open/close), `--dur-base` 220ms (content arriving), `--dur-slow` 360ms (panels); `--ease-out`, `--ease-in-out`; `--stagger` 40ms and `--rise` 6px (cards arriving together), `--dur-count` 600ms (KPI count-up) |
+| Accents | `--accent-{attn,live,agent,auto,spend}` (+ `-ink`, `-tint`): Overview and Shops only, see below |
+| Key figure | `--text-kpi` 32px: the four figures of the Overview's key-figure band |
 | Layers | `--z-raised`, `--z-sticky`, `--z-topbar`, `--z-dropdown`, `--z-panel`, `--z-explain`, `--z-modal`, `--z-toast`. Never a z-index number |
 | Controls | `--control-sm` 34px (toolbars, filters), `--control-md` 38px (forms) |
 | Borders | `1px solid var(--line)` (structure), `var(--line-soft)` (inside a card), `--border-field`, `--border-strong` (an open or selected surface) |
@@ -63,6 +66,8 @@ Colour has a meaning. Never use colour as decoration.
 | Purple `--test*` | testing: lab, live split |
 | Orange `--attn-tint`, `.btn--attn`, `.uip-cta` | the ONE action that needs you now. At most one per screen |
 | `--ok*`, `--fail*`, `--warn*` | outcome only |
+
+**Accents (Overview and Shops only, owner decision 2026-11-14).** The owner found Overview and Shops too bland, so those two pages (and the drawer, kpi and site-frame components they use) may colour an icon tile, a key figure or a bar by its meaning, with the `--accent-*` tokens: `attn` (needs you, orange), `live` (live tests, purple like all testing), `agent` (agents working, teal), `auto` (automatic: schedules, autopilot), `spend` (AI spend, neutral). Each has a solid, an `-ink` (text/icon on its tint, ≥ 4.5:1) and a `-tint`. Every other page keeps the rule above. A shop's own colours (its palette swatches and mark on Shops) are data from its theme, set as computed inline values, never console colours.
 
 Is a token missing? Propose it. Do not hard-code it.
 
@@ -87,6 +92,10 @@ Is a token missing? Propose it. Do not hard-code it.
 | Code | `.codebox`, `.codeview` | code.css |
 | Explain marker | `xp('topic')` | explain.js |
 | Card with more than its essentials | `foldButton(key, { name, where })` + `foldBody(key, html, { where, cls })` | `js/fold.js`, `components/fold.css` |
+| A task opened on demand, over the page (Add a shop) | `.drawer-scrim` + `<section class="drawer" role="dialog" aria-modal="true">` with `.drawer__head/__body/__foot`; app.js traps Tab and closes on Escape, focus returns to the opener. A bottom sheet on phones | `components/drawer.css` |
+| Key figures that belong together | `.kpis > .kpi.kpi--{attn,live,agent,auto,spend}` (icon tile `.kpi__ic`, `.kpi__value` with `data-count` for the count-up, `.kpi__sub`, `.kpi__bars` day bars, `.kpi__pulse` for something live); `.is-on` fills the icon tile when the figure is not zero. One band, never four cards | `components/kpi.css`, `js/motion.js` |
+| A shop's home page | `siteFrame({ thumb, host, name, small })`: a browser frame around `/api/shops/<id>/thumb`; without a thumbnail its initial and a globe | `js/ui.js`, `components/frame.css` |
+| Cards arriving together | `.rise` with `style="--i: n"` (0–8): a short staggered rise, on insertion only | `components/frame.css` |
 
 **Dropdown.** `dropdown()` is the only select control. Never render a `<select>` and never use `appearance: none` on one. Options are `{ value, label, hint?, group?, button? }`:
 
@@ -121,7 +130,8 @@ Never use a sweeping shimmer gradient, a centred page spinner, or a blank screen
 - Use durations and easing from the tokens only. Enter uses `--ease-out`. Do not animate exits; remove the element.
 - Animate only `opacity` and `transform`, plus `border-color`/`background-color` on hover. Never animate `width`, `height`, `top` or `left`.
 - Never animate on every poll. A re-render must look still unless the data changed.
-- `prefers-reduced-motion` is handled globally in base.css. Do not override it.
+- `prefers-reduced-motion` is handled globally in base.css. Do not override it. (`.rise` turns its delay off there too: a delay is not shortened by the global rule.)
+- Geist-style, for the Overview and Shops: quick (`--dur-base`), ease-out, interruptible; cards that arrive together rise a few pixels in a short stagger; KPI figures count up only when their value changed (`js/motion.js` remembers the last value, so polling never replays it); the drawer slides in, nothing animates out. The only loops besides the pixel loader and skeletons: the live pulse square (`.kpi__pulse`, the Overview's live tag) and the current-step square of a working agent, both stepped like the pixel loader.
 
 ## 7. Grouping data
 

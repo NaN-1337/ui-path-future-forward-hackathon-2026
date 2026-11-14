@@ -337,31 +337,82 @@ async function main() {
     await page.waitForSelector('.ov-filter');
     assert.equal(await page.locator('main .uip-cta, main a:text-is("New run")').count(), 0, 'no New run button on Runs');
 
-    // 1. Shops: connect your shop, a compact stepper that only asks about the shop
+    // 1. Shops: the catalogue of shop cards; "Add a shop" opens a drawer with three sources and a three-step stepper
     await page.click('.nav a[href="/shops"]');
-    await page.waitForSelector('.shp-connect #connect-url', { timeout: 15000 });
+    await page.waitForSelector('.page--shops .shp-addbtn', { timeout: 15000 });
     assert.equal(new URL(page.url()).pathname, '/shops');
-    assert.match(await page.locator('.shp-steps').innerText(), /Address[^]*About the shop[^]*Confirm/);
-    await page.fill('#connect-url', 'https://lumina.bdycot.com');
-    await page.click('.shp-connect button[type="submit"]');
-    await page.waitForSelector('#connect-url-hint a[href="/shops/lumina"]');
-    assert.match(await page.locator('#connect-url-hint').innerText(), /already on this server/, 'a registry shop is named, not added again');
+    assert.equal(await page.locator('#add-drawer').count(), 0, 'Add a shop is on demand: no stepper on the page');
+    const openDrawer = async () => {
+      await page.click('.shp-addbtn');
+      await page.waitForSelector('#add-drawer[role="dialog"][aria-modal="true"] .shp-src');
+      await page.waitForTimeout(400); // the slide-in settles
+    };
+    await openDrawer();
+    assert.match(await page.locator('#add-drawer .shp-steps').innerText(), /Which shop[^]*About the shop[^]*Confirm/);
+    assert.match(await page.locator('#add-drawer .shp-src').innerText(), /On this server[^]*From a web address[^]*From your hosting/);
+    // Escape closes it and gives focus back to the button; Tab stays inside while it is open
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#add-drawer', { state: 'detached' });
+    assert.ok(await page.evaluate(() => document.activeElement?.classList.contains('shp-addbtn')), 'focus returns to Add a shop');
+    await openDrawer();
+    for (let i = 0; i < 12; i++) await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest('#add-drawer'))), 'Tab stays inside the drawer');
+    // Path A: a shop on this server that is not in the catalogue yet
+    await page.click('.shp-src__opt[data-source="server"]');
+    const offered = await page.$$eval('#add-drawer [data-action="connect-pick"]', (els) => els.map((e) => e.dataset.shop));
+    const inCat = await page.$$eval('.shp-tile', (els) => els.map((e) => e.dataset.key));
+    assert.ok(offered.every((id) => !inCat.includes(id)), `only shops not in the catalogue are offered (${offered.join(', ')})`);
+    let addedId = null;
+    if (offered.length) {
+      await shot(page, '10-add-step1-server');
+      addedId = offered.includes('lumina') ? 'lumina' : offered[0];
+      await page.click(`#add-drawer [data-action="connect-pick"][data-shop="${addedId}"]`);
+      await page.waitForSelector('#add-drawer .shp-add__preview .site-frame');
+      assert.match(await page.locator('#add-drawer').innerText(), /Sells[^]*Market[^]*Price level/);
+      await shot(page, '11-add-step2-server');
+      await page.click('#add-drawer button[type="submit"]');
+      await page.waitForSelector('#add-drawer .shp-connect__cap');
+      assert.match(await page.locator('#add-drawer .shp-connect__cap').innerText(), /Full loop[^]*whole loop/);
+      await shot(page, '12-add-step3-server');
+      await Promise.all([page.waitForURL(`**/shops/${addedId}`), page.click('#add-drawer button[type="submit"]')]);
+      const prof = JSON.parse(fs.readFileSync(path.join(stateDir, `${addedId}.json`), 'utf8'));
+      assert.equal(prof.kind, 'registry');
+      assert.ok(prof.added_at, 'the server shop joined the catalogue');
+      await page.click('.shp-back');
+      await page.waitForSelector(`.shp-tile[data-key="${addedId}"]`, { timeout: 15000 });
+      await openDrawer();
+    } else {
+      assert.match(await page.locator('#add-drawer').innerText(), /already in your catalogue/);
+      console.log('Every server shop is already in the catalogue; the server path shows that.');
+    }
+    // Path C: from your hosting (Vercel not connected yet: it says how)
+    await page.click('.shp-src__opt[data-source="hosting"]');
+    await page.waitForSelector('#add-drawer .shp-host');
+    assert.match(await page.locator('#add-drawer .shp-host').innerText(), /Vercel/);
+    await shot(page, '10c-add-step1-hosting');
+    // Path B: any website by its address. A server shop already in the catalogue is named, not added again.
+    await page.click('.shp-src__opt[data-source="url"]');
+    await page.waitForSelector('#connect-url');
+    const known = addedId ? (await (await fetch(`${BASE_URL}/api/shops/${addedId}`)).json()).shop.shop_url : (await (await fetch(`${BASE_URL}/api/shops/poteca`)).json()).shop.shop_url;
+    await page.fill('#connect-url', known);
+    await page.click('#add-drawer .shp-connect__row button[type="submit"]');
+    await page.waitForSelector('#connect-url-hint a[href^="/shops/"]');
+    assert.match(await page.locator('#connect-url-hint').innerText(), /already in your catalogue/, 'a shop in the catalogue is named, not added again');
     await page.fill('#connect-url', 'e2e-shop.example');
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await shot(page, '10-connect-step1-address');
-    await page.click('.shp-connect button[type="submit"]');
+    await shot(page, '10b-add-step1-address');
+    await page.click('#add-drawer .shp-connect__row button[type="submit"]');
     await page.waitForSelector('#connect-category');
     await page.fill('#connect-category', 'Garden tools');
     await page.fill('#connect-country', 'DE');
     await page.fill('#connect-language', 'de');
     await page.click('label.seg__opt:has(input[name="connect-price"][value="premium"])');
-    await shot(page, '11-connect-step2-about');
-    await page.click('.shp-connect button[type="submit"]');
+    await shot(page, '11b-add-step2-address');
+    await page.click('#add-drawer .drawer__foot button[type="submit"]');
     await page.waitForSelector('.shp-connect__sum');
-    const sum = await page.locator('.shp-connect').innerText();
+    const sum = await page.locator('#add-drawer').innerText();
     for (const t of ['e2e-shop.example', 'Garden tools', 'DE · de', 'Premium', 'Analysis only']) assert.ok(sum.includes(t), `confirm step shows "${t}"`);
-    await shot(page, '12-connect-step3-confirm');
-    await Promise.all([page.waitForURL('**/shops/site-e2e-shop-example'), page.click('.shp-connect button[type="submit"]')]);
+    await shot(page, '12b-add-step3-address');
+    await Promise.all([page.waitForURL('**/shops/site-e2e-shop-example'), page.click('#add-drawer .drawer__foot button[type="submit"]')]);
     const connected = JSON.parse(fs.readFileSync(path.join(stateDir, 'site-e2e-shop-example.json'), 'utf8'));
     assert.equal(connected.kind, 'connected');
     assert.deepEqual(connected.details, { category: 'Garden tools', country: 'DE', language: 'de', price_positioning: 'premium' });
@@ -369,14 +420,33 @@ async function main() {
     assert.match(await page.locator('.page--shop .shp-capnote').innerText(), /Analysis only/);
     await shot(page, '13-shop-connected');
     await page.click('.shp-back');
-    await page.waitForSelector('tr[data-key="site-e2e-shop-example"]', { timeout: 15000 });
-    await page.waitForSelector('tr[data-key="poteca"]');
+    // The catalogue: one grid, server shops with their home page and own look, added sites tagged Analysis only
+    await page.waitForSelector('.shp-tile[data-key="site-e2e-shop-example"]', { timeout: 15000 });
+    await page.waitForSelector('.shp-tile[data-key="poteca"] .site-frame img');
+    assert.match(await page.locator('.shp-tile[data-key="site-e2e-shop-example"]').innerText(), /Analysis only[^]*Not on this server/);
+    assert.equal(await page.locator('.shp-tile[data-key="poteca"] .shp-cues__sw').count() >= 3, true, 'a server shop shows its own colours');
+    assert.equal(await page.locator('h2:text-is("Connected sites")').count(), 0, 'no separate Connected sites section');
+    await page.waitForFunction(() => [...document.querySelectorAll('.shp-tile img')].every((i) => i.complete), null, { timeout: 20000 }).catch(() => {});
     await shot(page, '14-shops-list');
+    await page.click('label.seg__opt:has(input[name="shops-filter"][value="analysis"])');
+    await page.waitForSelector('.shp-tile[data-key="poteca"]', { state: 'detached' });
+    assert.ok(await page.locator('.shp-tile[data-key="site-e2e-shop-example"]').count());
+    await page.click('label.seg__opt:has(input[name="shops-filter"][value="all"])');
+    await page.fill('.shp-search input', 'garden');
+    await page.waitForSelector('.shp-tile[data-key="poteca"]', { state: 'detached' });
+    await page.fill('.shp-search input', '');
+    await page.waitForSelector('.shp-tile[data-key="poteca"]');
 
     // 1b. Poteca's page: the four run settings, saved and used for every run from now on
-    await page.click('tr[data-key="poteca"] a.cell-title');
+    await page.click('.shp-tile[data-key="poteca"] .shp-tile__name');
     await page.waitForURL('**/shops/poteca');
     await page.waitForSelector('#persona_count');
+    // The header: its home page, its own look and its status
+    await page.waitForSelector('.shp-hero .site-frame img');
+    assert.match(await page.locator('.shp-hero').innerText(), /Poteca[^]*Full loop[^]*Its own look[^]*Running/);
+    assert.ok((await page.locator('.shp-hero .shp-cues__sw').count()) >= 3);
+    await page.waitForFunction(() => document.querySelector('.shp-hero img')?.complete, null, { timeout: 20000 }).catch(() => {});
+    await shot(page, '15b-shop-header');
     for (const gone of ['#run_id', '#max_competitors', 'input[data-capture-page]', 'input[name="capture_product"]']) assert.equal(await page.locator(gone).count(), 0, `no ${gone} on the shop page`);
     await page.click('.shp-preset[data-n="10"]');
     await page.click('.shp-stepper__btn[data-dir="1"]');
@@ -807,7 +877,7 @@ async function main() {
 
     // 6a'. Explain on every page: at least one callout per route, and the first one opens its card
     await page.click('.topbar .xp-toggle');
-    const routes = [['/', 'overview', 'ov-needs', '31-explain-overview'], ['/shops', 'shops', 'connect-shop'], ['/shops/poteca', 'shop', 'guards', '31b-explain-shop-thresholds'], ['/runs', 'runs'], ['/history?shop=poteca', 'history', 'history-ideas', '32-explain-history'], [`/how?run=${runId}`, 'how'], ['/connections', 'connections']];
+    const routes = [['/', 'overview', 'ov-needs', '31-explain-overview'], ['/shops', 'shops', 'shops-list'], ['/shops/poteca', 'shop', 'guards', '31b-explain-shop-thresholds'], ['/runs', 'runs'], ['/history?shop=poteca', 'history', 'history-ideas', '32-explain-history'], [`/how?run=${runId}`, 'how'], ['/connections', 'connections']];
     for (const v of ['competitors', 'capture', 'patterns', 'variants', 'lab', 'live']) routes.push([`/runs/${runId}/${v}`, v, v === 'patterns' ? 'pattern-score' : null, v === 'patterns' ? '35-explain-pattern-score-breakdown' : null]);
     if (LUCKY_RUN_DIR) routes.push([`/runs/${LUCKY_ID}/research`, 'research']);
     for (const [r, name, key, shotName] of routes) {
@@ -972,6 +1042,16 @@ async function main() {
     // A Vercel project's Connect starts the stepper with its address
     await page.click('.vtable tr[data-key="prj_shop"] a[href^="/shops?url="]');
     await page.waitForFunction(() => document.getElementById('connect-url')?.value === 'https://www.my-shop.example');
+    assert.equal(await page.locator('#add-drawer').count(), 1, '/shops?url= opens the Add a shop drawer on the address');
+    // From your hosting, now that Vercel is connected: its projects, one click fills in the address and the name
+    await page.click('.shp-src__opt[data-source="hosting"]');
+    await page.waitForSelector('#add-drawer [data-action="connect-hosting"]', { timeout: 10000 });
+    await shot(page, '10d-add-step1-hosting-projects');
+    await page.locator('#add-drawer [data-action="connect-hosting"]:not([disabled])').first().click();
+    await page.waitForSelector('#connect-category');
+    assert.ok((await page.inputValue('#connect-name')).length > 0, 'the project name is filled in');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#add-drawer', { state: 'detached' });
 
     // 8d. Overview again: the finished run in "Your latest runs"
     await page.click('.nav a[href="/"]');
@@ -1193,6 +1273,14 @@ async function main() {
     const overflow2 = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(overflow2 <= 1, `Phone Overview scrolls sideways by ${overflow2}px`);
     await phone.screenshot({ path: path.join(SHOTS_DIR, '18b-phone-overview.png'), fullPage: true });
+    // Phone: the Add a shop drawer as a bottom sheet (the rest of Shops is shot in the phone section at the end)
+    await phone.goto(`${BASE_URL}/shops`, { waitUntil: 'networkidle' });
+    await phone.waitForSelector('.shp-tile');
+    await phone.click('.shp-addbtn');
+    await phone.waitForSelector('#add-drawer .shp-src');
+    await phone.waitForTimeout(500);
+    await phone.screenshot({ path: path.join(SHOTS_DIR, '10p-add-step1-phone.png') });
+    await phone.keyboard.press('Escape');
     await phone.close();
 
     // 10b. Swipe through the gallery on a touch screen
@@ -1426,6 +1514,16 @@ async function main() {
     await page.waitForSelector('.ov-panel[data-key="auto"]', { timeout: 10000 });
     assert.match(await page.locator('.ov-panel[data-key="auto"]').innerText(), /Sent live: .* went live on shop\.bdycot\.com/);
     assert.match(await page.locator('.ov-panel[data-key="next"]').innerText(), /Poteca[^]*Every week on Monday at 09:00/);
+    // The key figures: four accents, the live test card with the shop's home page and the leader bar
+    assert.equal(await page.locator('.ov-stats .kpi').count(), 4);
+    assert.match(await page.locator('.ov-stats').innerText(), /Need you[^]*Live tests[^]*Agents working[^]*AI spend, last 7 days/);
+    assert.equal(await page.locator('.ov-stats .kpi__bars i').count(), 14, '14 days of AI spend');
+    if (await page.locator('.ov-live').count()) {
+      assert.equal(await page.locator('.ov-live .site-frame').count() >= 1, true);
+      assert.ok(await page.locator('.ov-live .ov-bar').count() >= 1, 'leader bar');
+      assert.equal(await page.locator('.kpi--live.is-on .kpi__pulse').count(), 1, 'a live test pulses');
+    }
+    await page.waitForTimeout(800); // the count-up settles
     await shot(page, '43-overview-dashboard');
     assert.equal((await api('POST', `/api/runs/${schedId}/approve/winner`, { approved: true, by: 'e2e owner', items: [vA], adopt: true })).status, 200);
     {
@@ -1534,17 +1632,20 @@ async function main() {
         const over = await ph.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         assert.ok(over <= 1, `${name}: scrolls sideways by ${over}px`);
       };
-      await ph.goto(`${BASE_URL}/shops`, { waitUntil: 'networkidle' });
-      await ph.waitForSelector('#connect-url');
+      await ph.goto(`${BASE_URL}/shops?add=1`, { waitUntil: 'networkidle' });
+      await ph.waitForSelector('#add-drawer .shp-src');
+      await ph.click('.shp-src__opt[data-source="url"]');
       await ph.fill('#connect-url', 'phone-shop.example');
-      await pshot('10p-connect-step1-phone', false);
-      await ph.click('.shp-connect button[type="submit"]');
+      await pshot('10p-add-step1-address-phone', false);
+      await ph.click('#add-drawer .shp-connect__row button[type="submit"]');
       await ph.waitForSelector('#connect-category');
       await ph.fill('#connect-category', 'Bikes');
-      await pshot('11p-connect-step2-phone', false);
-      await ph.click('.shp-connect button[type="submit"]');
+      await pshot('11p-add-step2-phone', false);
+      await ph.click('#add-drawer .drawer__foot button[type="submit"]');
       await ph.waitForSelector('.shp-connect__sum');
-      await pshot('12p-connect-step3-phone', false);
+      await pshot('12p-add-step3-phone', false);
+      await ph.keyboard.press('Escape');
+      await ph.waitForSelector('#add-drawer', { state: 'detached' });
       await pshot('14p-shops-list-phone');
       await ph.goto(`${BASE_URL}/shops/poteca`, { waitUntil: 'networkidle' });
       await ph.waitForSelector('.shp-guards');

@@ -201,7 +201,7 @@ function where(run) {
 
 // Before the loop: where a run comes from (the Shops page and a shop's own page).
 const BEFORE = [
-  ['1. Connect a shop', 'Shops lists the shops on this server (the whole loop). Connect any other site in three steps: its address, what it sells and where, then a check. Those stay analysis only: no building or live tests without the Splitpath snippet.'],
+  ['1. Add a shop', 'Shops is your catalogue of shop cards. Add a shop opens a drawer with three sources: a shop on this server not in the catalogue yet (the whole loop), any website by its address, or a project from your hosting (Vercel, when it is switched on). Then about the shop, then a check. Sites not on this server stay analysis only: no building or live tests without the Splitpath snippet.'],
   ['2. Run settings', 'Each shop keeps four choices for all its runs: shoppers in the lab, I’m feeling lucky, competitors you know and shops from other countries. The agent picks the rest: up to 5 competitors and one home, category, product and cart page per shop.'],
   ['3. Start a run now', 'One run by hand, with the saved settings. It is marked Manual.'],
   ['4. Automatic runs', 'A schedule per shop: every day, week, 2 weeks or month, at a time of day on the server’s clock. The console checks every minute and starts the run, marked Scheduled. It skips a time while the shop’s previous run is unfinished, and runs once on start-up if it was off at a due time.'],
