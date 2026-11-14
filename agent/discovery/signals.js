@@ -203,7 +203,7 @@ export function cartLinks(items = [], base = '') {
 
 // ---------------------------------------------------------------- validators
 const CART_HEADING = /co[sș]ul (meu|t[aă]u|de cump[aă]r[aă]turi)|co[sș] de cump[aă]r[aă]turi|^co[sș](ul)?\b|shopping (cart|bag|basket)|(your|my) (shopping )?(cart|bag|basket)|^(cart|basket|bag)\b|\b(cart|basket)$|panier|warenkorb|carrito|carrello|winkelwagen|kosár|kosar/i;
-const EMPTY_CART = /co[sș]ul (t[aă]u |meu |de cump[aă]r[aă]turi )?(este |e )?gol|nu (ai|exist[aă]) (niciun produs|produse)( ad[aă]ugate?)? [îi]n co[sș]|co[sș] gol|(cart|bag|basket) is (currently )?empty|nothing in your (cart|bag|basket)|no (items|products) in (your|the) (cart|bag|basket)|panier est vide|warenkorb ist leer|carrello [èe] vuoto|carrito est[aá] vac[ií]o|winkelwagen is leeg/i;
+const EMPTY_CART = /co[sș]ul (t[aă]u |meu |de cump[aă]r[aă]turi )?(este |e )?gol|nu (ai|ave[tț]i|exist[aă]) (niciun produs|produse)( ad[aă]ugate?)? [îi]n co[sș]|co[sș] gol|(cart|bag|basket) is (currently )?empty|nothing in your (cart|bag|basket)|no (items|products) in (your|the) (cart|bag|basket)|panier est vide|warenkorb ist leer|carrello [èe] vuoto|carrito est[aá] vac[ií]o|winkelwagen is leeg/i;
 const TOTALS = /\b(subtotal|sub-total|total (produse|comand[aă]|de plat[aă]|cos)|order (total|summary)|estimated total|cart total|total)\b/i;
 const CHECKOUT = /checkout|check out|finalizeaz[aă] comanda|finalizare comand[aă]|continu[aă] (cu )?comanda|plaseaz[aă] comanda|trimite comanda|proceed to (checkout|payment)|zur kasse|passer (la )?commande/i;
 const headings = (html) => [...String(html).matchAll(/<(h[1-4]|title)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => ({ tag: m[1].toLowerCase(), text: squash(decode(m[2].replace(/<[^>]+>/g, ' '))) })).filter((x) => x.text);

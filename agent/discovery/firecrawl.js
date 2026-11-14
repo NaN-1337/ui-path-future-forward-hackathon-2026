@@ -1,11 +1,13 @@
 // Firecrawl over plain fetch (REST v2). One scrape = markdown + links + full-page screenshot.
 // The screenshot is downloaded immediately (Firecrawl URLs expire) into cacheDir('screenshots').
-// Deterministic outcomes (blocked, 404) are cached; transient ones (402/429/5xx, timeouts) throw and are not.
+// Deterministic outcomes (blocked, 404) are cached; transient ones (402/429/5xx, timeouts, credit / rate-limit errors) throw and are not.
+// A page that answers 429 / a non-HTTP status like 803 / "too many requests" is the site slowing us down: returned with rate_limited: true, never cached.
 import fs from 'node:fs';
 import path from 'node:path';
 import '../../lib/env.js';
 import { cached, cacheDir, hashKey } from '../../lib/cache.js';
 import { VIEWPORT, MAX_SHOT_HEIGHT, MAX_MARKDOWN, DISMISS_JS, countNet, politely, hostOf, detectBlock, clip, parseOverlayResult } from './util.js';
+import { CART_CLICK_JS, CART_READ_JS, parseCartReturns, judgeCartOpen } from './cart-open.js';
 import { cropPng, pngInfo, isPng } from './png.js';
 
 const BASE = 'https://api.firecrawl.dev/v2';
@@ -19,6 +21,7 @@ export function releaseSlot() { fcActive = Math.max(0, fcActive - 1); }
 const scrapeInput = (url, opts = {}) => ({ v: VERSION, url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT, ...(opts.intl && { location: 'US' }) });
 export const isCachedScrape = (url, opts = {}) => fs.existsSync(path.join(cacheDir('firecrawl'), `${hashKey(scrapeInput(url, opts))}.json`));
 const headers = () => ({ Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, 'content-type': 'application/json' });
+const TRANSIENT_MSG = /rate.?limit|too many requests|credit|quota|insufficient/i;
 const VERSION = 2; // 2: scoped overlay dismissal (cookie, newsletter, chat, region, drawer) + popup screenshot
 // A slow shop must not hold the run: Firecrawl gives up on the page after 30 s, our request after 40 s, the screenshot download after 15 s.
 // (Neither is part of the cache key, so a cached scrape stays valid.)
@@ -65,6 +68,7 @@ export async function scrape(url, opts = {}) {
     const statusCode = d.metadata?.statusCode ?? null;
     if (!res.ok || data.success === false) {
       const msg = String(data.error || `HTTP ${res.status}`).slice(0, 200);
+      if (TRANSIENT_MSG.test(msg)) throw new Error(`firecrawl ${res.status}: ${msg}`); // Firecrawl's own rate limit / credits: not cached
       // Firecrawl reports target-side refusals in the error text; those are deterministic, so cache them as outcomes.
       if (/403|forbidden|blocked|captcha|denied|not supported|robots/i.test(msg)) return { status: 'blocked', error: `Firecrawl could not read the page: ${msg}`, statusCode, captured_at, title: '', markdown: '', links: [], screenshot: null };
       throw new Error(`firecrawl ${res.status}: ${msg}`);
@@ -96,11 +100,11 @@ export async function scrape(url, opts = {}) {
         if (img.ok && isPng(buf)) { overlays.popup = `fc-${cache_key}-popup.png`; overlays.popup_kind = promo; overlays.popup_text = popupText; fs.writeFileSync(path.join(cacheDir('screenshots'), overlays.popup), buf); }
       } catch { /* the popup screenshot is a bonus */ }
     }
-    if (block.blocked) return { status: 'blocked', error: block.reason, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl, overlays };
+    if (block.blocked) return { status: 'blocked', error: block.reason, ...(block.rateLimited && { rate_limited: true }), statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl, overlays };
     if (statusCode >= 400) return { status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}`, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl, overlays };
     if (!screenshot) return { status: 'failed', error: 'Firecrawl returned no screenshot', statusCode, captured_at, title, markdown, links: d.links || [], screenshot: null, finalUrl, overlays };
     return { status: 'ok', statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl, overlays };
-  }, opts);
+  }, { ...opts, shouldCache: (v) => !v.rate_limited });
   return { ...value, cache_key, size: value.screenshot ? pngInfo(fs.readFileSync(path.join(cacheDir('screenshots'), value.screenshot))) : null };
 }
 
@@ -116,4 +120,80 @@ export async function map(url, search, opts = {}) {
     if (!res.ok) throw new Error(`firecrawl map ${res.status}: ${String(data.error || '').slice(0, 160)}`);
     return { links: (data.links || []).map((l) => (typeof l === 'string' ? l : l.url)).filter(Boolean) };
   }, opts);
+}
+
+// ---------------------------------------------------------------- the cart drawer, through actions
+const CART_VERSION = 1;
+const normUrl = (u) => { try { return new URL(u).href; } catch { return u; } }; // https://x.ro and https://x.ro/ are the same page
+const cartInput = (url, opts = {}) => ({ v: CART_VERSION, endpoint: 'open-cart', url: normUrl(url), viewport: VIEWPORT, ...(opts.intl && { location: 'US' }) });
+export const isCachedCartOpen = (url, opts = {}) => fs.existsSync(path.join(cacheDir('firecrawl'), `${hashKey(cartInput(url, opts))}.json`));
+/**
+ * openCart(url, opts) -> the browser.capture(..., { click: 'cart' }) shape: { status, error?, nothing_to_click?, title, markdown, links, screenshot,
+ * statusCode, finalUrl, overlays, clicked { kind, label, href, navigated, by, via: 'firecrawl' }, validation { product: null, cart }, captured_at, cache_key }
+ * One Firecrawl request: open `url` (the home page), dismiss overlays, click the header cart control, wait, read the visible drawer text,
+ * screenshot the viewport. ok only when the drawer / the page it led to shows cart signals. Cached like a scrape (deterministic outcomes only).
+ */
+export async function openCart(url, opts = {}) {
+  const input = cartInput(url, opts);
+  const cache_key = hashKey(input);
+  const value = await cached('firecrawl', input, async () => {
+    if (!hasFirecrawl()) throw new Error('FIRECRAWL_API_KEY not set');
+    await politely(hostOf(url));
+    countNet('firecrawl');
+    const body = {
+      url, formats: ['markdown', 'links', { type: 'screenshot', fullPage: false, quality: 85, viewport: VIEWPORT }], onlyMainContent: false, blockAds: true, waitFor: 1500, timeout: SCRAPE_TIMEOUT_MS,
+      ...(opts.intl && { location: { country: 'US', languages: ['en-US'] } }),
+      actions: [
+        { type: 'wait', milliseconds: 1500 },
+        { type: 'executeJavascript', script: DISMISS_JS },
+        { type: 'wait', milliseconds: 500 },
+        { type: 'press', key: 'Escape' },
+        { type: 'wait', milliseconds: 300 },
+        { type: 'executeJavascript', script: CART_CLICK_JS },
+        { type: 'wait', milliseconds: 2000 },
+        { type: 'executeJavascript', script: CART_READ_JS },
+      ],
+    };
+    const res = await fetch(`${BASE}/scrape`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS + 8000) });
+    const data = await res.json().catch(() => ({}));
+    const captured_at = new Date().toISOString();
+    if (res.status === 402 || res.status === 429 || res.status >= 500) throw new Error(`firecrawl ${res.status}: ${String(data.error || '').slice(0, 160)}`);
+    const d = data.data || {};
+    const statusCode = d.metadata?.statusCode ?? null;
+    const empty = { title: '', markdown: '', links: [], screenshot: null, statusCode, captured_at };
+    if (!res.ok || data.success === false) {
+      const msg = String(data.error || `HTTP ${res.status}`).slice(0, 200);
+      if (TRANSIENT_MSG.test(msg)) throw new Error(`firecrawl ${res.status}: ${msg}`);
+      if (/403|forbidden|blocked|captcha|denied|not supported|robots/i.test(msg)) return { ...empty, status: 'blocked', error: `Firecrawl could not read the page: ${msg}` };
+      throw new Error(`firecrawl ${res.status}: ${msg}`);
+    }
+    const returns = d.actions?.javascriptReturns || [];
+    const passes = returns.map((x) => parseOverlayResult(x?.value ?? x)).filter(Boolean);
+    const overlays = { dismissed: passes.flatMap((p) => p.dismissed || []), popup: null, popup_kind: null, popup_text: '' };
+    const { click, read } = parseCartReturns(returns);
+    const title = d.metadata?.title || read?.title || '';
+    const block = detectBlock({ statusCode, text: read?.text || d.markdown || '', title });
+    if (block.blocked) return { ...empty, status: 'blocked', error: block.reason, ...(block.rateLimited && { rate_limited: true }), title, finalUrl: url, overlays };
+    const j = judgeCartOpen({ click, read, homeUrl: url });
+    const base = { ...empty, title, finalUrl: j.finalUrl || url, links: d.links || [], overlays };
+    if (!j.ok) return { ...base, status: 'failed', error: j.reason, ...(j.nothingToClick && { nothing_to_click: true }), ...(j.clicked && { clicked: j.clicked }), clickables: click?.candidates || [] };
+    // The viewport screenshot Firecrawl takes after the actions, drawer open (a PNG; its action screenshots come back as JPEG). URLs expire: download now.
+    let screenshot = null;
+    const shot = d.screenshot;
+    if (shot) {
+      try {
+        const img = await fetch(shot, { signal: AbortSignal.timeout(15000) });
+        const buf = Buffer.from(await img.arrayBuffer());
+        if (img.ok && isPng(buf)) { screenshot = `fc-cart-${cache_key}.png`; fs.writeFileSync(path.join(cacheDir('screenshots'), screenshot), cropPng(buf, MAX_SHOT_HEIGHT)); }
+      } catch { /* handled below */ }
+    }
+    if (!screenshot) return { ...base, status: 'failed', error: 'Firecrawl returned no screenshot of the cart', clicked: j.clicked };
+    const label = j.clicked.navigated ? 'the cart page' : 'cart drawer (visible text)';
+    return {
+      ...base, status: 'ok', screenshot,
+      markdown: clip(`## ${label}\n${j.text}\n\n## Page\n${d.markdown || ''}`, MAX_MARKDOWN),
+      clicked: j.clicked, validation: { product: null, cart: true },
+    };
+  }, { ...opts, shouldCache: (v) => !v.rate_limited });
+  return { ...value, cache_key, size: value.screenshot ? pngInfo(fs.readFileSync(path.join(cacheDir('screenshots'), value.screenshot))) : null };
 }

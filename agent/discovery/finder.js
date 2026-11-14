@@ -29,6 +29,8 @@ const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
 const isLocal = (u) => { try { return /^(localhost|127\.|\[::1\])/.test(new URL(u).hostname); } catch { return false; } };
 const llmAllowed = (url) => process.env.DISCOVERY_FINDER_LLM !== '0' && (!isLocal(url) || process.env.DISCOVERY_FINDER_LLM === '1');
 const WORD = { category: 'category', product: 'product', cart: 'cart' };
+// "Slow down" answers (429, non-HTTP codes like 803) are not a verdict about a page: never cached, a later run asks again.
+const slowDown = (code) => code === 429 || code >= 600;
 
 // ---------------------------------------------------------------- cached network helpers (never throw; null = could not tell)
 async function safe(fn) {
@@ -58,14 +60,14 @@ export async function fetchPage(url, opts = {}) {
       const p = productSignals(html), l = listingSignals({ html, base: r.finalUrl }), c = cartSignals({ html, url: r.finalUrl });
       return { code: r.code, finalUrl: r.finalUrl, title, links: links.slice(0, 900), buttons, jsonld: jsonLdCandidates(html, r.finalUrl), product: p.product, product_signals: p.signals, listing: l.listing, listing_signals: l.signals, cart: c.cart, cart_signals: c.signals };
     } catch (e) { return { error: String(e?.message || e).slice(0, 120) }; }
-  }, { ...opts, shouldCache: (v) => !v.error }));
+  }, { ...opts, shouldCache: (v) => !v.error && !slowDown(v.code) }));
 }
 
 /** robots.txt -> { sitemaps, disallow } (cached). */
 async function fetchRobots(origin, opts) {
   return safe(() => cached('discovery-sitemap', { v: 1, url: `${origin}/robots.txt` }, async () => {
     try { const r = await get(`${origin}/robots.txt`, 'text/plain'); return { code: r.code, ...(r.code === 200 ? parseRobots(r.body) : { sitemaps: [], disallow: [] }) }; } catch (e) { return { error: String(e?.message || e).slice(0, 120) }; }
-  }, { ...opts, shouldCache: (v) => !v.error }));
+  }, { ...opts, shouldCache: (v) => !v.error && !slowDown(v.code) }));
 }
 /** One sitemap file -> { sitemaps, urls } (cached; at most 5000 urls kept). */
 async function fetchSitemap(url, opts) {
@@ -76,7 +78,7 @@ async function fetchSitemap(url, opts) {
       const s = parseSitemap(r.body);
       return { code: r.code, sitemaps: s.sitemaps.slice(0, 200), urls: s.urls.slice(0, 5000) };
     } catch (e) { return { error: String(e?.message || e).slice(0, 120) }; }
-  }, { ...opts, shouldCache: (v) => !v.error }));
+  }, { ...opts, shouldCache: (v) => !v.error && !slowDown(v.code) }));
 }
 
 const PROBE_VERSION = 3;
@@ -97,7 +99,7 @@ export async function probeProduct(url, opts = {}) {
         const html = (await res.text()).slice(0, 800000);
         return { ...productSignals(html), code: res.status };
       } catch (e) { return { product: null, error: String(e?.message || e).slice(0, 120) }; }
-    }, { ...opts, shouldCache: (v) => v.product !== null });
+    }, { ...opts, shouldCache: (v) => v.product !== null && !slowDown(v.code) });
   } catch (e) {
     if (e instanceof OfflineMiss) return { product: null };
     throw e;
@@ -333,13 +335,23 @@ export async function findPage(kind, ctx) {
       return pick?.item ? { index: pick.item.i - 1, confidence: pick.confidence, reason: pick.reason } : null;
     } : null;
     const found = { by: 'navigation', confidence: kind === 'cart' ? 0.75 : 0.7, reason: kind === 'cart' ? 'clicked the cart icon on the home page' : `clicked the first product card on ${from === home.url ? 'the home page' : 'the category page'}` };
-    const r = await ctx.attempt(from, { click: kind === 'cart' ? 'cart' : 'product', chooseTarget: chooser, found, navTimeout: 12000 });
-    const how = r.clicked ? `${r.clicked.label ? `"${r.clicked.label}"` : 'an element'}${r.clicked.navigated ? ` -> ${pathOf(r.url)}` : ' (opened a drawer)'}` : '';
-    tried.push(`navigation: ${r.status === 'ok' ? `clicked ${how}` : shortErr(r.error || r.status)}`);
+    let r = await ctx.attempt(from, { click: kind === 'cart' ? 'cart' : 'product', chooseTarget: chooser, found, navTimeout: 12000 });
+    const describe = (x) => (x.clicked ? `${x.clicked.label ? `"${x.clicked.label}"` : 'an element'}${x.clicked.navigated ? ` -> ${pathOf(x.url)}` : ' (opened a drawer)'}` : '');
+    tried.push(`navigation: ${r.status === 'ok' ? `clicked ${describe(r)}` : shortErr(r.error || r.status)}`);
+    // The local browser could not get in (bot wall, 403 / 429, unreachable) and the cart may be only a drawer (flanco.ro: Magento minicart,
+    // /checkout/cart 404s for the scraper, Cloudflare blocks our browser): Firecrawl opens the home page, clicks the cart control and screenshots the drawer.
+    if (kind === 'cart' && r.status !== 'ok' && !r.nothingToClick && fire.hasFirecrawl() && !isLocal(home.url)) {
+      budget.pause();
+      const viaFire = await ctx.attempt(from, { click: 'cart', via: 'firecrawl', found: { ...found, reason: 'opened the cart drawer via Firecrawl' } }).finally(() => budget.start());
+      tried.push(`navigation via Firecrawl: ${viaFire.status === 'ok' ? `clicked ${describe(viaFire)}` : shortErr(viaFire.error || viaFire.status)}`);
+      if (viaFire.status === 'ok') r = viaFire;
+    }
+    const how = describe(r);
     const valid = kind === 'cart' ? r.validation?.cart : r.validation?.product;
     if (r.status === 'ok' && valid !== false) {
       const conf = valid ? 0.85 : found.confidence;
-      return done({ result: r, url: r.url, found_by: 'navigation', confidence: conf, validated: valid ?? null, reason: r.clicked?.navigated ? `${found.reason} (${how})` : `${found.reason}; the cart opened as a drawer on that page` });
+      const viaFire = r.clicked?.via === 'firecrawl';
+      return done({ result: r, url: r.url, found_by: 'navigation', confidence: conf, validated: valid ?? null, reason: viaFire ? 'opened the cart drawer via Firecrawl' : r.clicked?.navigated ? `${found.reason} (${how})` : `${found.reason}; the cart opened as a drawer on that page` });
     }
     if (r.status === 'ok' && valid === false) tried.push(`navigation: the page reached is not a ${WORD[kind]} page`);
   }

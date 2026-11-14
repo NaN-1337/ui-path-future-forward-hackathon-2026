@@ -81,6 +81,14 @@ try {
   check(none.status === 'failed' && none.nothing_to_click, `click product on a page without cards: nothing to click (${none.error})`);
   check(j('cart').status === 'ok' && j('cart').url === 'http://127.0.0.1:4640', 'cart: captured on the home page (the drawer)');
   check(/^Found by navigation \(confidence 0\.85, page check passed\): clicked the cart icon on the home page\. The cart opened as a drawer/.test(j('cart').note || ''), 'cart note: found by navigation, drawer');
+  // found_by / confidence / validated are top-level fields on every captured page (heuristic pages too; validated null = no check ran)
+  const fields = (p) => `${j(p).found_by}/${j(p).confidence}/${j(p).validated}`;
+  console.log(`  found_by/confidence/validated: ${['home', 'category', 'product', 'cart'].map((p) => `${p}=${fields(p)}`).join('  ')}`);
+  check(j('home').found_by === 'heuristic' && j('home').confidence === 1 && j('home').validated === null, 'home: found_by heuristic, confidence 1, validated null');
+  check(j('category').found_by === 'heuristic' && j('category').confidence >= 0.4 && j('category').validated === null, 'category (link heuristic): found_by heuristic, its confidence, validated null (no check ran)');
+  check(j('product').found_by === 'heuristic' && j('product').confidence > 0 && [true, null].includes(j('product').validated), 'product (link heuristic): found_by heuristic, validated = the cheap probe (true / null)');
+  check(j('cart').found_by === 'navigation' && j('cart').confidence === 0.85 && j('cart').validated === true, 'cart (finder, drawer): found_by navigation, confidence 0.85, validated true');
+  for (const f of ['home', 'category', 'product', 'cart']) check(['heuristic', 'jsonld', 'sitemap', 'map', 'llm', 'navigation'].includes(j(f).found_by) && typeof j(f).confidence === 'number' && (typeof j(f).validated === 'boolean' || j(f).validated === null), `${f}: found_by / confidence / validated present and valid`);
   const png = fs.readFileSync(path.join(dirA, 'captures/volt-fixture/cart.png'));
   check(png.readUInt32BE(20) === 900, `cart drawer screenshot is the viewport (${png.readUInt32BE(16)}x${png.readUInt32BE(20)})`);
   check(logs.some((e) => e.decision === 'page_found' && e.data?.page === 'cart' && /found its cart by clicking the cart icon/.test(e.reason)), 'one human log line for the cart ("… found its cart by clicking the cart icon …")');

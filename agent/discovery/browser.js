@@ -1,5 +1,6 @@
 // Local Playwright capture: the fallback for competitors and the only path for our own shop.
 // Same result shape as firecrawl.scrape(). Chromium libs load via lib/env.js (import it first).
+// Rate-limited answers (HTTP 429 …) carry rate_limited: true and are not cached; every other outcome (blocked, 404 …) is.
 import fs from 'node:fs';
 import path from 'node:path';
 import '../../lib/env.js';
@@ -76,7 +77,7 @@ export async function capture(url, opts = {}) {
         // A bot wall (Cloudflare "Just a moment…", HTTP 403/429): nothing a visitor could click; report it as blocked.
         const t0 = await page.title().catch(() => '');
         const b0 = detectBlock({ statusCode, text: await page.evaluate(() => document.body?.innerText || '').catch(() => ''), title: t0 });
-        if (b0.blocked || statusCode >= 400) return { status: b0.blocked ? 'blocked' : 'failed', error: b0.reason || `HTTP ${statusCode}`, statusCode, captured_at, title: t0, markdown: '', links: [], screenshot: null, finalUrl: page.url() };
+        if (b0.blocked || statusCode >= 400) return { status: b0.blocked ? 'blocked' : 'failed', error: b0.reason || `HTTP ${statusCode}`, ...(b0.rateLimited && { rate_limited: true }), statusCode, captured_at, title: t0, markdown: '', links: [], screenshot: null, finalUrl: page.url() };
         const r = await clickTarget(page, opts, navTimeout, (code) => { statusCode = code; });
         if (!r.ok) return { status: 'failed', error: r.error, nothing_to_click: true, clickables: r.candidates || [], statusCode, captured_at, title: await page.title().catch(() => ''), markdown: '', links: [], screenshot: null, finalUrl: page.url() };
         clicked = r.clicked;
@@ -110,14 +111,14 @@ export async function capture(url, opts = {}) {
         validation = { product: productSignals(html).product, cart: cartSignals({ html, text, url: page.url(), drawer }).cart };
       }
       const base = { statusCode, captured_at, title, markdown: clip(text), links, screenshot, structure: clip(structure), consent, added_to_cart: added, finalUrl: page.url(), overlays, ...(clicked && { clicked, validation }) };
-      if (block.blocked) return { ...base, status: 'blocked', error: block.reason };
+      if (block.blocked) return { ...base, status: 'blocked', error: block.reason, ...(block.rateLimited && { rate_limited: true }) };
       if (statusCode >= 400) return { ...base, status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}` };
       if (!buf) return { ...base, status: 'failed', error: 'screenshot failed' };
       return { ...base, status: 'ok' };
     } finally {
       await ctx.close().catch(() => {});
     }
-  }, opts);
+  }, { ...opts, shouldCache: (v) => !v.rate_limited }); // a "slow down" answer (HTTP 429 …) is not a verdict: never cached, a later run tries again
   return { ...value, cache_key, size: value.screenshot ? pngInfo(fs.readFileSync(path.join(cacheDir('screenshots'), value.screenshot))) : null };
 }
 
@@ -147,7 +148,7 @@ async function tryAddToCart(page) {
  * its card, outside header / menus / footer). Marks it data-ab-pick="1". Not found: the header's clickable elements (for an LLM pick).
  * Runs inside the browser (serialised by Playwright), so it must stay self-contained.
  */
-function findTarget({ kind, cartRe }) {
+export function findTarget({ kind, cartRe }) {
   const CARTP = new RegExp(cartRe, 'i');
   const vw = innerWidth;
   const vis = (e) => { const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05; };

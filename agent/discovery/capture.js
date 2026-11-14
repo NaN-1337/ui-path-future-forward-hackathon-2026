@@ -5,7 +5,11 @@
 // Blocked / failed pages are recorded (status + error, raw provider text in the top-level `debug`) and logged as decisions; this function never throws on a page.
 // When the heuristics find no page of a type (or only a doubtful category), the agentic finder (finder.js) looks for it: structured
 // data, sitemap / robots.txt, Firecrawl map, an LLM pick from the page's links, and finally a browser that clicks the cart icon or the
-// first product card. How a page was found goes into the capture's `note` ("Found by navigation (confidence 0.85): …") and the log.
+// first product card. How a page was found goes into the capture's top-level `found_by` / `confidence` / `validated` (every captured page has them:
+// heuristic pages too, validated null when no check ran), a human `note` for finder pages, and the log.
+// A shop that answers 429 (or Firecrawl's 803 / "too many requests") is slowing us down, not blocking us for good: that outcome is never cached,
+// the log says so in one line, and a later run tries again. A cart that is only a drawer is opened through Firecrawl `actions` when the local
+// browser cannot get in (finder.js, navigation step).
 // Speed: sites are captured in parallel (pages of one site stay sequential, ≤ 1 request/s per host); a site that fails on its home page,
 // on 2 pages, or that runs past its time budget is dropped for the rest of the run with a short reason, so one slow shop cannot hold the others.
 import fs from 'node:fs';
@@ -15,13 +19,15 @@ import { readJson, writeJson } from '../../lib/contracts.js';
 import { isOffline, cacheDir, cached, OfflineMiss } from '../../lib/cache.js';
 import * as fire from './firecrawl.js';
 import * as browser from './browser.js';
-import { normalizeLinks, findCart, rankCategories, rankProducts, categoryConfidence } from './links.js';
+import { normalizeLinks, findCart, rankCategories, rankProducts, categoryConfidence, isCartPath } from './links.js';
 import { findPage, siteBudget, foundNote, foundLine, probeProduct } from './finder.js';
 import { categoryInEnglish } from './discover.js';
-import { VIEWPORT, hostOf, originOf, MAX_MARKDOWN, clip, politely, countNet, describeDismissed } from './util.js';
+import { VIEWPORT, hostOf, originOf, MAX_MARKDOWN, clip, politely, countNet, describeDismissed, RATE_LIMIT_LINE } from './util.js';
 
 const PAGES = ['home', 'category', 'product', 'cart'];
 const errMsg = (e) => String(e?.message || e).split('\n')[0].slice(0, 200);
+const round2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function capture(runDir, opts = {}) {
   const brief = readJson(runDir, 'brief.json');
@@ -110,19 +116,28 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   // `halt` then holds the short reason and every page not yet captured is recorded as skipped instead of being waited for.
   const t0 = Date.now();
   let failures = 0;
+  let limited = 0; // of those failures, pages the site answered with "slow down" (429 …): counted, but not a block
   let lastCause = '';
   let halt = null;
   const checkHalt = () => {
     if (halt) return halt;
-    if (failures >= MAX_SITE_FAILURES) halt = `${failures} pages of this site already failed${lastCause ? ` (last: ${lastCause})` : ''}`;
-    else if (Date.now() - t0 > SITE_BUDGET_MS) halt = `the site used up its ${Math.round(SITE_BUDGET_MS / 1000)} s time budget`;
-    if (halt) log({ step: 'capture', decision: 'site_given_up', level: 'warn', reason: `${site.id} (${hostOf(site.url)}): ${halt}; skipping its remaining pages so the run keeps moving.`, data: { site: site.id, seconds: Math.round((Date.now() - t0) / 100) / 10 } });
+    let why = null;
+    if (failures >= MAX_SITE_FAILURES) {
+      // Rate limiting counts toward giving up (we stop asking a site that is throttling us) but is said for what it is: temporary, nothing cached.
+      if (limited > 0 && limited >= failures) { halt = `${RATE_LIMIT_LINE(hostOf(site.url))}.`; why = halt; }
+      else halt = `${failures} pages of this site already failed${lastCause ? ` (last: ${lastCause})` : ''}${limited ? ` — ${limited} of them were "too many requests" answers (${hostOf(site.url)} is limiting automated visits right now; not cached, a later run will try again)` : ''}`;
+    } else if (Date.now() - t0 > SITE_BUDGET_MS) halt = `the site used up its ${Math.round(SITE_BUDGET_MS / 1000)} s time budget`;
+    if (halt) log({ step: 'capture', decision: 'site_given_up', level: 'warn', reason: why ? `${site.id}: ${why}` : `${site.id} (${hostOf(site.url)}): ${halt}; skipping its remaining pages so the run keeps moving.`, data: { site: site.id, ...(limited && { rate_limited: limited }), seconds: Math.round((Date.now() - t0) / 100) / 10 } });
     return halt;
   };
   const skipNote = () => `Not tried: ${halt}`;
   const attempt = async (page, url, extra = {}) => {
     const r = await getPage(runDir, site, page, url, brief, opts, log, state, extra);
-    if (r.status !== 'ok' && !r.notFound && !r.nothingToClick) { failures++; lastCause = stripTail(r.error).replace(/^.*?(?:The shop's \w+ page|The shop's address)\s*/i, '').slice(0, 80) || lastCause; }
+    if (r.status !== 'ok' && !r.notFound && !r.nothingToClick) {
+      failures++;
+      if (r.rateLimited) { limited++; lastCause = 'rate-limited (HTTP 429 / too many requests)'; }
+      else lastCause = stripTail(r.error).replace(/^.*?(?:The shop's \w+ page|The shop's address)\s*/i, '').slice(0, 80) || lastCause;
+    }
     return r;
   };
   // Abroad competitors: rank links with the category in English (cached from discovery), not only the brief's language.
@@ -130,11 +145,13 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   const catWords = intl ? INTL_CATEGORY_WORDS : site.abroad ? `${en || ''} ${brief.category} ${INTL_CATEGORY_WORDS}`.trim() : brief.category;
 
   // 1. home (always fetched: the other pages are found from its links)
-  const home = await attempt('home', site.url, { quiet: !want('home') });
+  const heur = (confidence, validated = null) => ({ confidence: isSelf ? 1 : round2(confidence), validated });
+  const home = await attempt('home', site.url, { quiet: !want('home'), heuristic: heur(1) });
   if (want('home')) pages.home = home.status;
   if (home.status !== 'ok') {
-    const why = stripTail(home.error);
-    log({ step: 'capture', decision: home.status === 'blocked' ? 'skip_blocked_site' : 'skip_failed_site', level: 'warn', reason: `${site.id} (${hostOf(site.url)}): ${why}. Skipping its other pages; the patterns stage uses the remaining sites.`, data: { site: site.id, ...(home.debug && { debug: home.debug }) } });
+    const why = home.rateLimited ? `${hostOf(site.url)} is limiting automated visits right now (HTTP 429)` : stripTail(home.error);
+    if (home.rateLimited) log({ step: 'capture', decision: 'skip_rate_limited_site', level: 'warn', reason: `${site.id}: ${RATE_LIMIT_LINE(hostOf(site.url))}. Not cached; the patterns stage uses the remaining sites.`, data: { site: site.id, rate_limited: true, ...(home.debug && { debug: home.debug }) } });
+    else log({ step: 'capture', decision: home.status === 'blocked' ? 'skip_blocked_site' : 'skip_failed_site', level: 'warn', reason: `${site.id} (${hostOf(site.url)}): ${why}. Skipping its other pages; the patterns stage uses the remaining sites.`, data: { site: site.id, ...(home.debug && { debug: home.debug }) } });
     for (const s of slots) if (s.page !== 'home') pages[s.key] = (await writeSkipped(runDir, site, s.page, site.url, home.status, `Not tried: ${why[0].toLowerCase()}${why.slice(1)}, so the other pages were skipped — the run continues.`, home.captured_at, s.index)).status;
     return finish(site, pages, home.status);
   }
@@ -157,8 +174,10 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   // A candidate that looks like a product page (an id in the path, /p/ …) is tried only after the real-looking categories.
   cats = [...cats.filter((u) => categoryConfidence(u, catWords) >= 0.4), ...cats.filter((u) => categoryConfidence(u, catWords) < 0.4)];
   let mapDone = false;
+  let catsFromMap = false;
   if (needCategory && !cats.length && !isSelf && fire.hasFirecrawl()) {
     mapDone = true;
+    catsFromMap = true;
     try {
       const m = await fire.map(site.url, intl ? 'collections' : brief.category, opts);
       cats = rankCategories(normalizeLinks(home.url, m.links), catWords);
@@ -172,7 +191,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     if (categories.length >= nCat || tried >= Math.max(2, nCat + 1) || checkHalt()) break;
     if (!categories.length && categoryConfidence(url, catWords) < 0.4) break; // only doubtful ones left: let the finder look first
     tried++;
-    const r = await attempt('category', url, { index: categories.length + 1, quiet: !want('category') });
+    const r = await attempt('category', url, { index: categories.length + 1, quiet: !want('category'), heuristic: { by: catsFromMap ? 'map' : 'heuristic', ...heur(categoryConfidence(url, catWords)) } });
     if (r.status === 'ok') categories.push(r);
     else if ((lastCatFail = r)) log({ step: 'capture', decision: 'try_next_category', level: 'warn', reason: `${site.id}: category page ${url}: ${stripTail(r.error).replace(/^The shop's category page /, '')}; trying another.`, data: { site: site.id, ...(r.debug && { debug: r.debug }) } });
   }
@@ -185,7 +204,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     for (const url of catFound?.result ? [] : cats.filter((u) => categoryConfidence(u, catWords) < 0.4)) {
       if (categories.length || tried >= Math.max(2, nCat + 1) || checkHalt()) break;
       tried++;
-      const r = await attempt('category', url, { index: 1, quiet: !want('category') });
+      const r = await attempt('category', url, { index: 1, quiet: !want('category'), heuristic: { by: catsFromMap ? 'map' : 'heuristic', ...heur(categoryConfidence(url, catWords)) } });
       if (r.status === 'ok') categories.push(r); else lastCatFail = r;
     }
   }
@@ -193,7 +212,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     for (let i = 1; i <= nCat; i++) {
       const key = slotKey('category', i);
       if (categories[i - 1]) { pages[key] = 'ok'; continue; }
-      const why = halt && !categories[i - 1] && !(i === 1 && lastCatFail) ? skipNote() : i === 1 ? (lastCatFail ? `${stripTail(lastCatFail.error)} (tried ${tried} category ${tried === 1 ? 'page' : 'pages'})` : cats.length ? 'no category page could be read' : 'no category link found on the home page') : `only ${categories.length} distinct category page(s) found`;
+      const why = halt && !categories[i - 1] && !(i === 1 && lastCatFail) ? skipNote() : i === 1 ? (lastCatFail?.rateLimited ? lastCatFail.error : lastCatFail ? `${stripTail(lastCatFail.error)} (tried ${tried} category ${tried === 1 ? 'page' : 'pages'})` : cats.length ? 'no category page could be read' : 'no category link found on the home page') : `only ${categories.length} distinct category page(s) found`;
       pages[key] = (await writeSkipped(runDir, site, 'category', origin, lastCatFail?.status === 'blocked' && i === 1 ? 'blocked' : 'failed', why, home.captured_at, i, i === 1 ? lastCatFail?.debug : null)).status;
     }
     if (!categories.length) log({ step: 'capture', decision: 'no_category', level: 'warn', reason: `${site.id}: no usable category page; continuing with product and cart.` });
@@ -216,9 +235,10 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   for (const url of needProduct ? productLinks : []) {
     if (products.length >= nProd || tried >= Math.max(2, nProd + 1) || checkHalt()) break;
     if (products.some((p) => samePage(p.url, url))) continue;
+    let pr = null;
     if (!isSelf && probes < MAX_PROBES) {
       probes++;
-      const pr = await probeProduct(url, opts);
+      pr = await probeProduct(url, opts);
       if (pr.product === false) {
         notProducts++;
         log({ step: 'capture', decision: 'not_a_product', level: 'info', reason: `${site.id}: ${url} is not a product page (${pr.signals?.[0] || 'no JSON-LD Product, og:type product, or price with add-to-cart'}); skipped without capturing it.`, data: { site: site.id, url } });
@@ -226,7 +246,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
       }
     }
     tried++;
-    const r = await attempt('product', url, { index: products.length + 1, quiet: !want('product') });
+    const r = await attempt('product', url, { index: products.length + 1, quiet: !want('product'), heuristic: heur(pr?.product === true ? 0.85 : 0.6, pr ? pr.product : null) });
     if (r.status === 'ok') products.push(r);
     else if ((lastProdFail = r)) log({ step: 'capture', decision: 'try_next_product', level: 'warn', reason: `${site.id}: product page ${url}: ${stripTail(r.error).replace(/^The shop's product page /, '')}; trying another.`, data: { site: site.id, ...(r.debug && { debug: r.debug }) } });
   }
@@ -239,7 +259,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     for (let i = 1; i <= nProd; i++) {
       const key = slotKey('product', i);
       if (products[i - 1]) { pages[key] = 'ok'; continue; }
-      const why = halt && !products[i - 1] && !(i === 1 && lastProdFail) ? skipNote() : i === 1 ? (lastProdFail ? `${stripTail(lastProdFail.error)} (tried ${tried} product ${tried === 1 ? 'page' : 'pages'})` : productLinks.length ? (notProducts ? `none of the ${notProducts} product candidate(s) looked like a product page (articles or listings), so none was captured` : 'no product page could be read') : 'no product link found') : `only ${products.length} distinct product page(s) found`;
+      const why = halt && !products[i - 1] && !(i === 1 && lastProdFail) ? skipNote() : i === 1 ? (lastProdFail?.rateLimited ? lastProdFail.error : lastProdFail ? `${stripTail(lastProdFail.error)} (tried ${tried} product ${tried === 1 ? 'page' : 'pages'})` : productLinks.length ? (notProducts ? `none of the ${notProducts} product candidate(s) looked like a product page (articles or listings), so none was captured` : 'no product page could be read') : 'no product link found') : `only ${products.length} distinct product page(s) found`;
       pages[key] = (await writeSkipped(runDir, site, 'product', origin, lastProdFail?.status === 'blocked' && i === 1 ? 'blocked' : 'failed', why, home.captured_at, i, i === 1 ? lastProdFail?.debug : null)).status;
     }
     if (products.length && products.length < nProd) log({ step: 'capture', decision: 'fewer_pages', level: 'warn', reason: `${site.id}: ${products.length} of ${nProd} product pages captured (no more distinct products linked).`, data: { site: site.id, page: 'product' } });
@@ -261,7 +281,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     const cartCandidates = cart ? [] : linked ? [linked] : probes.map((p) => origin + p).slice(0, isSelf ? 1 : 3);
     for (const cartUrl of cartCandidates) {
       if (checkHalt()) break;
-      cart = await attempt('cart', cartUrl, isSelf && products[0] ? { addToCartFrom: products[0].url } : {});
+      cart = await attempt('cart', cartUrl, { heuristic: heur(linked ? (isCartPath(cartUrl) ? 0.9 : 0.6) : 0.4), ...(isSelf && products[0] ? { addToCartFrom: products[0].url } : {}) });
       if (cart.status === 'ok' || !/HTTP 404/.test(cart.error || '')) break;
     }
     if (!cart) cart = { ...(await writeSkipped(runDir, site, 'cart', origin, 'failed', skipNote(), home.captured_at)), error: skipNote() };
@@ -283,22 +303,26 @@ async function captureSite(runDir, site, brief, opts, log, state) {
  * Capture one page with the fallback chain; writes captures/<site>/<page>[-<n>].json (+ .png when ok),
  * nothing when `quiet` (a page type fetched only for its links).
  */
-async function getPage(runDir, site, page, url, brief, opts, log, state, { index = 1, quiet = false, found = null, ...extra } = {}) {
+async function getPage(runDir, site, page, url, brief, opts, log, state, { index = 1, quiet = false, found = null, heuristic = null, ...extra } = {}) {
   const isSelf = site.id === 'self';
-  // Firecrawl cannot reach local servers; a click-through (finder navigation) needs the local browser.
-  const direct = isSelf || /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname) || Boolean(extra.click);
+  // Firecrawl cannot reach local servers; a click-through (finder navigation) needs the local browser, except the cart drawer opened
+  // through Firecrawl actions (`via: 'firecrawl'`, tried when the local browser could not get in): that one never falls back to the browser.
+  const viaFire = extra.click === 'cart' && extra.via === 'firecrawl';
+  const direct = isSelf || /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname) || (Boolean(extra.click) && !viaFire);
   const attempts = [];
   const fcWasDown = Boolean(state.fcDown); // already announced: do not repeat per page
   let res = null;
   let method = null;
 
   // Firecrawl only when it has a free slot (or the page is already cached); otherwise straight to the local browser.
-  const fcCached = !direct && fire.hasFirecrawl() && !state.fcDown && fire.isCachedScrape(url, opts);
-  const fcSlot = !direct && fire.hasFirecrawl() && !state.fcDown && !fcCached && !opts.offline && process.env.OFFLINE !== '1' && fire.tryAcquireSlot();
+  const fcCached = !direct && fire.hasFirecrawl() && !state.fcDown && (viaFire ? fire.isCachedCartOpen(url, opts) : fire.isCachedScrape(url, opts));
+  let fcSlot = !direct && fire.hasFirecrawl() && !state.fcDown && !fcCached && !opts.offline && process.env.OFFLINE !== '1' && fire.tryAcquireSlot();
+  // The cart drawer has no local fallback, so it waits (up to 20 s) for a free Firecrawl slot instead of giving up.
+  if (viaFire && !fcSlot && !fcCached && !direct && fire.hasFirecrawl() && !state.fcDown && !opts.offline && process.env.OFFLINE !== '1') for (let i = 0; i < 40 && !fcSlot; i++) { await sleep(500); fcSlot = fire.tryAcquireSlot(); }
   if (fcCached || fcSlot || (!direct && fire.hasFirecrawl() && !state.fcDown && (opts.offline || process.env.OFFLINE === '1'))) {
     try {
-      const r = await fire.scrape(url, opts).finally(() => { if (fcSlot) fire.releaseSlot(); });
-      attempts.push({ method: 'firecrawl', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl });
+      const r = await (viaFire ? fire.openCart(url, opts) : fire.scrape(url, opts)).finally(() => { if (fcSlot) fire.releaseSlot(); });
+      attempts.push({ method: 'firecrawl', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl, nothingToClick: r.nothing_to_click, ...(r.rate_limited && { rateLimited: true, transient: true }) });
       if (r.status === 'ok') { res = r; method = 'firecrawl'; }
     } catch (e) {
       // Thrown = transient or an offline cache miss: not cached, so it must not shape what is written (replays stay identical).
@@ -312,7 +336,7 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
   // (Firecrawl busy: no attempt recorded — the page simply goes to the local browser, no fallback warning.)
 
   const notFound = attempts.length === 1 && [404, 410].includes(attempts[0].code);
-  if (!res && !notFound) {
+  if (!res && !notFound && !viaFire) {
     if (attempts.length && !fcWasDown) log({ step: 'capture', decision: 'fallback_playwright', level: 'warn', reason: `${site.id}/${page}: ${shortCause(attempts[0])} through Firecrawl; retrying once with a local browser.`, data: { site: site.id, page, debug: { method: attempts[0].method, error: attempts[0].error, code: attempts[0].code ?? null } } });
     try {
       // Our own shop changes between runs, so re-capture it live when online; the result still lands in the cache for replay.
@@ -320,7 +344,7 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
       // Firecrawl timed out: the site is slow, the local retry gets a shorter navigation limit (15 s instead of 25 s).
       const slow = attempts.some((a) => a.method === 'firecrawl' && TIMEOUT_RE.test(`${a.status} ${a.error || ''}`));
       const r = await browser.capture(url, { ...opts, key, refresh: isSelf ? !opts.offline : opts.refresh, ...(slow && { navTimeout: FALLBACK_NAV_MS }), ...extra });
-      attempts.push({ method: 'playwright', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl, nothingToClick: r.nothing_to_click });
+      attempts.push({ method: 'playwright', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl, nothingToClick: r.nothing_to_click && !(r.statusCode >= 400), ...(r.rate_limited && { rateLimited: true, transient: true }) });
       if (r.status === 'ok') { res = r; method = 'playwright'; }
     } catch (e) { attempts.push({ method: 'playwright', status: 'failed', error: errMsg(e) }); }
   }
@@ -329,11 +353,14 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
   const idx = index > 1 ? { index } : {};
   const intlTag = opts.intl ? `This is an international site (${opts.intl.country}, visited as a US/English shopper). ` : '';
   if (!res) {
-    const blocked = attempts.some((a) => a.status === 'blocked');
+    // A rate limit (429, 803 …) is the site slowing us down, not a block: status failed, said as such, never cached (a later run asks again).
+    const limited = attempts.some((a) => a.rateLimited);
+    const blocked = attempts.some((a) => a.status === 'blocked' && !a.rateLimited);
+    const rateLimited = limited && !blocked && !attempts.some((a) => [404, 410].includes(a.code));
     const status = blocked ? 'blocked' : 'failed';
     const geo = opts.intl ? attempts.map((a) => a.finalUrl).find((u) => u && hostOf(u) !== hostOf(url)) : null;
     // Short and human for the owner; the raw provider text goes to the top-level `debug` of the capture file.
-    const error = (intlTag + (geo ? `It redirected to ${geo}. ` : '') + humanError(page, attempts)).slice(0, 400);
+    const error = (intlTag + (geo ? `It redirected to ${geo}. ` : '') + (rateLimited ? `${RATE_LIMIT_LINE(hostOf(url))}.` : humanError(page, attempts))).slice(0, 400);
     const debug = debugText(attempts);
     const rawText = attempts.map((a) => a.error || '').join(' | ');
     const at = attempts.map((a) => a.at).filter(Boolean).sort().at(-1) || new Date().toISOString(); // cached attempts replay their original time
@@ -342,7 +369,7 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
       removeStale(runDir, `${rel}.png`);
       removeStale(runDir, `${rel}-popup.png`);
     }
-    return { status, error, debug, rawText, url, links: [], markdown: '', captured_at: at, notFound: attempts.some((a) => [404, 410].includes(a.code)), nothingToClick: attempts.some((a) => a.nothingToClick) };
+    return { status, error, debug, rawText, url, links: [], markdown: '', captured_at: at, rateLimited, notFound: attempts.some((a) => [404, 410].includes(a.code)), nothingToClick: attempts.some((a) => a.nothingToClick) };
   }
 
   // A click-through that navigated (cart icon -> /checkout/cart, product card -> its page) is recorded under the page it reached.
@@ -384,7 +411,12 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
   // How the page was found when the link heuristics could not (finder.js), until the schema has `found_by` / `confidence`.
   // A click-through whose page passed the cart / product check is surer than one that could not be checked.
   const f = found && found.by === 'navigation' ? { ...found, validated: res.validation?.[page] ?? null, confidence: res.validation?.[page] === true ? Math.max(found.confidence, 0.85) : found.confidence } : found;
-  if (f) notes.unshift(`${foundNote(f)}${extra.click && res.clicked && !res.clicked.navigated ? ' The cart opened as a drawer over that page; the screenshot shows the drawer.' : ''}`);
+  if (f) notes.unshift(`${foundNote(f)}${res.clicked?.via === 'firecrawl' ? ` Clicked ${res.clicked.label ? `"${res.clicked.label}"` : 'the cart control'} on the home page; the screenshot shows the drawer.` : extra.click && res.clicked && !res.clicked.navigated ? ' The cart opened as a drawer over that page; the screenshot shows the drawer.' : ''}`);
+  // found_by / confidence / validated on every captured page: the finder's record, else the heuristic's (validated null = no check ran).
+  const fb = f ? { by: f.by, confidence: f.confidence, validated: f.validated } : { by: heuristic?.by || 'heuristic', confidence: heuristic?.confidence ?? (isSelf ? 1 : 0.5), validated: heuristic?.validated };
+  record.found_by = fb.by;
+  record.confidence = round2(fb.confidence);
+  record.validated = typeof fb.validated === 'boolean' ? fb.validated : null;
   if (notes.length) record.note = notes.join(' ').slice(0, 600);
   writeJson(runDir, `${rel}.json`, record);
   return { status: 'ok', url: pageUrl, links: res.links, markdown: res.markdown, title: res.title, captured_at: res.captured_at, ...extras };
@@ -397,7 +429,7 @@ function outline(res) {
 
 /** Raw attempt text for `debug` (never shown to the owner): "firecrawl 408: timed out | playwright: navigation failed …". */
 function debugText(attempts) {
-  return attempts.map((a) => `${a.method}${a.code ? ` ${a.code}` : ''} ${a.status}: ${a.transient ? TRANSIENT_NOTE : String(a.error || '').slice(0, 400)}`).join(' | ').slice(0, 1500);
+  return attempts.map((a) => `${a.method}${a.code ? ` ${a.code}` : ''} ${a.status}: ${a.rateLimited ? RATE_NOTE : a.transient ? TRANSIENT_NOTE : String(a.error || '').slice(0, 400)}`).join(' | ').slice(0, 1500);
 }
 
 async function writeSkipped(runDir, site, page, url, status, error, at, index = 1, debug = null) {
@@ -408,11 +440,13 @@ async function writeSkipped(runDir, site, page, url, status, error, at, index = 
   removeStale(runDir, `${rel}.png`);
   return { status: status === 'blocked' ? 'blocked' : 'failed' };
 }
+const RATE_NOTE = 'the site answered "slow down" (HTTP 429 / 803 / too many requests); not cached, retried live on the next run';
 const TRANSIENT_NOTE = 'Firecrawl failed transiently (not cached, retried live on the next run); the raw text is in log.jsonl';
 const PAGE_WORD = { home: 'home', category: 'category', product: 'product', cart: 'cart' };
 const raw = (a) => `${a.status || ''} ${a.code || ''} ${a.error || ''}`;
 /** One attempt in a few words: "timed out", "HTTP 503", "bot protection" … */
 function shortCause(a) {
+  if (a.rateLimited) return 'rate-limited (the site is limiting automated visits right now)';
   const t = raw(a);
   const code = a.code >= 400 ? a.code : Number((t.match(/HTTP (\d{3})/) || [])[1]) || null;
   if (code === 404 || code === 410) return 'not found';
@@ -442,6 +476,6 @@ export function humanError(page, attempts = []) {
   const msg = pick.startsWith('server error') ? `${what} errors for new visitors (${pick.match(/HTTP \d{3}/)[0]})` : say[pick];
   return `${msg} — skipped, the run continues.`;
 }
-const stripTail = (e) => String(e || 'could not be read').replace(/ — skipped, the run continues\.$/, '');
+const stripTail = (e) => String(e || 'could not be read').replace(/ — skipped, the run continues\.$/, '').replace(/\.$/, '');
 
 const removeStale = (runDir, relPath) => { try { fs.rmSync(path.join(runDir, relPath)); } catch { /* none */ } };

@@ -6,8 +6,10 @@
 // Prints per site / page: URL found, found_by, confidence, validated (the finder's own check, or for heuristic pages an independent
 // cheap check), then replays everything with OFFLINE=1 into fresh run dirs: zero network and identical capture files.
 // Default CACHE_DIR (warm), temp RUNS_DIR, our shop is a local stand-in on port 4650.
-// Guards: at most 15 Firecrawl requests (further ones fail and fall back to the local browser); OpenRouter cost is summed from
-// the live responses and printed.
+// Guards: at most 10 Firecrawl requests (FIND_CHECK_FIRECRAWL_MAX; further ones fail with a transient error and fall back to the local
+// browser); OpenRouter cost is summed from the live responses, printed and capped at $0.30.
+// Also: flanco.ro's cart (a Magento minicart drawer; /checkout/cart/ 404s for Firecrawl and Cloudflare blocks the local browser) must be
+// found by navigation through Firecrawl actions, and no HTTP 429 / 803 outcome may be left in the cache (rate limits are transient).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,7 +26,7 @@ const { categoryConfidence, isCartPath } = await import('../links.js');
 const { startStaticShop, close } = await import('./fake-servers.js');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-const FC_MAX = Number(process.env.FIND_CHECK_FIRECRAWL_MAX || 15);
+const FC_MAX = Number(process.env.FIND_CHECK_FIRECRAWL_MAX || 10);
 const spend = { firecrawl: 0, firecrawlBlocked: 0, openrouter: 0, cost: 0, hosts: {} };
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
@@ -69,7 +71,6 @@ const failures = [];
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) failures.push(msg); };
 const tree = (dir) => { const out = {}; if (!fs.existsSync(dir)) return out; const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else out[path.relative(dir, f)] = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'); }); walk(dir); return out; };
 const cut = (s, n) => (String(s ?? '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s ?? ''));
-const FOUND = /^Found by (\w+) \(confidence ([\d.]+)(?:, page check (passed|failed|not possible))?\)/;
 
 const rows = [];
 const online = {};
@@ -90,16 +91,11 @@ try {
       for (const page of ['home', 'category', 'product', 'cart']) {
         const j = readJson(dir, `captures/${s.id}/${page}.json`, null);
         if (!j) { rows.push({ site: s.id, page, status: '(missing)' }); continue; }
-        const m = (j.note || '').match(FOUND);
-        let found_by = '-', confidence = '-', validated = '-';
-        if (j.status === 'ok' && m) { found_by = m[1]; confidence = m[2]; validated = m[3] === 'passed' ? 'yes' : m[3] === 'failed' ? 'NO' : 'unknown'; }
-        else if (j.status === 'ok' && page !== 'home') {
-          found_by = 'heuristic';
-          // an independent cheap check of what the heuristics picked (cached plain GET)
-          if (page === 'product') { const p = await probeProduct(j.url); validated = p.product === true ? 'yes' : p.product === false ? 'NO' : 'unknown'; confidence = p.product ? '0.85' : '0.6'; }
-          else { const pg = await fetchPage(j.url); const v = page === 'cart' ? pg?.cart : pg?.listing; validated = v === true ? 'yes' : v === false ? 'NO' : 'unknown'; confidence = page === 'category' ? String(categoryConfidence(j.url, run.category)) : isCartPath(j.url) ? '0.9' : '0.5'; }
-        } else if (j.status === 'ok') { found_by = 'start url'; confidence = '1'; validated = 'yes'; }
-        rows.push({ site: s.id, page, status: j.status, method: j.method, url: j.status === 'ok' ? j.url : '', found_by, confidence, validated, error: j.error });
+        // the capture's own top-level found_by / confidence / validated (every captured page has them, heuristic pages too)
+        const found_by = j.status === 'ok' ? j.found_by ?? '(missing)' : '-';
+        const confidence = j.status === 'ok' ? String(j.confidence ?? '(missing)') : '-';
+        const validated = j.status !== 'ok' ? '-' : j.validated === true ? 'yes' : j.validated === false ? 'NO' : j.validated === null ? 'null' : '(missing)';
+        rows.push({ site: s.id, page, status: j.status, method: j.method, url: j.status === 'ok' ? j.url : '', found_by, confidence, validated, error: j.error, note: j.note, debug: j.debug });
       }
     }
   }
@@ -112,15 +108,28 @@ try {
   check(pick('forit-ro', 'cart').status === 'ok', 'forit.ro: the cart is captured (was a 404 on /cos-de-cumparaturi)');
   check(pick('evomag-ro', 'category').status === 'ok' && categoryConfidence(pick('evomag-ro', 'category').url, RUNS[0].category) >= 0.4, `evomag.ro: the category is a real category page, not a product (${pick('evomag-ro', 'category').url})`);
   check(pick('rei-com', 'cart').status === 'ok' && /ShoppingCart/.test(pick('rei-com', 'cart').url), 'rei.com: cart captured at /ShoppingCart (was a 404 on the /cart probe)');
-  // Known gap: flanco.ro's cart is a Magento minicart drawer inside the home page; /checkout/cart/ is a 404 for Firecrawl and
-  // Cloudflare blocks the local browser, so there is nothing to click. Needs a Firecrawl-actions click (proposed, not built).
-  console.log(`${pick('flanco-ro', 'cart').status === 'ok' ? 'PASS ' : 'KNOWN'}  flanco.ro: cart (${pick('flanco-ro', 'cart').status === 'ok' ? pick('flanco-ro', 'cart').url : 'drawer only, local browser blocked by Cloudflare'})`);
-  check(rows.filter((x) => x.status === 'ok' && x.found_by !== 'heuristic' && x.found_by !== 'start url').length >= 2, 'the fallback found at least 2 pages');
+  // flanco.ro's cart is a Magento minicart drawer inside the home page; /checkout/cart/ is a 404 for Firecrawl and Cloudflare blocks the
+  // local browser: found by navigation through Firecrawl actions (open home, dismiss overlays, click the header cart control, screenshot).
+  const fl = pick('flanco-ro', 'cart');
+  console.log(`flanco.ro cart: ${fl.status} ${fl.method || ''} found_by=${fl.found_by} validated=${fl.validated} url=${fl.url || ''}\n  note: ${fl.note || fl.error || ''}`);
+  check(fl.status === 'ok' && fl.method === 'firecrawl' && fl.found_by === 'navigation' && fl.validated === 'yes' && /opened the cart drawer via Firecrawl/.test(fl.note || ''), 'flanco.ro: cart found by navigation through Firecrawl (found_by navigation, validated, "opened the cart drawer via Firecrawl")');
+  check(rows.filter((x) => x.status === 'ok' && x.found_by !== 'heuristic').length >= 2, 'the fallback found at least 2 pages');
   check(!rows.some((x) => x.status === 'ok' && x.validated === 'NO' && x.found_by !== 'heuristic'), 'no page found by the fallback failed its own check');
+  check(rows.filter((x) => x.status === 'ok').every((x) => ['heuristic', 'jsonld', 'sitemap', 'map', 'llm', 'navigation'].includes(x.found_by) && x.confidence !== '(missing)' && x.validated !== '(missing)'), 'every captured page has found_by / confidence / validated');
+  // Rate limits are transient: no HTTP 429 / 803 outcome may be in the cache (evomag.ro limited us before; those entries were removed).
+  const slowEntries = [];
+  for (const ns of ['browser', 'firecrawl', 'discovery-page', 'discovery-sitemap']) {
+    const d = path.join(ROOT, '.cache', ns);
+    if (!fs.existsSync(d)) continue;
+    for (const f of fs.readdirSync(d)) { try { const v = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')).value || {}; const c = v.statusCode ?? v.code; if (c === 429 || c >= 600) slowEntries.push(`${ns}/${f} (${c}) ${v.finalUrl || ''}`); } catch { /* skip */ } }
+  }
+  check(slowEntries.length === 0, `no HTTP 429 / 803 outcome in the default cache${slowEntries.length ? `: ${slowEntries.join('; ')}` : ''}`);
+  const limitedRows = rows.filter((x) => /limiting automated visits|slow down/.test(`${x.error || ''} ${x.debug || ''}`));
+  console.log(`evomag.ro now: ${rows.filter((x) => x.site === 'evomag-ro').map((x) => `${x.page}=${x.status}${x.status === 'ok' ? `(${x.method})` : ''}`).join(' ')}; pages that answered "slow down" this run: ${limitedRows.map((x) => `${x.site}/${x.page}`).join(', ') || 'none'}`);
 
   console.log(`\nlive spend: OpenRouter ${spend.openrouter} call(s), $${spend.cost.toFixed(4)}; Firecrawl ${spend.firecrawl} request(s)${spend.firecrawlBlocked ? ` (+${spend.firecrawlBlocked} refused by the check's budget)` : ''}; network by kind ${JSON.stringify(netStats.byKind)}`);
-  check(spend.cost <= 0.6, `OpenRouter cost $${spend.cost.toFixed(4)} <= $0.60`);
-  check(spend.firecrawl <= 15, `Firecrawl requests ${spend.firecrawl} <= 15`);
+  check(spend.cost <= 0.3, `OpenRouter cost $${spend.cost.toFixed(4)} <= $0.30`);
+  check(spend.firecrawl <= FC_MAX, `Firecrawl requests ${spend.firecrawl} <= ${FC_MAX} (cap enforced in this check; ${spend.firecrawlBlocked} further request(s) refused and sent to the local browser instead)`);
   for (const run of RUNS) { const v = spawnSync('node', ['scripts/validate-run.js', `find-${run.id}-a`], { cwd: ROOT, env: { ...process.env, RUNS_DIR: TMP }, encoding: 'utf8' }); console.log(`validate-run find-${run.id}-a:`, v.stdout.trim(), v.stderr.trim()); check(v.status === 0, `validate-run find-${run.id}-a passes`); }
 
   // ---- OFFLINE replay: zero network, identical competitor captures
@@ -136,7 +145,11 @@ try {
     await capture(dir, { log: () => {} });
     const tA = tree(path.join(online[run.id], 'captures')), tB = tree(path.join(dir, 'captures'));
     const names = [...new Set([...Object.keys(tA), ...Object.keys(tB)])].filter((n) => !n.startsWith('self/')).sort();
-    const diff = names.filter((n) => tA[n] !== tB[n]);
+    // A page that was rate-limited (or hit a transient Firecrawl error) online is deliberately NOT cached, so an offline replay cannot
+    // reproduce it (its captured_at is "now" and its debug text differs). Those files are listed and left out of the byte comparison.
+    const volatile = names.filter((n) => n.endsWith('.json') && fs.existsSync(path.join(online[run.id], 'captures', n)) && /slow down|transiently/.test(JSON.parse(fs.readFileSync(path.join(online[run.id], 'captures', n), 'utf8')).debug || ''));
+    if (volatile.length) console.log(`${run.id}: not replayable by design (rate-limited / transient online, never cached): ${volatile.join(', ')}`);
+    const diff = names.filter((n) => tA[n] !== tB[n] && !volatile.includes(n));
     console.log(`${run.id}: replayed in ${((Date.now() - t0) / 1000).toFixed(1)} s; compared ${names.length} files, differing: ${diff.join(', ') || 'none'}`);
     check(diff.length === 0, `${run.id}: offline replay reproduces every competitor capture byte for byte`);
   }

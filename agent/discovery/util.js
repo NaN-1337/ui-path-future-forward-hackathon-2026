@@ -41,14 +41,28 @@ export async function politely(host, minGapMs = Number(process.env.DISCOVERY_MIN
 
 // --- block / cookie wall detection ---
 const BLOCK_RE = /just a moment|checking your browser|cf-chl|captcha|access denied|unusual traffic|verify (that )?you are (a )?human|attention required|are you a robot|pardon our interruption|request blocked|akamai|bot detection|incapsula|datadome|perimeterx|blocked by/i;
-/** -> { blocked: boolean, reason?: string } from HTTP status and visible text. */
+/**
+ * A "slow down" answer, not a verdict about the shop: HTTP 429, a non-HTTP status such as 803 (a protection layer throttling us;
+ * seen on evomag.ro through Firecrawl), or a short "too many requests" page. Such an outcome is transient: it is never cached
+ * (a later run must try again) and it does not mean the shop blocks automated visits for good.
+ */
+const RATE_RE = /too many requests|rate.?limit(ed)?|prea multe cereri|zu viele anfragen|trop de requ[eê]tes/i;
+export function isRateLimited({ statusCode, text = '', title = '' } = {}) {
+  if (statusCode === 429 || statusCode >= 600) return true;
+  const probe = `${title}\n${String(text).slice(0, 2000)}`;
+  return String(text).length < 3500 && RATE_RE.test(probe);
+}
+/** -> { blocked: boolean, reason?: string, rateLimited?: boolean } from HTTP status and visible text. */
 export function detectBlock({ statusCode, text = '', title = '' }) {
-  if (statusCode === 401 || statusCode === 403 || statusCode === 429 || statusCode === 451) return { blocked: true, reason: `HTTP ${statusCode} from the site` };
+  if (isRateLimited({ statusCode, text, title })) return { blocked: true, rateLimited: true, reason: statusCode === 429 ? 'HTTP 429 from the site (too many requests)' : statusCode >= 600 ? `HTTP ${statusCode} from the site (throttling)` : 'the site says too many requests' };
+  if (statusCode === 401 || statusCode === 403 || statusCode === 451) return { blocked: true, reason: `HTTP ${statusCode} from the site` };
   const probe = `${title}\n${text.slice(0, 4000)}`;
   if (BLOCK_RE.test(probe) && text.length < 3500) return { blocked: true, reason: `bot-protection or captcha page ("${(probe.match(BLOCK_RE) || [''])[0]}")` };
   if (statusCode >= 500 && text.length < 500) return { blocked: true, reason: `HTTP ${statusCode} with an empty body` };
   return { blocked: false };
 }
+/** The one human line for a rate-limited site (log, capture error, give-up reason). */
+export const RATE_LIMIT_LINE = (host) => `${host} is limiting automated visits right now — skipped this time, a later run will try again`;
 
 /** Browser-side script that clicks a cookie/consent accept button if one is visible. Returns what it clicked. */
 export const CONSENT_JS = `(() => {

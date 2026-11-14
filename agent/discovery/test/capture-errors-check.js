@@ -7,7 +7,10 @@
 //  - SPEED: a site whose home page never answers costs one navigation limit (25 s), not minutes: the whole capture run stays under 45 s
 //    (sites run in parallel); a site that answers its home page but hangs on every later page is dropped after 2 hangs;
 //  - action links (?add_to_wishlist=, ?add-to-cart=) on the home page are never requested;
-//  - log reasons carry no raw provider text, the raw text is in data.debug.
+//  - log reasons carry no raw provider text, the raw text is in data.debug;
+//  - RATE LIMITS (run 3, port 4629): a shop answering HTTP 429 is "limiting automated visits right now", not blocking us: capture status
+//    failed (never blocked), one human log line, nothing cached (no browser cache entry for a 429), counted toward the 2-failure give-up but
+//    said as rate limiting; when the shop stops limiting, the very next run (same cache) captures the pages.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -118,6 +121,76 @@ try {
   check(slowHits.filter((u) => u.startsWith('4628/') && u !== '4628/').length === 2, `slowmid: exactly 2 inner pages were tried (${slowHits.filter((u) => u !== '4628/').join(' ')})`);
   check(secs2 < 20, `slowmid: ${secs2.toFixed(1)} s (2 pages x 2 s limit, not 25 s each)`);
   delete process.env.DISCOVERY_NAV_TIMEOUT_MS;
+
+  // ---- run 3: a shop that answers HTTP 429 ("too many requests") on its inner pages, then calms down ----
+  const limiter = { on: true, hits: [] };
+  const limit = http.createServer((req, res) => {
+    limiter.hits.push(req.url);
+    if (req.url === '/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      return res.end(`<!doctype html><html lang="ro"><head><title>Limit Shop</title></head><body><header><a href="/">Limit</a> <a href="/c/alergare">Alergare</a> <a href="/cos">Coș</a></header><main style="min-height:900px"><h1>Echipament alergare</h1>
+        <a href="/magazin/alergare/pantofi/pantofi-limit-a/">Pantofi A</a> 199 lei <a href="/magazin/alergare/pantofi/pantofi-limit-b/">Pantofi B</a> 249 lei</main></body></html>`);
+    }
+    if (limiter.on && req.url !== '/favicon.ico') { res.writeHead(429, { 'retry-after': '30', 'content-type': 'text/plain' }); return res.end('Too Many Requests'); }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="ro"><head><title>Pagina ${req.url}</title></head><body><header><a href="/">Limit</a></header><main style="min-height:900px"><h1>${req.url}</h1><p>Pantofi trail 199 lei</p></main></body></html>`);
+  });
+  await new Promise((r) => limit.listen(4629, '127.0.0.1', r));
+  try {
+    const dir3 = path.join(TMP, 'errors3');
+    fs.mkdirSync(dir3, { recursive: true });
+    const setup3 = (d) => {
+      writeJson(d, 'brief.json', { run_id: path.basename(d), shop_url: 'http://127.0.0.1:4626', country: 'RO', language: 'ro', category: 'echipament alergare', price_positioning: 'mid', known_competitors: ['http://127.0.0.1:4629'], options: { persona_count: 20, max_revise_rounds: 1 }, created_at: now() });
+      writeJson(d, 'competitors.json', { generated_at: now(), source: 'user', sites: [site('limiter', 4629)] });
+      writeJson(d, 'approvals.json', { competitors: { approved: true, by: 'capture-errors-check (plays the user)', at: now(), items: ['limiter'] } });
+    };
+    setup3(dir3);
+    const logs3 = [];
+    const r3 = await capture(dir3, { log: (e) => logs3.push(e) });
+    console.log(`\nrun 3 (inner pages answer 429): pages ${JSON.stringify(r3.pages.limiter)}  requests: ${limiter.hits.join(' ')}`);
+    for (const e of logs3.filter((x) => x.data?.site === 'limiter' || /limiter/.test(x.reason))) console.log(`  [${e.level || 'info'}] ${e.decision}: ${e.reason}`);
+    const cat = readJson(dir3, 'captures/limiter/category.json');
+    const prod = readJson(dir3, 'captures/limiter/product.json');
+    const cart3 = readJson(dir3, 'captures/limiter/cart.json');
+    console.log(`  category: ${cat.status} — ${cat.error}\n    debug: ${cat.debug}\n  cart: ${cart3.status} — ${cart3.error}`);
+    check(cat.status === 'failed' && /127\.0\.0\.1:4629 is limiting automated visits right now — skipped this time, a later run will try again\.$/.test(cat.error), 'category: failed (not "blocked") and said as rate limiting, with the host and "a later run will try again"');
+    check(prod.status === 'failed' && prod.error === cat.error, 'product: the same sentence');
+    check(typeof cat.debug === 'string' && /slow down|429/.test(cat.debug), 'category: raw text in the top-level debug');
+    const gave = logs3.find((e) => e.decision === 'site_given_up' && e.data?.site === 'limiter');
+    check(Boolean(gave) && /is limiting automated visits right now — skipped this time, a later run will try again\.$/.test(gave.reason) && gave.data.rate_limited >= 2, 'two 429 pages: the give-up is logged as rate limiting (counted, with its reason), not as a block');
+    check(/^Not tried: .* is limiting automated visits right now/.test(cart3.error) && cart3.status === 'failed', 'the cart is skipped with the same reason');
+    const cacheBrowser = path.join(process.env.CACHE_DIR, 'browser');
+    const cached429 = fs.existsSync(cacheBrowser) ? fs.readdirSync(cacheBrowser).map((f) => JSON.parse(fs.readFileSync(path.join(cacheBrowser, f), 'utf8'))).filter((e) => e.value?.statusCode === 429 || /429/.test(e.value?.error || '')) : [];
+    check(cached429.length === 0, `no HTTP 429 outcome was cached (browser cache entries with 429: ${cached429.length})`);
+    check(logs3.filter((e) => e.step === 'capture').every((e) => !/blocked|bot protection/i.test(e.reason) || !/limiter/.test(e.reason)), 'nothing about limiter is logged as blocked / bot protection');
+    // The shop calms down: the next run (same cache) retries and captures the pages, because nothing was remembered.
+    limiter.on = false;
+    const dir3b = path.join(TMP, 'errors3b');
+    fs.mkdirSync(dir3b, { recursive: true });
+    setup3(dir3b);
+    const r3b = await capture(dir3b, { log: () => {} });
+    console.log(`  later run: pages ${JSON.stringify(r3b.pages.limiter)}`);
+    check(readJson(dir3b, 'captures/limiter/category.json').status === 'ok' && readJson(dir3b, 'captures/limiter/product.json').status === 'ok', 'a later run captures the pages that answered 429 before (nothing cached)');
+    // A home page that answers 429: skipped with the one human line, status failed.
+    limiter.on = true;
+    const limitHome = http.createServer((req, res) => { res.writeHead(429, { 'content-type': 'text/plain' }); res.end('Too Many Requests'); });
+    await new Promise((r) => limitHome.listen(4630, '127.0.0.1', r));
+    try {
+      const dir4 = path.join(TMP, 'errors4');
+      fs.mkdirSync(dir4, { recursive: true });
+      writeJson(dir4, 'brief.json', { run_id: 'errors4', shop_url: 'http://127.0.0.1:4626', country: 'RO', language: 'ro', category: 'echipament alergare', price_positioning: 'mid', known_competitors: ['http://127.0.0.1:4630'], options: { persona_count: 20, max_revise_rounds: 1 }, created_at: now() });
+      writeJson(dir4, 'competitors.json', { generated_at: now(), source: 'user', sites: [site('limithome', 4630)] });
+      writeJson(dir4, 'approvals.json', { competitors: { approved: true, by: 'capture-errors-check (plays the user)', at: now(), items: ['limithome'] } });
+      const logs4 = [];
+      const r4 = await capture(dir4, { log: (e) => logs4.push(e) });
+      const h = readJson(dir4, 'captures/limithome/home.json');
+      console.log(`  429 home: ${h.status} — ${h.error}`);
+      for (const e of logs4.filter((x) => x.data?.site === 'limithome')) console.log(`  [${e.level || 'info'}] ${e.decision}: ${e.reason}`);
+      check(h.status === 'failed' && /is limiting automated visits right now/.test(h.error) && r4.sites.includes('limithome'), 'home 429: failed + one human sentence');
+      check(logs4.some((e) => e.decision === 'skip_rate_limited_site' && /127\.0\.0\.1:4630 is limiting automated visits right now — skipped this time, a later run will try again/.test(e.reason)), 'home 429: the log line says the site is limiting automated visits and a later run will try again');
+      check(readJson(dir4, 'captures/limithome/category.json').error.startsWith('Not tried: 127.0.0.1:4630 is limiting'), 'home 429: the other pages carry the same short reason');
+    } finally { limitHome.closeAllConnections?.(); limitHome.close(); }
+  } finally { limit.closeAllConnections?.(); limit.close(); }
 } finally {
   flaky.close();
   for (const srv of [slowHome, slowMid]) { srv.closeAllConnections?.(); srv.close(); }
