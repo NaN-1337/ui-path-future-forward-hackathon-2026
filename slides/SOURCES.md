@@ -16,7 +16,7 @@ The slides do not show sources. They are kept here for questions.
 
 ## Slide 02, Ce e un test A/B
 
-A generated example on our demo shop; +12% is illustrative. Details in `slides/shots/ab/SOURCES.md`.
+**+12%, peste 100 mil. $ pe an, 6 luni în backlog.** Microsoft Bing ad-title test, 2012 (Kohavi and Thomke, HBR 2017). The ad drawn on the slide is our illustration. Details in `slides/shots/ab/SOURCES.md`.
 
 ## For questions: what is missing on the market
 
