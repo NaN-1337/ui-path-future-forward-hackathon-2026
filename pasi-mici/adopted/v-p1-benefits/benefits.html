@@ -1,0 +1,32 @@
+<section data-pattern="p1" class="p1-benefits" aria-label="Livrare, retur și plată">
+  <ul class="p1-list">
+    <li class="p1-item">
+      <svg class="p1-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h11v10H2z"/><path d="M13 9h4l4 4v3h-8"/><circle cx="6.5" cy="17.5" r="1.75"/><circle cx="17" cy="17.5" r="1.75"/></svg>
+      <div class="p1-text">
+        <p class="p1-label">Livrare prin curier</p>
+        <p class="p1-fact">În {{shop.delivery_days}}, cu {{shop.shipping_cost}} {{shop.currency}}</p>
+      </div>
+    </li>
+    <li class="p1-item">
+      <svg class="p1-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5"/><path d="M12 12v9"/></svg>
+      <div class="p1-text">
+        <p class="p1-label">Transport gratuit</p>
+        <p class="p1-fact">La comenzile de peste {{shop.free_shipping_threshold}} {{shop.currency}}</p>
+      </div>
+    </li>
+    <li class="p1-item">
+      <svg class="p1-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+      <div class="p1-text">
+        <p class="p1-label">Retur gratuit</p>
+        <p class="p1-fact">Ai {{shop.return_days}} de zile să te răzgândești</p>
+      </div>
+    </li>
+    <li class="p1-item">
+      <svg class="p1-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg>
+      <div class="p1-text">
+        <p class="p1-label">Plătești cum preferi</p>
+        <p class="p1-fact">{{shop.payment_methods.0}} sau {{shop.payment_methods.1}}</p>
+      </div>
+    </li>
+  </ul>
+</section>

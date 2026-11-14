@@ -1,0 +1,15 @@
+{
+  "id": "v-p1-benefits",
+  "pattern_id": "p1",
+  "title": "Livrare, retur și plată",
+  "slots": {
+    "global.header_after": "benefits.html"
+  },
+  "css": "style.css",
+  "pattern_type": "benefits",
+  "adopted_from": {
+    "run_id": "pasi-mici-2ezj",
+    "variant_id": "v-p1-benefits",
+    "at": "2026-11-14T14:21:20.796Z"
+  }
+}
