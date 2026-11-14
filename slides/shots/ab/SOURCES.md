@@ -1,9 +1,9 @@
 # A/B test example on slide 2C
 
-Third-party screenshots. The slide does not show the source; it is kept here for questions. Cropped to the top of the page.
+`poteca-a.jpg`, `poteca-b.jpg`: our own demo shop (`shop/`), product page `/p/terra-trail`, cropped to the product column.
 
-- `mucoff-a.jpg`, `mucoff-b.jpg`: VWO (now Wingify) success story, "Muc-Off Increased Sales By 106%", published 6 Nov 2014: https://wingify.com/blog/slimming-down-content-on-category-page-increased-sales-by-106-26-case-study/
-  - Claim: sales +106.26%, product views +43.78%, after showing products above the fold.
-  - No test duration, traffic or confidence is given on the page.
+- A is the page as it is.
+- B adds a box under the add-to-cart button: free shipping over 350 RON, delivery in 2–4 working days, returns within 30 days. All three come from `shop/data/facts.json`. The box was injected in the browser for the screenshot only; the shop code is unchanged.
+- **+12% adăugări în coș is illustrative, not measured.** The slide says so ("Exemplu ilustrativ, pe magazinul nostru demo"). Say this if asked.
 
-It is a vendor case study (the testing tool's own marketing), not independent research.
+Why not a real case: the public examples we found are all vendor case studies (the testing tool's own marketing), with no traffic, duration or confidence given. The earlier Muc-Off example (VWO/Wingify, 2014) was dropped for that reason, and its screenshots were removed from the deck.

@@ -62,11 +62,11 @@
 <section class="item" data-tag="<b>02</b> · Ce e un test A/B">
 <div class="frame"><div class="slide" style="padding-top:88px">
   <style>
-    .ab { display:grid; grid-template-columns:640px 640px 1fr; gap:32px; margin-top:52px; align-items:start; }
-    .ab .shot { height:582px; }
-    /* the unchanged top of each page dims, so the part that changed stays lit */
+    .ab { display:grid; grid-template-columns:640px 640px 1fr; gap:32px; margin-top:44px; align-items:start; }
+    .ab .shot { height:672px; }
+    /* the unchanged parts of each page dim, so the part that changed stays lit */
     .ab .dim { position:absolute; left:0; right:0; top:0; background:rgba(14,46,68,.66); }
-    .ab .shot__note { font-size:22px; padding:8px 14px; }
+    .ab .shot__note { font-size:22px; padding:8px 14px; top:0; bottom:auto; border-top:0; border-bottom:1px solid var(--line); }
     .ab .shot__note b { color:var(--ink); }
     .ab__res { align-self:center; padding-left:16px; border-top:1px solid var(--line); padding-top:24px; }
     .ab__res .dp__n { font-size:96px; display:block; }
@@ -74,12 +74,13 @@
   <h1 class="h1" style="max-width:none">Care variantă de site aduce mai multe vânzări?</h1>
   <p class="lede" style="max-width:none">Jumătate din vizitatori văd A, jumătate văd B. Rămâne varianta care vinde mai mult.</p>
   <div class="ab">
-    <div class="shot"><img src="shots/ab/mucoff-a.jpg" alt="Pagina originală Muc-Off, cu un meniu de categorii sub banner"><i class="dim anim" data-k="fade" style="height:62.9%;--d:1700ms"></i><span class="shot__note"><b>A</b> · meniu cu categorii</span></div>
-    <div class="shot shot--b"><img src="shots/ab/mucoff-b.jpg" alt="Varianta cu produsele direct sub banner"><i class="dim anim" data-k="fade" style="height:56.9%;--d:1700ms"></i><span class="shot__note"><b>B</b> · catalog produse</span></div>
+    <div class="shot"><img src="shots/ab/poteca-a.jpg" alt="Pagina de produs Poteca, fără detalii de livrare lângă buton"><i class="dim anim" data-k="fade" style="height:76%;--d:1700ms"></i><span class="shot__note"><b>A</b> · doar butonul</span></div>
+    <div class="shot shot--b"><img src="shots/ab/poteca-b.jpg" alt="Aceeași pagină, cu transport, livrare și retur sub butonul de coș"><i class="dim anim" data-k="fade" style="height:76%;--d:1700ms"></i><span class="shot__note"><b>B</b> · livrare și retur la vedere</span></div>
     <div class="ab__res">
-      <span class="dp__n testing">+106%</span>
-      <span class="h3" style="display:block;margin-top:12px">vânzări cu B</span>
-      <p class="small muted" style="margin:20px 0 0">Produse direct sub banner, nu un meniu. Lumea venise să cumpere, nu să navigheze.</p>
+      <span class="dp__n testing">+12%</span>
+      <span class="h3" style="display:block;margin-top:12px">adăugări în coș cu B</span>
+      <p class="small muted" style="margin:20px 0 0">Transportul și returul, chiar lângă buton. Clientul nu mai caută, doar cumpără.</p>
+      <p class="small muted" style="margin:16px 0 0;font-size:18px">Exemplu ilustrativ, pe magazinul nostru demo.</p>
     </div>
   </div>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>02</span></div>
