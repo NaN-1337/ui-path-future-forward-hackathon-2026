@@ -120,6 +120,94 @@
               "description": "How many category/product pages per site (default 1)"
             }
           }
+        },
+        "guards": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Filters while a run goes (scheduled runs; manual runs only when the owner opts in). Absent = no filters.",
+          "properties": {
+            "max_spend_usd": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100,
+              "description": "The console stops the run (stop.json, by: scheduler) once its LLM spend exceeds this"
+            },
+            "min_idea_score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Pattern score (0-1) an idea needs to count as worth testing"
+            },
+            "min_new_ideas": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10,
+              "description": "After patterns: fewer ideas scoring >= min_idea_score that the history book has not settled (adopted, won, lost, dropped) ends the run as nothing_new, before the patterns approval; 0 = off"
+            }
+          }
+        },
+        "autopilot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "set_by",
+            "set_at"
+          ],
+          "description": "Scheduled runs only: the owner's standing approval (\"Run on its own\"). The console (never the runner or a stage) approves competitors, patterns and go-live when each gate's checks pass, writing approvals with by \"auto-rule\"; the winner only with auto_adopt_winner. A failed check leaves the gate to the owner.",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "set_by": {
+              "type": "string",
+              "description": "Who set the shop to run on its own"
+            },
+            "set_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "max_ideas": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4,
+              "description": "Patterns: how many top ideas to build (default 3)"
+            },
+            "min_idea_score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Patterns: the score (0-1) an idea needs (default 0.5)"
+            },
+            "auto_adopt_winner": {
+              "type": "boolean",
+              "description": "\"Automatically make a clear winner permanent\" (default false): only then is the winner gate automatic"
+            },
+            "winner_set_by": {
+              "type": "string"
+            },
+            "winner_set_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "min_confidence": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 0.9999,
+              "description": "Winner: probability (live visitors only) that the variant beats the current shop (default 0.95)"
+            },
+            "min_visitors_per_version": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Winner: visitors every live version needs (default 1000)"
+            },
+            "max_live_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "description": "Winner (auto_adopt_winner only): after this many days without a clear winner, end keeping the current shop (default 14)"
+            }
+          }
         }
       }
     },
@@ -130,6 +218,18 @@
     "shop_id": {
       "type": "string",
       "description": "Test shop id from shops/registry.json; if absent the shop is matched by shop_url (default poteca)"
+    },
+    "trigger": {
+      "enum": [
+        "manual",
+        "scheduled"
+      ],
+      "description": "Who started the run: the owner (manual, the default for briefs without it) or the console's scheduler (scheduled)"
+    },
+    "schedule": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Scheduled runs only: the schedule that started it, in words (e.g. \"Weekly on Monday at 09:00\")"
     }
   }
 }

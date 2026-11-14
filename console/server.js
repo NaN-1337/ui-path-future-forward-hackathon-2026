@@ -30,6 +30,10 @@ import { shopsPage } from './lib/shops-page.js';
 import { thumbnail, staleThumbnail, closeThumbs, PLACEHOLDER_SVG } from './lib/thumbs.js';
 import { historyPage } from './lib/history-view.js';
 import { publicConnections, connectVercel, disconnectVercel, listVercelProjects, ConnectionError } from './lib/connections.js';
+import { resolveShop, connectShop, saveSettings, saveSchedule, saveGuards, saveAutopilot, resumeSchedule, startShopRun, runsOfShop, busyReason, monthSpend, runCostEstimate, lastAdoptedAt, preCheck } from './lib/shop-profiles.js';
+import { createScheduler, schedulerMode } from './lib/scheduler.js';
+import { overviewData } from './lib/overview-data.js';
+import { writeRunAutopilot } from './lib/autopilot.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.CONSOLE_PORT || 3100);
@@ -64,7 +68,7 @@ async function liveResults(runId) {
   };
 }
 
-export function createApp() {
+export function createApp({ scheduler = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.urlencoded({ extended: true }));
@@ -85,8 +89,10 @@ export function createApp() {
     res.status(notFound ? 404 : 200).send(renderShell({ shopUrl: SHOP_URL, publicShopUrl: PUBLIC_SHOP_URL }));
   };
   app.get('/', page);
-  // The earlier layout is back: the Overview (/) holds the new-run form; old /new and /shops links redirect there.
-  app.get(['/new', '/shops'], (req, res) => res.redirect(302, `/${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`));
+  // Runs start from a shop now: the old /new link opens Shops (its ?shop= / ?url= still prefill or open the shop).
+  app.get('/new', (req, res) => res.redirect(302, `/shops${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`));
+  app.get('/shops', page);
+  app.get('/shops/:shopId', (req, res) => (SHOP_ID.test(req.params.shopId) ? page(req, res) : res.status(404).send(renderShell({ shopUrl: SHOP_URL, publicShopUrl: PUBLIC_SHOP_URL }))));
   app.get('/runs', page);
   app.get('/how', page);
   app.get('/history', page);
@@ -107,6 +113,17 @@ export function createApp() {
     });
   });
 
+  // The Overview dashboard: live tests with visitors and leader, the next scheduled runs, AI spend.
+  app.get('/api/overview', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      res.json(await overviewData());
+    } catch (err) {
+      res.status(500).json({ error: `Could not build the overview: ${err.message}` });
+    }
+  });
+
+  // Backwards compatible: any brief fields in, always recorded as a manual run (trigger is never read from the body).
   app.post('/api/runs', (req, res) => {
     try {
       const { runId, spawned } = createNewRun(req.body || {});
@@ -158,6 +175,17 @@ export function createApp() {
     } catch (e) { res.status(400).json({ error: e.message }); }
   });
 
+  // Take over a scheduled run from autopilot: every next gate waits for the owner (runs/<id>/autopilot.json).
+  app.post('/api/runs/:id/autopilot', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!req.is('application/json')) return res.status(415).json({ error: 'Send JSON.' });
+    if (!runExists(req.params.id)) return res.status(404).json({ error: 'Run not found' });
+    if (req.body?.enabled !== false) return res.status(400).json({ error: 'Only taking over is possible: send { "enabled": false }.' });
+    const by = String(req.body?.by || 'owner').trim().slice(0, 60) || 'owner';
+    writeRunAutopilot(req.params.id, { took_over: { by, at: new Date().toISOString() }, waiting: null });
+    res.json({ ok: true, state: getRunState(req.params.id, { fresh: true }) });
+  });
+
   app.post('/api/runs/:id/resume', (req, res) => {
     const brief = readJson(runDir(req.params.id), 'brief.json', null);
     if (!brief) return res.status(404).json({ error: 'Run not found' });
@@ -193,6 +221,131 @@ export function createApp() {
     res.set('Cache-Control', 'no-store');
     res.json({ shops: await detectShops({ fresh: req.query.fresh === '1' }) });
   });
+  // ---------- shop profiles: connect, run settings, schedule, start a run now (state/shops/<id>.json) ----------
+  const jsonBody = (req, res, next) => (req.is('application/json') ? next() : res.status(415).json({ error: 'Send JSON.' }));
+  const shopErr = (res, err) => res.status(err.status || 400).json({ error: err.message });
+  /** One shop: details, settings, schedule, triggers, its runs and what a run usually costs. */
+  const shopDetail = (id) => {
+    const runs = listAllRuns();
+    const shop = resolveShop(id, { runs });
+    if (!shop) return null;
+    const mine = runsOfShop(id, runs);
+    const priced = mine.filter((r) => ['done', 'stopped'].includes(r.status) && r.cost > 0);
+    const busy = busyReason(id, runs);
+    const now = new Date();
+    const won = lastAdoptedAt(id);
+    const est = runCostEstimate(shop, runs);
+    return {
+      shop,
+      // The numbers behind the thresholds: this month's spend, one run's cost, the last winner, and what a scheduled
+      // run would meet if it were due right now.
+      guard_state: {
+        month_spend: Math.round(monthSpend(id, runs, now) * 10000) / 10000,
+        run_estimate: { usd: Math.round(est.usd * 10000) / 10000, basis: est.basis, runs: est.runs },
+        last_adopted_at: won ? won.toISOString() : null,
+        cooldown_until: won && shop.guards.cooldown_days > 0 ? new Date(won.getTime() + shop.guards.cooldown_days * 86400000).toISOString() : null,
+        would_skip: shop.schedule.every === 'off' ? null : preCheck(shop, runs, { now }),
+      },
+      runs: mine.slice(0, 20).map((r) => ({ run_id: r.run_id, created_at: r.brief.created_at, status: r.status, pendingGate: r.pendingGate, stage: r.stage, cost: r.cost, trigger: r.trigger, schedule: r.brief.schedule || null, lucky: r.lucky, persona_count: r.brief.options?.persona_count ?? 20, error: r.error })),
+      run_count: mine.length,
+      cost: { average: priced.length ? Math.round((priced.reduce((s, r) => s + r.cost, 0) / priced.length) * 10000) / 10000 : null, runs: priced.length },
+      busy: busy?.reason || null,
+      busy_run: busy?.run_id || null,
+      scheduler: schedulerMode(),
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+    };
+  };
+  app.post('/api/shops/connect', jsonBody, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const r = connectShop(req.body || {});
+      res.status(r.existing ? 200 : 201).json({ ok: true, ...r, ...shopDetail(r.id) });
+    } catch (err) {
+      shopErr(res, err);
+    }
+  });
+  app.get('/api/shops/:id', (req, res, next) => {
+    if (req.params.id === 'detect') return next();
+    res.set('Cache-Control', 'no-store');
+    const d = SHOP_ID.test(req.params.id) ? shopDetail(req.params.id) : null;
+    if (!d) return res.status(404).json({ error: 'Unknown shop' });
+    res.json(d);
+  });
+  app.put('/api/shops/:id/settings', jsonBody, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!SHOP_ID.test(req.params.id)) return res.status(404).json({ error: 'Unknown shop' });
+    try {
+      saveSettings(req.params.id, req.body || {}, { runs: listAllRuns() });
+      res.json({ ok: true, ...shopDetail(req.params.id) });
+    } catch (err) {
+      shopErr(res, err);
+    }
+  });
+  app.put('/api/shops/:id/schedule', jsonBody, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!SHOP_ID.test(req.params.id)) return res.status(404).json({ error: 'Unknown shop' });
+    try {
+      saveSchedule(req.params.id, req.body || {}, { runs: listAllRuns() });
+      res.json({ ok: true, ...shopDetail(req.params.id) });
+    } catch (err) {
+      shopErr(res, err);
+    }
+  });
+  // Thresholds of scheduled runs (budget, cool-down, spending limit, idea quality).
+  app.put('/api/shops/:id/guards', jsonBody, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!SHOP_ID.test(req.params.id)) return res.status(404).json({ error: 'Unknown shop' });
+    try {
+      saveGuards(req.params.id, req.body || {}, { runs: listAllRuns() });
+      res.json({ ok: true, ...shopDetail(req.params.id) });
+    } catch (err) {
+      shopErr(res, err);
+    }
+  });
+  // Autopilot of scheduled runs ("Run on its own" / "Ask me at every step") and "Automatically make a clear winner permanent".
+  app.put('/api/shops/:id/autopilot', jsonBody, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!SHOP_ID.test(req.params.id)) return res.status(404).json({ error: 'Unknown shop' });
+    try {
+      saveAutopilot(req.params.id, req.body || {}, { runs: listAllRuns() });
+      res.json({ ok: true, ...shopDetail(req.params.id) });
+    } catch (err) {
+      shopErr(res, err);
+    }
+  });
+  // Resume a schedule the scheduler paused (the runs that paused it are acknowledged).
+  app.post('/api/shops/:id/schedule/resume', jsonBody, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!SHOP_ID.test(req.params.id)) return res.status(404).json({ error: 'Unknown shop' });
+    try {
+      resumeSchedule(req.params.id, { runs: listAllRuns() });
+      res.json({ ok: true, ...shopDetail(req.params.id) });
+    } catch (err) {
+      shopErr(res, err);
+    }
+  });
+  // "Start a run now": a manual run from the shop's saved settings.
+  app.post('/api/shops/:id/runs', jsonBody, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!SHOP_ID.test(req.params.id)) return res.status(404).json({ error: 'Unknown shop' });
+    try {
+      const r = startShopRun(req.params.id, { trigger: 'manual', runs: listAllRuns() });
+      res.status(201).json({ run_id: r.run_id, runner: r.runner });
+    } catch (err) {
+      shopErr(res, err);
+    }
+  });
+  // Tests only (SCHEDULER=manual): one scheduler tick at a fake time. Never registered on a normal console.
+  if (scheduler && schedulerMode() === 'manual') {
+    app.post('/api/scheduler/tick', jsonBody, async (req, res) => {
+      const at = req.body?.now ? new Date(req.body.now) : new Date();
+      if (Number.isNaN(at.getTime())) return res.status(400).json({ error: 'now must be a date' });
+      res.set('Cache-Control', 'no-store');
+      const done = scheduler.tick(at);
+      res.json({ ok: true, done: [...done, ...(await scheduler.autopilotTick(at))] });
+    });
+  }
+
   // Live thumbnail of a shop's home page, cached 10 minutes on disk. A placeholder when it cannot be taken.
   app.get('/api/shops/:id/thumb', async (req, res) => {
     const shop = SHOP_ID.test(req.params.id) ? listShops().find((s) => s.id === req.params.id) : null;
@@ -314,14 +467,19 @@ export function createApp() {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  const app = createApp();
+  // Scheduled runs live in this process (console/lib/scheduler.js). SCHEDULER=off: none; manual: tests tick it.
+  const mode = schedulerMode();
+  const scheduler = mode === 'off' ? null : createScheduler();
+  const app = createApp({ scheduler });
   const server = app.listen(PORT, () => {
-    console.log(`Console listening on http://localhost:${PORT}`);
+    console.log(`Console listening on http://localhost:${PORT} (scheduler ${mode})`);
+    if (mode === 'on') scheduler.start();
   });
   // Exit promptly on stop: close the thumbnail browser first (at most 2 s), then leave.
   for (const sig of ['SIGTERM', 'SIGINT']) {
     process.once(sig, () => {
       setTimeout(() => process.exit(0), 2000).unref();
+      scheduler?.stop();
       server.close();
       closeThumbs().finally(() => process.exit(0));
     });

@@ -43,7 +43,7 @@ export async function runCheck({ repo, app, consoleUrl, shops, traffic }) {
     const page = await (await browser.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${consoleUrl}/`, { waitUntil: 'networkidle' });
+    await page.goto(`${consoleUrl}/shops`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => /Poteca/.test(document.body.innerText) && /Lumina/.test(document.body.innerText), null, { timeout: 20000 });
     await sleep(800);
     await shoot(page, 'console-shops.png', false);

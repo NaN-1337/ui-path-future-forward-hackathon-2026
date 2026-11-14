@@ -1,6 +1,8 @@
 /* pages/live.css | owner: page: Live test (js/views/live.js.)
    Classes owned here: .live-top, .live-summary, .live-updated, .qr-card, .live-arms__head, .arms, .arm (+ __foot, __more, __note, __pickarea, __state, __nametext: folded live cards), .ci, .tag, .noise, .panel, .ev.
-   Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
+   Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md.
+   .live-auto (the automatic winner rule's line in the summary card).
+   */
 /* ---------- live ---------- */
 .live-top {
   display: grid;
@@ -285,4 +287,9 @@
 }
 .arm__pickarea {
   flex: 1;
+}
+
+/* the automatic winner rule: one line under the noise note */
+.live-auto {
+  margin: var(--space-2) 0 0;
 }

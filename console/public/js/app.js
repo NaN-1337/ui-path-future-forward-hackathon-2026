@@ -3,11 +3,12 @@ import { FEATURES } from './features.js';
 import { morphInto, esc } from './dom.js';
 import './dropdown.js';
 import { ICONS, statusIcon, duration, GATE_COPY } from './ui.js';
-import { renderOverview, renderRunsPage, OPTIONS_ERROR } from './views/overview.js';
+import { renderOverview, renderRunsPage } from './views/overview.js';
+import { renderShops, renderShop, settingsForm, scheduleForm, guardForm, autopilotForm, CONNECT_DEFAULT, serverShopFor, guessLocale } from './views/shops.js';
 import { renderHistory } from './views/history.js';
 import { renderConnections } from './views/connections.js';
 import { rebalance, addArm, removeArm, evenSplit } from './split.js';
-import { shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX, competitorsValue, COMPETITORS_MIN, COMPETITORS_MAX } from './estimate.js';
+import { shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX } from './estimate.js';
 import { renderSidebar, renderTopbar, renderRunPage, defaultView, RUN_VIEWS, isPhone } from './views/run.js';
 import { renderPanel, defaultForm } from './views/approvals.js';
 import { feedEntries, logExport } from './views/feed.js';
@@ -53,7 +54,9 @@ const S = {
   votes: {},
   results: null,
   code: {},
-  shops: null,
+  shops: null, // the Shops page: registry shops + connected sites, each with its schedule (/api/shops)
+  shop: {}, // shop id -> its page (/api/shops/<id>): settings, schedule, triggers, runs, cost; null = unknown shop
+  overview: null, // the Overview dashboard's server numbers (/api/overview)
   detect: null,
   connections: null,
   vercel: null,
@@ -74,13 +77,16 @@ const S = {
     codeFile: {},
     refreshing: false,
     by: remembered('splitpath.by', 'owner'),
-    newRun: { shop_url: '', shop_id: '', category: '', country: 'RO', language: 'ro', price_positioning: 'mid', persona_count: 20, known_competitors: '', run_id: '', max_competitors: 5, competitors_abroad: true, capture_pages: ['home', 'category', 'product', 'cart'], capture_category: 1, capture_product: 1 },
+    connect: { ...CONNECT_DEFAULT }, // "Connect your shop" stepper on /shops
+    shopForm: {}, // shop id -> run settings being edited ({ persona_count, lucky, known_competitors, competitors_abroad, dirty })
+    schedForm: {}, // shop id -> schedule being edited ({ every, weekday, day, time, dirty })
+    apForm: {}, // shop id -> autopilot of scheduled runs being edited (on/off, the winner toggle, its numbers)
+    guardForm: {}, // shop id -> thresholds of scheduled runs being edited (budget, cool-down, spend limit, idea quality)
+    shopBusy: {}, // shop id -> 'settings' | 'schedule' | 'guards' | 'resume' | 'start' while that request is in flight
+    shopError: {}, // shop id -> { settings, schedule, guards, start } error sentences
+    runsFilter: 'all', // Runs page: all | manual | scheduled
     vercel: { token: '', team: '', busy: false, error: '' },
     historyShop: remembered('splitpath.historyShop', '') || null,
-    newRunError: '',
-    creating: false,
-    briefOpen: false,
-    optionsOpen: false,
     addingBack: null,
     feedFollow: true,
     feedSeen: {},
@@ -115,11 +121,18 @@ function parseRoute() {
   const p = location.pathname.replace(/\/+$/, '') || '/';
   const q = new URLSearchParams(location.search);
   if (p === '/runs') return { name: 'runs' };
-  // The earlier layout is back: /new and /shops are the Overview (old links keep working, the address becomes /).
+  // Runs start from a shop: old /new links open Shops; /new?shop=<id> (or /shops?shop=<id>) opens that shop's page.
   if (p === '/new' || p === '/shops') {
-    history.replaceState(null, '', `/${location.search}`);
-    return { name: 'overview' };
+    const shop = q.get('shop');
+    if (shop && SHOP_ID.test(shop)) {
+      history.replaceState(null, '', `/shops/${encodeURIComponent(shop)}`);
+      return { name: 'shop', shopId: shop };
+    }
+    if (p === '/new') history.replaceState(null, '', `/shops${location.search}`);
+    return { name: 'shops' };
   }
+  const sm = p.match(/^\/shops\/([^/]+)$/);
+  if (sm && SHOP_ID.test(decodeURIComponent(sm[1]))) return { name: 'shop', shopId: decodeURIComponent(sm[1]) };
   if (p === '/connections') return FEATURES.vercel ? { name: 'connections' } : { name: 'overview' };
   if (p === '/history') {
     const shop = q.get('shop');
@@ -188,19 +201,21 @@ function onRoute() {
     S.ui.pendingApproveParam = q.get('approve') || null;
     S.view = S.route.view || (S.run ? defaultView(S.run) : null);
     loadRun();
+    ensureLabData(); // moving to the Lab of a run already loaded: its shopper panel starts loading right away
   } else {
     S.ui.panel = null;
   }
   if (S.route.name === 'overview') {
-    // /?shop=<id> or /?url=<address> (old /new links, Vercel, an external site) prefill the form.
-    loadRuns();
-    const shop = q.get('shop');
-    const url = q.get('url');
-    if (shop && SHOP_ID.test(shop)) S.ui.pendingPick = shop;
-    if (url && /^https?:\/\//i.test(url)) pickUrl(url);
-    loadDetect();
-    loadConnections();
+    loadOverview();
+    loadShops(); // the server's time zone for "next scheduled run"
   }
+  if (S.route.name === 'shops') {
+    // /shops?url=<address> (Connections, an old /new?url= link) starts the stepper with that address.
+    const url = q.get('url');
+    if (url && /^https?:\/\//i.test(url) && S.ui.connect.shop_url !== url) S.ui.connect = { ...CONNECT_DEFAULT, shop_url: url };
+    loadShops();
+  }
+  if (S.route.name === 'shop') loadShop(S.route.shopId);
   if (S.route.name === 'connections') {
     loadConnections();
     loadDetect();
@@ -256,12 +271,25 @@ const loadDetect = () =>
   getJson('detect', '/api/shops/detect', (d, res) => {
     if (!res.ok) return;
     S.detect = d;
-    if (S.ui.pendingPick) {
-      const id = S.ui.pendingPick;
-      S.ui.pendingPick = null;
-      pickShop(id);
-    }
   });
+const loadShops = () => getJson('shops', '/api/shops', (d, res) => res.ok && (S.shops = d));
+const loadOverview = () => getJson('overview', '/api/overview', (d, res) => res.ok && (S.overview = d));
+/** A shop's page. Forms follow the saved values until the owner edits them (then they keep the edit). */
+const loadShop = (id) =>
+  getJson(`shop-${id}`, `/api/shops/${encodeURIComponent(id)}`, (d, res) => {
+    if (res.status === 404) {
+      S.shop[id] = null;
+      return;
+    }
+    if (res.ok) applyShop(id, d);
+  });
+function applyShop(id, d) {
+  S.shop[id] = d;
+  if (!S.ui.shopForm[id]?.dirty) S.ui.shopForm[id] = settingsForm(d.shop);
+  if (!S.ui.schedForm[id]?.dirty) S.ui.schedForm[id] = scheduleForm(d.shop);
+  if (!S.ui.guardForm[id]?.dirty) S.ui.guardForm[id] = guardForm(d.shop);
+  if (!S.ui.apForm[id]?.dirty) S.ui.apForm[id] = autopilotForm(d.shop);
+}
 const loadConnections = () =>
   getJson('connections', '/api/connections', (d, res) => {
     if (!res.ok) return;
@@ -315,7 +343,12 @@ function ingestRun(id, text, seq) {
   if (seq < runSeqShown) return;
   runSeqShown = seq;
   try {
-    if (text === S.runRaw) return;
+    if (text === S.runRaw) {
+      // Same answer as before (a finished run): still fetch what the view needs (the Lab's shopper panel, the code).
+      ensureLabData();
+      ensureCode();
+      return;
+    }
     const first = !S.run || S.run.run_id !== id;
     S.runRaw = text;
     S.run = JSON.parse(text);
@@ -466,8 +499,8 @@ function render() {
   });
 }
 
-const PAGES = { overview: renderOverview, runs: renderRunsPage, how: renderHow, history: renderHistory, connections: renderConnections };
-const TITLES = { overview: 'Overview', runs: 'Runs', how: 'How it works', history: 'History', connections: 'Connections' };
+const PAGES = { overview: renderOverview, shops: renderShops, shop: renderShop, runs: renderRunsPage, how: renderHow, history: renderHistory, connections: renderConnections };
+const TITLES = { overview: 'Overview', shops: 'Shops', shop: 'Shop', runs: 'Runs', how: 'How it works', history: 'History', connections: 'Connections' };
 
 function draw() {
   if (S.route.name === 'run' && S.run && !S.view) S.view = defaultView(S.run);
@@ -705,58 +738,6 @@ async function addBack(domain) {
   }
 }
 
-async function createRun({ lucky = false } = {}) {
-  const f = S.ui.newRun;
-  if (!f.shop_url.trim()) {
-    S.ui.newRunError = 'Pick a shop or paste its URL to start.';
-    render();
-    document.getElementById('shop_url')?.focus();
-    return;
-  }
-  if (competitorsValue(f.max_competitors) == null) {
-    S.ui.newRunError = `Competitors to propose must be a whole number from ${COMPETITORS_MIN} to ${COMPETITORS_MAX}.`;
-    S.ui.optionsOpen = true;
-    render();
-    document.getElementById('max_competitors')?.focus();
-    return;
-  }
-  if (!(f.capture_pages || []).length) {
-    S.ui.newRunError = 'Pick at least one page type to capture.';
-    S.ui.optionsOpen = true;
-    render();
-    return;
-  }
-  if (shoppersValue(f.persona_count) == null) {
-    S.ui.newRunError = `Shoppers in the lab must be a whole number from ${SHOPPERS_MIN} to ${SHOPPERS_MAX}.`;
-    render();
-    document.getElementById('persona_count')?.focus();
-    return;
-  }
-  S.ui.creating = lucky ? 'lucky' : 'plain';
-  S.ui.newRunError = '';
-  render();
-  try {
-    const data = await post('/api/runs', {
-      ...f,
-      persona_count: Number(f.persona_count),
-      lucky,
-      max_competitors: Number(f.max_competitors),
-      competitors_abroad: f.competitors_abroad !== false,
-      capture_pages: f.capture_pages,
-      capture_category: Number(f.capture_category) || 1,
-      capture_product: Number(f.capture_product) || 1,
-    });
-    S.ui.newRun = { ...S.ui.newRun, shop_url: '', shop_id: '', run_id: '', known_competitors: '' };
-    toast(lucky ? 'Run started. Feeling lucky: the agent also looks beyond your niche and at published research.' : 'Run started. The agent is looking for shops like yours.', 'running');
-    navigate(`/runs/${encodeURIComponent(data.run_id)}`);
-  } catch (err) {
-    S.ui.newRunError = err.message;
-  } finally {
-    S.ui.creating = false;
-    render();
-  }
-}
-
 async function openFile(p) {
   const image = /\.(png|jpe?g|webp|svg)$/i.test(p);
   S.ui.file = { path: p, image, loading: !image, text: '' };
@@ -791,36 +772,207 @@ async function openFile(p) {
   render();
 }
 
-/** Fill the form from a shop on this server (one click on its card). */
-function pickShop(id) {
-  const s = S.detect?.shops?.find((x) => x.id === id);
-  if (!s) return;
-  const d = s.defaults || {};
-  S.ui.newRun = {
-    ...S.ui.newRun,
-    shop_url: s.public_url,
-    shop_id: s.id,
-    category: d.category || '',
-    known_competitors: (d.known_competitors || []).join('\n'),
-    country: d.country || 'RO',
-    language: d.language || 'ro',
-    price_positioning: d.price_positioning || 'mid',
-    run_id: '',
-  };
-  S.ui.newRunError = '';
-  S.ui.briefOpen = true;
+// ---------- shops: connect, settings, schedule, start a run now ----------
+const putJson = async (url, body) => {
+  const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+};
+const shopErr = (id, key, msg) => {
+  S.ui.shopError[id] = { ...(S.ui.shopError[id] || {}), [key]: msg };
+};
+function setShoppers(id, n) {
+  const f = S.ui.shopForm[id];
+  if (!f) return;
+  f.persona_count = Math.min(SHOPPERS_MAX, Math.max(SHOPPERS_MIN, n));
+  f.dirty = true;
+  shopErr(id, 'settings', '');
   render();
 }
-/** Fill the form from an external address (a Vercel project, a site on the Shops page). */
-function pickUrl(url) {
-  S.ui.newRun = { ...S.ui.newRun, shop_url: url, shop_id: '', run_id: '' };
-  S.ui.newRunError = '';
+/** Stepper: 1 address (a shop on this server is named, not duplicated), 2 about the shop, 3 confirm. */
+function connectNext(step) {
+  const c = S.ui.connect;
+  c.error = '';
+  if (step === 1) {
+    const raw = c.shop_url.trim();
+    let url;
+    try {
+      url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+      if (!/^https?:$/.test(url.protocol) || (!url.hostname.includes('.') && url.hostname !== 'localhost')) throw new Error('bad');
+    } catch {
+      c.error = raw ? `"${raw}" is not a web address. Try something like https://myshop.ro.` : 'Add your shop’s address to continue.';
+      render();
+      document.getElementById('connect-url')?.focus();
+      return;
+    }
+    c.shop_url = url.origin;
+    const m = serverShopFor(c.shop_url, S.shops?.shops || S.detect?.shops);
+    if (m) {
+      c.match = { id: m.id, name: m.name };
+      render();
+      return;
+    }
+    const loc = guessLocale(c.shop_url);
+    if (loc && !c.touchedLocale) [c.country, c.language] = loc;
+    c.step = 2;
+  } else if (step === 2) {
+    if (!c.category.trim()) c.error = 'Say what the shop sells, so the agent can find shops like it.';
+    else if (!/^[a-z]{2}$/i.test(c.country.trim())) c.error = 'Country must be a two-letter code, like RO or DE.';
+    else if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(c.language.trim())) c.error = 'Language must be a code like ro or en.';
+    if (c.error) {
+      render();
+      return;
+    }
+    c.step = 3;
+  }
   render();
+  requestAnimationFrame(() => document.querySelector(`.shp-connect__body input, .shp-connect__body .uip-cta`)?.focus());
 }
-function setShoppers(n) {
-  S.ui.newRun.persona_count = Math.min(SHOPPERS_MAX, Math.max(SHOPPERS_MIN, n));
-  if (/Shoppers/.test(S.ui.newRunError)) S.ui.newRunError = '';
+async function connectSave() {
+  const c = S.ui.connect;
+  if (c.busy) return;
+  c.busy = true;
+  c.error = '';
   render();
+  try {
+    const d = await post('/api/shops/connect', { shop_url: c.shop_url, name: c.name, category: c.category, country: c.country, language: c.language, price_positioning: c.price_positioning });
+    S.ui.connect = { ...CONNECT_DEFAULT };
+    if (d.shop) applyShop(d.id, d);
+    toast(d.existing ? `${d.shop?.name || 'That shop'} is already here.` : `${d.shop?.name || 'Shop'} connected. Choose its run settings next.`, 'done');
+    loadShops();
+    navigate(`/shops/${encodeURIComponent(d.id)}`);
+  } catch (err) {
+    c.error = err.message;
+  } finally {
+    c.busy = false;
+    render();
+  }
+}
+async function saveShopSettings(id) {
+  const f = S.ui.shopForm[id];
+  if (!f || S.ui.shopBusy[id]) return;
+  if (shoppersValue(f.persona_count) == null) {
+    shopErr(id, 'settings', `Shoppers in the lab must be a whole number from ${SHOPPERS_MIN} to ${SHOPPERS_MAX}.`);
+    render();
+    return;
+  }
+  S.ui.shopBusy[id] = 'settings';
+  shopErr(id, 'settings', '');
+  render();
+  try {
+    const d = await putJson(`/api/shops/${encodeURIComponent(id)}/settings`, { persona_count: Number(f.persona_count), lucky: Boolean(f.lucky), known_competitors: f.known_competitors, competitors_abroad: f.competitors_abroad !== false });
+    S.ui.shopForm[id] = settingsForm(d.shop);
+    applyShop(id, d);
+    toast('Run settings saved. Every run of this shop uses them from now on.', 'done');
+  } catch (err) {
+    shopErr(id, 'settings', err.message);
+  } finally {
+    S.ui.shopBusy[id] = null;
+    render();
+  }
+}
+async function saveShopSchedule(id) {
+  const f = S.ui.schedForm[id];
+  if (!f || S.ui.shopBusy[id]) return;
+  S.ui.shopBusy[id] = 'schedule';
+  shopErr(id, 'schedule', '');
+  render();
+  try {
+    const d = await putJson(`/api/shops/${encodeURIComponent(id)}/schedule`, { every: f.every, weekday: Number(f.weekday), day: Number(f.day), time: f.time, by: S.ui.by || 'owner' });
+    S.ui.schedForm[id] = scheduleForm(d.shop);
+    applyShop(id, d);
+    toast(d.shop.schedule.every === 'off' ? 'Automatic runs are off.' : `Saved. ${d.shop.schedule_text}.`, 'done');
+    loadShops();
+  } catch (err) {
+    shopErr(id, 'schedule', err.message);
+  } finally {
+    S.ui.shopBusy[id] = null;
+    render();
+  }
+}
+async function saveShopGuards(id) {
+  const f = S.ui.guardForm[id];
+  if (!f || S.ui.shopBusy[id]) return;
+  S.ui.shopBusy[id] = 'guards';
+  shopErr(id, 'guards', '');
+  render();
+  try {
+    const { dirty, ...body } = f;
+    const d = await putJson(`/api/shops/${encodeURIComponent(id)}/guards`, body);
+    S.ui.guardForm[id] = guardForm(d.shop);
+    applyShop(id, d);
+    toast('Thresholds saved. The next scheduled run is checked against them.', 'done');
+  } catch (err) {
+    shopErr(id, 'guards', err.message);
+  } finally {
+    S.ui.shopBusy[id] = null;
+    render();
+  }
+}
+async function resumeShopSchedule(id) {
+  if (S.ui.shopBusy[id]) return;
+  S.ui.shopBusy[id] = 'resume';
+  render();
+  try {
+    const d = await post(`/api/shops/${encodeURIComponent(id)}/schedule/resume`, {});
+    applyShop(id, d);
+    toast(`Schedule resumed. ${d.shop.schedule_text}.`, 'done');
+    loadOverview();
+  } catch (err) {
+    shopErr(id, 'schedule', err.message);
+  } finally {
+    S.ui.shopBusy[id] = null;
+    render();
+  }
+}
+async function saveShopAutopilot(id) {
+  const f = S.ui.apForm[id];
+  const d = S.shop[id];
+  if (!f || !d || S.ui.shopBusy[id]) return;
+  const winnerOn = f.enabled === 'on' && f.auto_adopt_winner && !d.shop.autopilot.auto_adopt_winner;
+  if (winnerOn && !window.confirm(`Turn on “Automatically make a clear winner permanent” for ${d.shop.name}?\n\nThis is your standing approval, recorded as set by “${S.ui.by || 'owner'}”: in scheduled runs, a version that clearly beats your shop with real visitors is made permanent without asking you.`)) return;
+  S.ui.shopBusy[id] = 'autopilot';
+  shopErr(id, 'autopilot', '');
+  render();
+  try {
+    const r = await putJson(`/api/shops/${encodeURIComponent(id)}/autopilot`, {
+      enabled: f.enabled === 'on',
+      auto_adopt_winner: f.enabled === 'on' ? Boolean(f.auto_adopt_winner) : d.shop.autopilot.auto_adopt_winner,
+      max_ideas: Number(f.max_ideas),
+      min_confidence: Number(f.min_confidence) / 100,
+      min_visitors_per_version: Number(f.min_visitors_per_version),
+      max_live_days: Number(f.max_live_days),
+      by: S.ui.by || 'owner',
+    });
+    S.ui.apForm[id] = autopilotForm(r.shop);
+    applyShop(id, r);
+    toast(r.shop.autopilot.enabled ? `Scheduled runs go on their own${r.shop.autopilot.auto_adopt_winner ? ', and a clear winner is made permanent' : '; you pick every winner'}.` : 'Scheduled runs ask you at every step.', 'done');
+  } catch (err) {
+    shopErr(id, 'autopilot', err.message);
+  } finally {
+    S.ui.shopBusy[id] = null;
+    render();
+  }
+}
+async function startShopRun(id) {
+  const d = S.shop[id];
+  if (!d || S.ui.shopBusy[id]) return;
+  if (d.busy && !window.confirm(`${d.busy}\n\nStart another run of this shop anyway? Only one live test per shop can run at a time.`)) return;
+  S.ui.shopBusy[id] = 'start';
+  shopErr(id, 'start', '');
+  render();
+  try {
+    const r = await post(`/api/shops/${encodeURIComponent(id)}/runs`, {});
+    toast('Run started with this shop’s settings. The agent is looking for shops like it.', 'running');
+    loadRuns();
+    navigate(`/runs/${encodeURIComponent(r.run_id)}`);
+  } catch (err) {
+    shopErr(id, 'start', err.message);
+  } finally {
+    S.ui.shopBusy[id] = null;
+    render();
+  }
 }
 
 function setPath(obj, pathStr, value) {
@@ -910,21 +1062,43 @@ const ACTIONS = {
   'xp-step': (el) => stepXp(Number(el.dataset.dir)),
   'xp-tour': () => stepXp(0),
   'reload-data': () => refreshNow(),
-  'pick-shop': (el) => pickShop(el.dataset.shop),
-  'pick-url': (el) => pickUrl(el.dataset.url),
   'shoppers-step': (el) => {
-    const cur = shoppersValue(S.ui.newRun.persona_count) ?? 20;
-    setShoppers(cur + Number(el.dataset.dir));
+    const cur = shoppersValue(S.ui.shopForm[el.dataset.shop]?.persona_count) ?? 20;
+    setShoppers(el.dataset.shop, cur + Number(el.dataset.dir));
   },
-  'shoppers-preset': (el) => setShoppers(Number(el.dataset.n)),
-  'competitors-step': (el) => {
-    const cur = competitorsValue(S.ui.newRun.max_competitors) ?? 5;
-    S.ui.newRun.max_competitors = Math.min(COMPETITORS_MAX, Math.max(COMPETITORS_MIN, cur + Number(el.dataset.dir)));
-    if (OPTIONS_ERROR.test(S.ui.newRunError)) S.ui.newRunError = '';
+  'shoppers-preset': (el) => setShoppers(el.dataset.shop, Number(el.dataset.n)),
+  'connect-next': (el) => connectNext(Number(el.dataset.step)),
+  'connect-back': (el) => {
+    S.ui.connect.step = Number(el.dataset.step) || 1;
+    S.ui.connect.error = '';
+    S.ui.connect.match = null;
     render();
   },
+  'connect-save': () => connectSave(),
+  'shop-save-settings': (el) => saveShopSettings(el.dataset.shop),
+  'shop-save-schedule': (el) => saveShopSchedule(el.dataset.shop),
+  'shop-start-run': (el) => startShopRun(el.dataset.shop),
+  'shop-save-guards': (el) => saveShopGuards(el.dataset.shop),
+  'shop-save-autopilot': (el) => saveShopAutopilot(el.dataset.shop),
+  'take-over': async (el) => {
+    if (!window.confirm('Take this run over from autopilot?\n\nFrom now on every step of this run waits for you. The shop’s schedule keeps running on its own.')) return;
+    el.classList.add('is-busy');
+    el.disabled = true;
+    try {
+      const seq = ++runSeq;
+      const data = await post(`/api/runs/${encodeURIComponent(el.dataset.run)}/autopilot`, { enabled: false, by: S.ui.by || 'owner' });
+      S.runRaw = '';
+      if (data.state) ingestRun(el.dataset.run, JSON.stringify(data.state), seq);
+      toast('You took over. Every next step of this run waits for you.', 'done');
+      loadRuns();
+    } catch (err) {
+      el.classList.remove('is-busy');
+      el.disabled = false;
+      toast(err.message, 'failed');
+    }
+  },
+  'shop-resume-schedule': (el) => resumeShopSchedule(el.dataset.shop),
   'add-back': (el) => addBack(el.dataset.domain),
-  'create-run-lucky': () => createRun({ lucky: true }),
   'split-lock': (el) => {
     const f = S.ui.forms.golive;
     if (!f) return;
@@ -970,7 +1144,6 @@ const ACTIONS = {
     S.ui.file = null;
     render();
   },
-  'create-run': () => createRun(),
   'stop-run': async (el) => {
     if (!window.confirm('Stop this run?\n\nNothing more will be built or tested. If a live test is running, it ends and every visitor sees your current shop again. You can start a new run any time.')) return;
     el.classList.add('is-busy'); el.disabled = true; el.lastChild.textContent = 'Stopping…';
@@ -1060,9 +1233,11 @@ document.addEventListener('click', (ev) => {
 });
 
 document.addEventListener('submit', (ev) => {
-  if (ev.target.matches('[data-form="new-run"]')) {
+  if (ev.target.matches('[data-form="connect"]')) {
     ev.preventDefault();
-    createRun();
+    const step = S.ui.connect.step;
+    if (step < 3) connectNext(step);
+    else connectSave();
   }
   if (ev.target.matches('[data-form="vercel-connect"]')) {
     ev.preventDefault();
@@ -1103,24 +1278,18 @@ function onInput(ev) {
       S.ui.by = v;
       remember('splitpath.by', v.trim() || 'owner');
     } else setPath(S.ui, el.dataset.bind, v);
-    if (el.dataset.bind.startsWith('newRun.')) S.ui.newRunError = '';
-    // Typing another address drops the picked shop: the run then targets that address.
-    if (el.dataset.bind === 'newRun.shop_url' && S.ui.newRun.shop_id) {
-      const picked = S.detect?.shops?.find((s) => s.id === S.ui.newRun.shop_id);
-      if (!picked || v.trim().replace(/\/+$/, '') !== picked.public_url.replace(/\/+$/, '')) S.ui.newRun.shop_id = '';
+    const [form, shopId] = el.dataset.bind.split('.');
+    if (form === 'connect') {
+      S.ui.connect.error = '';
+      if (el.dataset.bind === 'connect.shop_url') S.ui.connect.match = null;
+      if (/^connect\.(country|language)$/.test(el.dataset.bind)) S.ui.connect.touchedLocale = true;
+    }
+    if (['shopForm', 'schedForm', 'guardForm', 'apForm'].includes(form) && S.ui[form][shopId]) {
+      S.ui[form][shopId].dirty = true;
+      shopErr(shopId, { shopForm: 'settings', schedForm: 'schedule', guardForm: 'guards', apForm: 'autopilot' }[form], '');
     }
     if (el.dataset.bind === 'forms.winner.adopt' && S.ui.forms.winner) S.ui.forms.winner.touched = true;
     if (el.dataset.bind.startsWith('vercel.')) S.ui.vercel.error = '';
-    render();
-    return;
-  }
-  if (el.dataset.capturePage) {
-    const all = ['home', 'category', 'product', 'cart'];
-    const cur = new Set(S.ui.newRun.capture_pages || all);
-    if (el.checked) cur.add(el.dataset.capturePage);
-    else cur.delete(el.dataset.capturePage);
-    S.ui.newRun.capture_pages = all.filter((p) => cur.has(p));
-    if (OPTIONS_ERROR.test(S.ui.newRunError)) S.ui.newRunError = '';
     render();
     return;
   }
@@ -1206,8 +1375,6 @@ document.addEventListener('change', (ev) => {
 document.addEventListener(
   'toggle',
   (ev) => {
-    if (ev.target.matches?.('details[data-action="toggle-brief"]')) S.ui.briefOpen = ev.target.open;
-    if (ev.target.matches?.('details[data-action="toggle-options"]')) S.ui.optionsOpen = ev.target.open;
     if (ev.target.matches?.('details[data-left-out]')) S.ui.leftOutOpen = ev.target.open;
   },
   true,
@@ -1330,9 +1497,15 @@ setInterval(() => {
 }, 3000);
 setInterval(tickElapsed, 1000);
 setInterval(() => {
-  if (['overview', 'connections'].includes(S.route.name)) loadDetect();
+  if (S.route.name === 'connections') loadDetect();
+  if (S.route.name === 'shops') loadShops();
   if (S.route.name === 'history' && S.route.shopId) loadHistory(S.route.shopId);
 }, 15000);
+// Overview and a shop's page follow runs and the scheduler (a scheduled run starting, a skipped time).
+setInterval(() => {
+  if (S.route.name === 'overview') loadOverview();
+  if (S.route.name === 'shop') loadShop(S.route.shopId);
+}, 5000);
 
 export { S, RUN_VIEWS, GATE_COPY };
 

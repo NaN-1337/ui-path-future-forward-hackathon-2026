@@ -33,11 +33,13 @@ Other ports: `npm run dev -- --console-port 4200 --shop-port-base 4210`. Ports 3
 
 ## Live cards
 
+Runs start from a shop: open **Shops** (http://localhost:4100/shops), pick a shop, set its run settings and press **Start a run now**, or turn on **Automatic runs**. In dev mode the scheduler is on (stub stages cost nothing), so a schedule really starts runs at its time; shop profiles, settings, schedules and thresholds are kept in `.dev-runtime/app/state/shops/` (`SHOPS_STATE_DIR`). The deployed console keeps them in `state/shops/` (gitignored). `SCHEDULER=off` turns the scheduler off; tests use `SCHEDULER=manual` and drive it with a fake clock (`POST /api/scheduler/tick {"now": "..."}`).
+
 Live numbers come from real visits to the dev shops. Open the shop (e.g. http://localhost:4001) while a test is live, or run `npm run dev -- --traffic`: ~2 synthetic shoppers a second with a fixed, different add-to-cart rate per arm (in `scripts/dev/traffic.js`).
 
 ## Reset and keep
 
-Every start copies `dev/` fresh into `.dev-runtime/` (gitignored) so you always begin from the same state. `npm run dev -- --keep` keeps the data of the last session. To reset by hand: stop, `rm -rf .dev-runtime`. Logs: `.dev-runtime/logs/`. Nothing in `runs/`, `history/`, `shop/data` or `.cache/` of the repo is read or written.
+Every start copies `dev/` fresh into `.dev-runtime/` (gitignored) so you always begin from the same state. `npm run dev -- --keep` keeps the data of the last session. To reset by hand: stop, `rm -rf .dev-runtime`. Logs: `.dev-runtime/logs/`. Nothing in `runs/`, `history/`, `state/`, `shop/data` or `.cache/` of the repo is read or written.
 
 How it works: `.dev-runtime/app` is a symlinked mirror of the repo; the data folders in it are real. Every dev process runs with `NODE_OPTIONS=--preserve-symlinks`, so its repo root *is* that mirror, and every default path (runs, history, shop DB and experiment, variants, adopted winners) lands in `.dev-runtime`. A real `.env` is never visible there. `scripts/dev/` and `dev/` are the only things dev mode adds.
 

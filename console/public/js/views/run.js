@@ -3,7 +3,7 @@ import { FEATURES } from '../features.js';
 // it, Research / Follow the agent / Stop run under it), the pipeline (the step navigation), the "your turn" banner, the
 // selected stage view and the activity rail, opened and closed by the edge handle on the right.
 import { esc, attr } from '../dom.js';
-import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, RUN_STATUS, ICONS, num, pixels, variantName, chip } from '../ui.js';
+import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, RUN_STATUS, ICONS, num, pixels, variantName, chip, triggerBadge } from '../ui.js';
 import { renderCompetitors, renderCapture, renderPatterns, renderVariants } from './stages.js';
 import { renderLab } from './lab.js';
 import { renderLive } from './live.js';
@@ -62,11 +62,12 @@ function runsNav(S) {
   const item = (x) => {
     const [state, text] = runStatusLine(x);
     const on = x.run_id === cur;
-    return `<li data-key="${esc(x.run_id)}"><a class="run-nav__item${on ? ' is-active' : ''}${state === 'waiting' ? ' is-attn' : ''}" href="/runs/${encodeURIComponent(x.run_id)}" data-nav${on ? ' aria-current="page"' : ''} title="${esc(`${x.run_id} · ${state === 'waiting' ? `Needs you: ${text.toLowerCase()}` : text}`)}">
-      ${statusIcon(state, { size: 'xs', label: false })}<span class="run-nav__text"><span class="run-nav__status">${esc(text)}</span><span class="run-nav__when">${esc(dateTime(createdAt(x)))}${x.lucky ? ' · lucky' : ''}</span></span></a></li>`;
+    const sched = x.trigger === 'scheduled' || x.brief?.trigger === 'scheduled';
+    return `<li data-key="${esc(x.run_id)}"><a class="run-nav__item${on ? ' is-active' : ''}${state === 'waiting' ? ' is-attn' : ''}" href="/runs/${encodeURIComponent(x.run_id)}" data-nav${on ? ' aria-current="page"' : ''} title="${esc(`${x.run_id} · ${sched ? 'scheduled' : 'manual'} · ${state === 'waiting' ? `Needs you: ${text.toLowerCase()}` : text}`)}">
+      ${statusIcon(state, { size: 'xs', label: false })}<span class="run-nav__text"><span class="run-nav__status">${esc(text)}</span><span class="run-nav__when">${sched ? `<span class="run-nav__sched" aria-label="Scheduled run">${ICONS.calendar}</span>` : ''}${esc(dateTime(createdAt(x)))}${sched ? ' · scheduled' : ''}${x.lucky ? ' · lucky' : ''}</span></span></a></li>`;
   };
   let list = '';
-  if (runs && !runs.length) list = '<p class="run-nav__empty">No runs yet. Start one from Overview.</p>';
+  if (runs && !runs.length) list = '<p class="run-nav__empty">No runs yet. Start one from a shop’s page.</p>';
   else if (runs) {
     const sorted = [...runs].sort((a, b) => runRank(a) - runRank(b) || createdAt(b).localeCompare(createdAt(a)));
     const shown = sorted.slice(0, SIDEBAR_RUNS);
@@ -109,7 +110,8 @@ export function renderSidebar(S) {
       <span class="brand__name">${esc(S.config.product)}</span>
     </a>
     <nav class="nav" aria-label="Pages">
-      ${item('/', 'Overview', r.name === 'overview', ICONS.shop)}
+      ${item('/', 'Overview', r.name === 'overview', ICONS.dashboard)}
+      ${item('/shops', 'Shops', r.name === 'shops' || r.name === 'shop', ICONS.shop)}
       ${item(`/history${S.ui.historyShop ? `?shop=${encodeURIComponent(S.ui.historyShop)}` : ''}`, 'History', r.name === 'history', ICONS.history)}
       ${FEATURES.vercel ? item('/connections', 'Connections', r.name === 'connections', ICONS.plug) : ''}
       ${item(`/how${run ? `?run=${encodeURIComponent(run.run_id)}` : ''}`, 'How it works', r.name === 'how', ICONS.file)}
@@ -163,6 +165,9 @@ function nowLine(run, S) {
   const last = run.log.at(-1);
   // A finished or stopped run says so in its status pill and the Winner node: no banner. The one exception is news the
   // pill can't carry: the winner could not be made permanent.
+  const early = run.log.find((e) => e.decision === 'nothing_new');
+  if (early) return ['done', early.reason];
+  if (run.status === 'stopped' && last?.decision === 'stopped_by_owner' && /spending limit/.test(last.reason || '')) return ['stopped', last.reason];
   if (run.status === 'done') {
     const w = run.approvals.winner?.items?.[0];
     const failedAdopt = run.log.find((e) => e.decision === 'adopt_failed' && e.variant_id === w);
@@ -199,10 +204,13 @@ function banner(run) {
   const g = run.pendingGate;
   if (!g) return '';
   const copy = GATE_COPY[g];
+  const ap = run.autopilot?.enabled ? run.autopilot : null;
+  const apWhy = ap?.waiting?.gate === g ? ap.waiting.reason : null;
+  const apLine = !ap ? '' : apWhy ? `Autopilot is waiting for you: ${apWhy}` : g === 'winner' && !ap.rule?.auto_adopt_winner ? 'Autopilot leaves the winner to you (automatic winners are off for this shop).' : 'Autopilot approves this step within a minute if its checks pass. Review now to decide yourself.';
   return `<div class="turn" role="status" data-key="turn-${g}">
     ${xp('approval', { corner: true })}
     <span class="turn__icon">${ICONS.bang}</span>
-    <div class="turn__text"><p class="turn__title">Your turn: ${esc(copy.banner)}.</p><p class="turn__why">${esc(run.waitEntry?.reason || '')}</p></div>
+    <div class="turn__text"><p class="turn__title">Your turn: ${esc(copy.banner)}.</p><p class="turn__why">${esc(apLine || run.waitEntry?.reason || '')}</p></div>
     <button type="button" class="uip-cta uip-cta--white" data-action="open-gate" data-gate="${g}">Review now</button>
   </div>`;
 }
@@ -261,12 +269,15 @@ function runHeader(run, view, ui) {
             </label>${xp('follow')}</span>`
       : '',
     run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : '',
+    live && run.autopilot?.enabled ? `<span class="run-ap"><button type="button" class="btn btn--ghost btn--sm" data-action="take-over" data-run="${esc(run.run_id)}" title="Turn autopilot off for this run: every next step waits for you">${ICONS.person}Take over</button>${xp('autopilot-run')}</span>` : '',
     live ? `<button type="button" class="btn btn--quiet btn--sm btn--danger" data-action="stop-run" data-run="${esc(run.run_id)}" title="End this run now: nothing more is built or tested, and a live test ends">${ICONS.close}Stop run</button>` : '',
   ].filter(Boolean);
   return `<header class="runhead${actions.length ? '' : ' runhead--bare'}">
     <div class="runhead__title">
       <h1 class="h1">${esc(host(b.shop_url))}</h1>
       ${statusPill(run.status, 'run-status-badge')}
+      <span class="run-trigger">${triggerBadge({ brief: b, autopilot: run.autopilot?.enabled })}${xp('trigger')}</span>
+      ${run.log.some((e) => e.decision === 'nothing_new') ? chip('Ended: nothing new', 'neutral', ' title="The thresholds ended this run after the patterns step: too few new ideas worth testing"') : run.status === 'stopped' && /spending limit/.test(run.log.at(-1)?.reason || '') ? chip('Stopped: spending limit', 'warn', ` title="${esc(run.log.at(-1).reason)}"`) : ''}
       ${run.shop?.capability === 'analysis' ? chip('Analysis only', 'neutral', ' title="Not a shop on this server: build and live test need the Splitpath snippet."') : ''}
       ${b.options?.lucky ? chip('Feeling lucky', 'research', ' title="Also learns from top shops in other niches and from published research"') : ''}
     </div>

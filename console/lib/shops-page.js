@@ -5,6 +5,7 @@ import { listShops } from '../../lib/shops.js';
 import { detectShops, registryShopIdFor, hostOf } from './shop-directory.js';
 import { listAllRuns, fetchShopResults } from './run-state.js';
 import { publicConnections, listVercelProjects } from './connections.js';
+import { listProfiles, resolveShop, busyReason, siteIdFor } from './shop-profiles.js';
 
 const slim = (r) => ({
   run_id: r.run_id,
@@ -15,6 +16,8 @@ const slim = (r) => ({
   stage: r.stage,
   stages: r.stages,
   lucky: r.lucky,
+  trigger: r.trigger || 'manual',
+  cost: r.cost,
   persona_count: r.brief.options?.persona_count ?? 20,
   golive: r.golive,
   experiment: r.experiment,
@@ -90,8 +93,30 @@ export async function shopsPage({ fetchImpl, fetchResults = fetchShopResults, ru
     } catch {
       // keep as typed
     }
-    external.push(withRuns({ id: `site-${h.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`, kind: 'external', source: 'pasted', name: h, vertical: 'Pasted address', public_url: origin, capability: 'analysis' }, rs));
+    const id = siteIdFor(origin);
+    const prof = resolveShop(id, { registry, runs });
+    external.push(withRuns({ id, kind: 'external', source: prof?.kind === 'connected' ? 'connected' : 'pasted', name: prof?.name || h, vertical: prof?.kind === 'connected' ? prof.details?.category || '' : 'Used by earlier runs', public_url: origin, capability: 'analysis' }, rs));
+  }
+  // Connected shops that have no run yet.
+  for (const p of listProfiles().filter((x) => x.kind === 'connected')) {
+    if (external.some((e) => e.id === p.id) || detected.some((d) => d.id === p.id)) continue;
+    external.push(withRuns({ id: p.id, kind: 'external', source: 'connected', name: p.name, vertical: p.details?.category || '', public_url: p.shop_url, capability: 'analysis' }, []));
   }
   for (const e of external) e.live = null;
-  return { shops, external, vercel, checked_at: new Date().toISOString() };
+  // Each shop's run settings and schedule (state/shops/<id>.json), and whether a scheduled run would wait right now.
+  for (const e of [...shops, ...external]) {
+    const prof = resolveShop(e.id, { registry, runs });
+    if (!prof) continue;
+    const busy = busyReason(e.id, runs, registry);
+    e.profile = {
+      kind: prof.kind,
+      settings: prof.settings,
+      every: prof.schedule.every,
+      schedule_text: prof.schedule_text,
+      next_at: prof.next_at,
+      last_trigger: prof.triggers[0] || null,
+      busy: busy?.reason || null,
+    };
+  }
+  return { shops, external, vercel, checked_at: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone || null };
 }

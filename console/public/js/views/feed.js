@@ -83,6 +83,8 @@ function kindOf(e, run) {
 const isLastWait = (run, e) => run.waitEntry && run.waitEntry.ts === e.ts;
 
 export function approvalSentence(run, gate, a) {
+  // Autopilot: the console wrote it on the owner's standing rule; its comment is the line ("Approved automatically by your rule: …").
+  if (a.by === 'auto-rule' && a.comment) return a.comment;
   const who = a.by || 'owner';
   if (!a.approved) return `${who} stopped the run at "${GATE_COPY[gate]?.short || gate}".`;
   const n = a.items.length;

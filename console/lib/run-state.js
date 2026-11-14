@@ -9,6 +9,7 @@ import { readJson, writeJson, validate, exists, now } from '../../lib/contracts.
 import { readLog } from '../../lib/log.js';
 import { shopForBrief, shopPaths, listShops } from '../../lib/shops.js';
 import { registryShopIdFor } from './shop-directory.js';
+import { autopilotOf } from './autopilot-state.js';
 
 const EXPERIMENT_FILE = process.env.EXPERIMENT_FILE || path.join(ROOT, 'shop/data/experiment.json');
 export const PERSONAS_FILE = path.join(ROOT, 'agent/lab/personas.json');
@@ -377,8 +378,12 @@ export function parseCaptureOptions(input) {
   return { pages, ...(Object.keys(per).length ? { per_type: per } : {}) };
 }
 
-/** Validate the onboarding form and turn it into a brief.json object (no side effects). */
-export function buildBrief(input) {
+/**
+ * Validate a run request and turn it into a brief.json object (no side effects). `trigger` is who started it: "manual"
+ * (the owner; also what POST /api/runs always records) or "scheduled" (the console's scheduler, with `schedule` in words).
+ * It is never read from the request body, so a form cannot pass a manual run off as a scheduled one.
+ */
+export function buildBrief(input, { trigger = 'manual', schedule = '', guards = null, autopilot = null } = {}) {
   const shopUrl = normalizeUrl(input.shop_url);
   if (!shopUrl) throw new Error('Add your shop URL to start.');
   try {
@@ -419,16 +424,18 @@ export function buildBrief(input) {
     price_positioning: ['budget', 'mid', 'premium'].includes(input.price_positioning) ? input.price_positioning : 'mid',
     known_competitors: knownCompetitors,
     ...(String(input.notes || '').trim() ? { notes: String(input.notes).trim() } : {}),
-    options: { persona_count: personaCount, max_revise_rounds: 1, ...(lucky ? { lucky: true } : {}), max_competitors: maxCompetitors, competitors_abroad: abroad, ...(capture ? { capture } : {}) },
+    options: { persona_count: personaCount, max_revise_rounds: 1, ...(lucky ? { lucky: true } : {}), max_competitors: maxCompetitors, competitors_abroad: abroad, ...(capture ? { capture } : {}), ...(guards ? { guards } : {}), ...(autopilot && trigger === 'scheduled' ? { autopilot } : {}) },
     created_at: now(),
     ...(shopId ? { shop_id: shopId } : {}),
+    trigger: trigger === 'scheduled' ? 'scheduled' : 'manual',
+    ...(trigger === 'scheduled' && schedule ? { schedule: String(schedule).slice(0, 120) } : {}),
   };
   validate('brief', brief);
   return brief;
 }
 
-export function createNewRun(input) {
-  const brief = buildBrief(input);
+export function createNewRun(input, meta = {}) {
+  const brief = buildBrief(input, meta);
   const runId = brief.run_id;
   const dir = runDir(runId);
   if (fs.existsSync(path.join(dir, 'brief.json'))) {
@@ -473,7 +480,7 @@ export function getPendingGate(log, approvals, { runnerRunning = false } = {}) {
   if (isErrorEntry(log.at(-1)) && !runnerRunning) return null;
   for (let i = log.length - 1; i >= 0; i--) {
     const entry = log[i];
-    if (entry.decision === 'done' || entry.decision === 'rejected' || entry.decision === 'stopped_by_owner') return null;
+    if (ENDED.includes(entry.decision) || entry.decision === 'rejected' || entry.decision === 'stopped_by_owner') return null;
     if (entry.decision === 'wait_approval' && entry.data?.gate) {
       const gate = entry.data.gate;
       if (!approvals || !approvals[gate]) return gate;
@@ -515,10 +522,12 @@ export function runnerCrash(dir) {
   return named ? named.trim().slice(0, 300) : stack ? tail[0].trim().slice(0, 300) : null;
 }
 
+/** Decisions that finish a run: done, an analysis-only result, or "nothing new worth testing" (scheduled-run thresholds). */
+export const ENDED = ['done', 'analysis_only', 'nothing_new'];
 /** done | stopped | error (Failed) | waiting (Needs you) | running | paused. A failed run is never "waiting". */
 export function runStatus(log, runner, pendingGate, crash = null) {
   const last = log.at(-1) || null;
-  if (last?.decision === 'done') return 'done';
+  if (ENDED.includes(last?.decision)) return 'done';
   if (last?.decision === 'rejected' || last?.decision === 'stopped_by_owner') return 'stopped';
   if (!runner.running && (isErrorEntry(last) || crash)) return 'error';
   if (pendingGate) return 'waiting';
@@ -958,6 +967,8 @@ export function getRunState(runId, { withFiles = true, fresh = false } = {}) {
     experiment: experiment.run_id === runId ? experiment : null,
     files,
     publish: readRunJson(dir, 'publish.json', null),
+    // Autopilot (scheduled runs): the rule from the brief, whether the owner took over, why a gate waits for the owner.
+    autopilot: autopilotOf(brief, readRunJson(dir, 'autopilot.json', {}) || {}),
     research: readRunJson(dir, 'research.json', null),
     error: status === 'error' ? failureReason(log, crash) : null,
     where: runWhere(runId),
@@ -991,6 +1002,14 @@ export function getRunSummary(runId) {
     cost: s.cost.total,
     shop_id: s.shop.registry_id,
     lucky: Boolean(s.brief.options?.lucky),
+    trigger: s.brief.trigger === 'scheduled' ? 'scheduled' : 'manual',
+    // How the run ended early, when it did: "nothing_new" (thresholds) or "spend_cap" (the scheduler's spending limit).
+    // A winner made permanent by the owner's standing rule (approvals.winner.by "auto-rule").
+    // Autopilot: whether it drives this run, and every approval it wrote (by "auto-rule"), oldest first.
+    autopilot: s.autopilot.enabled,
+    autopilot_rule: Boolean(s.autopilot.rule),
+    auto_actions: GATES.filter((g) => s.approvals[g]?.by === 'auto-rule').map((g) => ({ gate: g, approved: s.approvals[g].approved, items: s.approvals[g].items, names: s.approvals[g].items.map((id) => s.phases[id]?.title || s.patterns?.patterns?.find((p) => p.id === id)?.title || id), at: s.approvals[g].at, comment: s.approvals[g].comment || '' })),
+    ended: s.log.some((e) => e.decision === 'nothing_new') ? 'nothing_new' : s.approvals.golive?.approved === false && s.approvals.golive.by === 'auto-rule' ? 'nothing_passed' : s.status === 'stopped' && /spending limit/.test(s.log.at(-1)?.reason || '') ? 'spend_cap' : null,
     golive: go ? { arms: Object.keys(go.split || {}).length || go.items.length + 1 } : null,
     experiment: s.experiment ? { status: s.experiment.status, arms: s.experiment.arms.length } : null,
     winner: w ? { id: w, name: w === 'control' ? 'Current shop' : s.phases[w]?.title || w, adopt: s.approvals.winner.adopt === true } : null,
@@ -1005,13 +1024,26 @@ export function listAllRuns() {
 }
 
 // ---------- approvals ----------
-export function saveApproval(runId, gate, body) {
+/**
+ * Record the owner's decision at a gate. `rule` (internal only, never from a request): the winner approval written on
+ * the owner's behalf by their standing "make a clear winner permanent" rule: by "auto-rule" plus who set the rule,
+ * when, and the live numbers that met it. "auto-rule" is refused from anywhere else.
+ */
+export function saveApproval(runId, gate, body, { rule = null } = {}) {
   const dir = runDir(runId);
   if (!exists(dir, 'brief.json')) throw new Error(`Unknown run ${runId}`);
   if (!GATES.includes(gate)) throw new Error(`Invalid gate ${gate}`);
 
   const approved = body.approved === true || body.approved === 'true' || body.action === 'approve';
-  const by = String(body.by || 'owner').trim() || 'owner';
+  const by = rule ? 'auto-rule' : String(body.by || 'owner').trim() || 'owner';
+  if (!rule && by.toLowerCase() === 'auto-rule') throw new Error('"auto-rule" is reserved for the shop’s automatic winner rule.');
+  if (rule) {
+    // Autopilot: only scheduled runs whose brief carries it, and never after the owner took the run over.
+    const b = readJson(dir, 'brief.json', {});
+    if (b.trigger !== 'scheduled' || !b.options?.autopilot?.enabled) throw new Error('This run has no autopilot.');
+    if (readJson(dir, 'autopilot.json', {})?.took_over) throw new Error('The owner took this run over; autopilot no longer approves anything in it.');
+    if (gate === 'winner' && body.items?.[0] !== 'control' && !b.options.autopilot.auto_adopt_winner) throw new Error('Automatic winners are off for this shop.');
+  }
   const comment = String(body.comment || '').trim();
   const rawItems = Array.isArray(body.items) ? body.items : typeof body.items === 'string' && body.items ? [body.items] : [];
   let items = rawItems.map((x) => String(x).trim()).filter(Boolean);
@@ -1113,6 +1145,7 @@ export function saveApproval(runId, gate, body) {
     // "Make it permanent": the runner copies the winning variant into the shop's adopted builtins. Default on.
     if (items[0] !== 'control') entry.adopt = !(body.adopt === false || body.adopt === 'false' || body.adopt === 'off' || body.adopt === '0');
   }
+  if (rule) Object.assign(entry, { rule_set_by: String(rule.set_by || 'owner'), rule_set_at: rule.set_at, rule_evidence: rule.evidence || {} });
 
   const approvals = readJson(dir, 'approvals.json', {});
   approvals[gate] = entry;

@@ -56,7 +56,7 @@ function emptyStage(run, stageKey, text) {
 export function siteKindChip(s) {
   if (s.kind === 'reference') return chip('Reference only', 'neutral', ' title="A big retailer kept for inspiration, not a direct competitor"');
   if (s.kind === 'inspiration') return chip('Inspiration', 'research', ` title="A top-performing shop outside your niche${s.country ? ` (${esc(s.country)})` : ''}, chosen on evidence of strong conversion"`);
-  return chip('Competitor', 'agent');
+  return ''; // a competitor is the default: no chip (the card already is one)
 }
 /** Same niche, another country: scored in its own pool, takes at most ~40% of the places. */
 export function abroadChip(s) {
@@ -126,7 +126,7 @@ export function patternScoreLine(run, p) {
 /** The score's ⓘ: hover or focus shows how it adds up (.tip-wrap/.tip tooltip; the button is the keyboard stop). */
 export function patternScoreTip(run, p, where = '') {
   const id = `tip-${where ? `${where}-` : ''}score-${String(p.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-  return `<span class="tip-wrap stg-tip"><button type="button" class="stg-info" aria-describedby="${id}" aria-label="How the score of ${esc(p.title)} adds up">${INFO}</button><span class="tip stg-tip__body" role="tooltip" id="${id}">${patternScoreLine(run, p).replace(/^<p /, '<span ').replace(/<\/p>$/, '</span>')}</span></span>`;
+  return `<span class="stg-tip"><button type="button" class="stg-info" aria-describedby="${id}" aria-label="How the score of ${esc(p.title)} adds up">${INFO}</button><span class="stg-tip__body" role="tooltip" id="${id}">${patternScoreLine(run, p).replace(/^<p /, '<span ').replace(/<\/p>$/, '</span>')}</span></span>`;
 }
 
 const LEFT_OUT_STAGE = {
@@ -221,13 +221,13 @@ export function renderCompetitors(run, ui = {}) {
           return `<article class="card site${picked === false ? ' is-muted' : ''}" data-key="${esc(s.id)}">
             <div class="site__top">
               <h3 class="h3">${esc(s.name)}</h3>
-              ${siteKindChip(s)}${abroadChip(s)}
+              <span class="site__tags">${siteKindChip(s)}${abroadChip(s)}${picked === true ? `<span class="tag tag--people">${ICONS.person}Picked by you</span>` : picked === false ? '<span class="tag">Not picked</span>' : ''}</span>
             </div>
             <a class="site__url" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(host(s.url))}${ICONS.external}</a>
             <p class="site__reason">${s.kind === 'inspiration' ? '<b>Why:</b> ' : ''}${esc(s.reason)}</p>
             <div class="site__foot">
               ${typeof s.score === 'number' ? `<span class="meter" title="How closely it matches your shop">${s.id === firstScored ? xp('match-score') : ''}<span class="meter__bar"><i style="width:${Math.round(s.score * 100)}%"></i></span><span>${Math.round(s.score * 100)}% match</span></span>` : '<span></span>'}
-              <span class="site__end">${picked === true ? `<span class="tag tag--people">${ICONS.person}Picked by you</span>` : picked === false ? '<span class="tag">Not picked</span>' : ''}${more.trim() ? foldButton(key, { name: s.name }) : ''}</span>
+              <span class="site__end">${more.trim() ? foldButton(key, { name: s.name }) : ''}</span>
             </div>
             ${more.trim() ? foldBody(key, more, { cls: 'site__more' }) : ''}
             ${cap ? `<div class="site__cap">${statusIcon(cap[0], { size: 'sm' })}<span>${esc(cap[1])}</span></div>` : ''}
@@ -342,7 +342,7 @@ export function patternRow(run, p, { selectable = false, checked = false, explai
               .join('')}</p>`
           : ''
       }
-      ${ev.length > 1 ? `<div class="pattern__ev" aria-label="More evidence">${ev.slice(1).map(evShot).join('')}</div>` : ''}`;
+      ${ev.length ? `<div class="pattern__ev" aria-label="Evidence">${ev.map(evShot).join('')}</div>` : ''}`;
   return `<article class="pattern${blocked ? ' is-blocked' : ''}${checked ? ' is-checked' : ''}${selectable ? ' pattern--pick' : ''}" data-key="${esc(p.id)}" id="${where ? `${where}-` : ''}pattern-${esc(p.id)}">
     ${control}
     <div class="pattern__rank" title="Rank">${p.rank}</div>
@@ -351,7 +351,7 @@ export function patternRow(run, p, { selectable = false, checked = false, explai
         ${chip(PAGE_NAMES[p.page] || p.page, 'neutral')}${chip(TYPE_NAMES[p.type] || p.type, 'neutral')}
         ${origin ? chip(origin.label, origin.tone, ` title="${esc(origin.title)}"`) : ''}
         ${p.we_have ? `<span class="tag tag--done">${ICONS.check}You have it</span>` : ''}
-        ${picked ? `<span class="tag tag--people">${ICONS.person}Picked</span>` : ''}
+        ${picked ? `<span class="tag tag--people">${ICONS.person}Picked by you</span>` : ''}
       </div>
       <div class="pattern__sum">
         <span class="metric">${explain ? xp('pattern-metrics') : ''}<span class="metric__label">How common</span><span class="meter"><span class="meter__bar"><i style="width:${Math.round(p.frequency * 100)}%"></i></span><span>${pct(p.frequency)} of shops</span></span></span>
@@ -360,7 +360,6 @@ export function patternRow(run, p, { selectable = false, checked = false, explai
         ${blocked ? `<span class="pattern__needs" data-needs-facts>${statusIcon('warn', { size: 'xs', label: false })}${needs}</span>` : ''}
       </div>
     </div>
-    <div class="pattern__side">${ev[0] ? evShot(ev[0]) : ''}</div>
     <div class="pattern__more">${more}</div>
   </article>`;
 }

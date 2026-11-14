@@ -4,7 +4,9 @@
 //   node scripts/prod-e2e.js [--console http://localhost:3100 | https://console.bdycot.com (needs CF_ACCESS_CLIENT_ID/SECRET)] [--shop https://shop.bdycot.com]
 //        [--competitors url,url] [--category "..."] [--visitors 30] [--shots <dir>]
 //
-// Steps: create run from the onboarding card → approve competitors (agent's default selection) →
+// Steps: open the shop's page under Shops (connect it with the stepper first when it is not listed; --category is only
+// used then) → save its run settings with the known competitors → Start a run now (the run name comes from the console)
+// → approve competitors (agent's default selection) →
 // approve patterns (agent's default picks) → wait for builds + lab → approve go-live →
 // send real visitors to the public shop (some add to cart) → check live results → pick winner → done.
 import '../lib/env.js';
@@ -20,7 +22,7 @@ const CONSOLE = flag('--console', 'http://localhost:3100');
 const SHOP = flag('--shop', process.env.PUBLIC_SHOP_URL || 'https://shop.bdycot.com');
 const VISITORS = Number(flag('--visitors', 30));
 const SHOTS = flag('--shots', path.join(process.cwd(), 'prod-e2e-shots'));
-const runId = flag('--run-id', `prod-e2e-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`);
+let runId = null; // named by the console (shop host + time) when "Start a run now" is pressed
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const t0 = Date.now();
@@ -59,17 +61,32 @@ async function approve(gate, timeoutMin, before) {
 
 let failed = null;
 try {
-  // 1. Onboarding card
-  await page.goto(CONSOLE, { waitUntil: 'networkidle' });
-  await page.fill('#shop_url', SHOP);
-  await page.click('.disclosure > summary');
-  await page.fill('#category', flag('--category', 'echipament alergare și outdoor'));
+  // 1. The shop's page (Shops): connect it first if it is not listed, save the run settings, Start a run now
+  await page.goto(`${CONSOLE}/shops`, { waitUntil: 'networkidle' });
+  const origin = new URL(SHOP).origin;
+  const list = await page.evaluate(async () => (await fetch('/api/shops', { cache: 'no-store' })).json());
+  let shopId = [...list.shops, ...list.external].find((s) => { try { return new URL(s.public_url).origin === origin; } catch { return false; } })?.id;
+  if (!shopId) {
+    await page.fill('#connect-url', SHOP);
+    await page.click('.shp-connect button[type="submit"]');
+    await page.waitForSelector('#connect-category');
+    await page.fill('#connect-category', flag('--category', 'echipament alergare și outdoor'));
+    await page.click('.shp-connect button[type="submit"]');
+    await page.waitForSelector('.shp-connect__sum');
+    await Promise.all([page.waitForURL('**/shops/*'), page.click('.shp-connect button[type="submit"]')]);
+    shopId = new URL(page.url()).pathname.split('/')[2];
+    log(`connected ${SHOP} as ${shopId}`);
+  }
+  await page.goto(`${CONSOLE}/shops/${shopId}`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('#set-known');
   const comps = flag('--competitors', 'https://www.4camping.ro,https://www.trisport.ro');
-  await page.fill('#known_competitors', comps.split(',').join('\n'));
-  await page.fill('#run_id', runId);
-  await shot('00-onboarding');
-  await Promise.all([page.waitForURL(`**/runs/${runId}`), page.click('form[data-form="new-run"] button[type="submit"]')]);
-  log(`run ${runId} started`);
+  await page.fill('#set-known', comps.split(',').join('\n'));
+  await page.click('[data-action="shop-save-settings"]');
+  await page.waitForFunction(() => document.querySelector('[data-action="shop-save-settings"]')?.disabled);
+  await shot('00-shop-settings');
+  await Promise.all([page.waitForURL(/\/runs\/[a-z0-9-]+$/), page.click('[data-action="shop-start-run"]')]);
+  runId = new URL(page.url()).pathname.split('/')[2];
+  log(`run ${runId} started (manual, from ${shopId}'s saved settings)`);
 
   // 2–3. Competitors and patterns: accept the agent's suggested selection
   await approve('competitors', 6, async () => {
@@ -135,8 +152,8 @@ try {
 } finally {
   await browser.close();
 }
-const logFile = path.join(RUNS_DIR, runId, 'log.jsonl');
-if (fs.existsSync(logFile)) {
+const logFile = runId ? path.join(RUNS_DIR, runId, 'log.jsonl') : '';
+if (logFile && fs.existsSync(logFile)) {
   console.log('\n--- agent timeline ---');
   for (const l of fs.readFileSync(logFile, 'utf8').trim().split('\n')) {
     const e = JSON.parse(l);

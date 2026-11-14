@@ -16,6 +16,12 @@
   align-items: flex-start;
   gap: 8px;
 }
+.site__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
 .site__url {
   display: inline-flex;
   align-items: center;
@@ -138,8 +144,8 @@ tr.is-blocked th {
    description, missing facts, history, research, more evidence). The score's breakdown is in its ⓘ tooltip. */
 .pattern {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 180px;
-  grid-template-areas: 'rank main side' '. more more';
+  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-areas: 'rank main' '. more';
   column-gap: 16px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--line-soft);
@@ -157,17 +163,6 @@ tr.is-blocked th {
   grid-area: main;
   min-width: 0;
 }
-.pattern__side {
-  grid-area: side;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.pattern__side .shot {
-  width: 100%;
-}
 .pattern__more {
   grid-area: more;
   min-width: 0;
@@ -182,8 +177,8 @@ tr.is-blocked th {
   margin: 0;
 }
 .patterns--pick .pattern {
-  grid-template-columns: 28px 30px minmax(0, 1fr) 150px;
-  grid-template-areas: 'pick rank main side' '. . more more';
+  grid-template-columns: 28px 30px minmax(0, 1fr);
+  grid-template-areas: 'pick rank main' '. . more';
   padding: 14px 0;
 }
 .patterns--pick .pattern__ev {
@@ -197,7 +192,7 @@ tr.is-blocked th {
 }
 .pattern.is-blocked .pattern__rank,
 .pattern.is-blocked .pattern__title,
-.pattern.is-blocked .pattern__side .shot {
+.pattern.is-blocked .pattern__ev .shot {
   opacity: 0.7;
 }
 .pattern__rank {
@@ -253,14 +248,34 @@ tr.is-blocked th {
   width: 14px;
   height: 14px;
 }
-.stg-tip .stg-tip__body {
+/* The score's ⓘ: a light box like the "Picked by you" label (white, ink outline), shown on hover and keyboard focus. */
+.stg-tip {
+  position: relative;
+  display: inline-flex;
+}
+.stg-tip__body {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  top: calc(100% + 6px);
   left: 0;
-  right: auto;
   width: min(360px, 80vw);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--people);
+  background: var(--bright-white);
+  color: var(--people);
+  font-size: var(--text-sm);
+  line-height: var(--lh-snug);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--dur-fast) var(--ease-out), visibility var(--dur-fast);
+}
+.stg-tip:hover .stg-tip__body,
+.stg-tip:focus-within .stg-tip__body {
+  opacity: 1;
+  visibility: visible;
 }
 .stg-tip__body .stg-score {
   margin: 0;
-  color: var(--bright-white);
 }
 .stg-tip__body .stg-score__k,
 .stg-tip__body .stg-sum__t b,
@@ -519,22 +534,12 @@ tr.is-blocked th {
 @media (max-width: 760px) {
   .pattern {
     grid-template-columns: 28px minmax(0, 1fr);
-    grid-template-areas: 'rank main' '. side' '. more';
+    grid-template-areas: 'rank main' '. more';
     padding: 14px 16px;
   }
   .patterns--pick .pattern {
     grid-template-columns: 28px 26px minmax(0, 1fr);
-    grid-template-areas: 'pick rank main' '. . side' '. . more';
-  }
-  .pattern__side {
-    align-items: flex-start;
-    margin-top: var(--space-3);
-  }
-  .pattern__side:empty {
-    display: none;
-  }
-  .pattern__side .shot {
-    width: 160px;
+    grid-template-areas: 'pick rank main' '. . more';
   }
   .pattern__ev,
   .patterns--pick .pattern__ev {

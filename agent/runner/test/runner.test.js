@@ -239,3 +239,49 @@ test('stop.json stops the run at any step, ends a live test and is logged once',
   assert.equal(readLog(dir).filter((e) => e.decision === 'stopped_by_owner').length, 1);
   unique(dir);
 });
+
+// Thresholds of scheduled runs (brief.options.guards): too few new ideas worth testing ends the run before the patterns
+// approval, with one logged "nothing_new"; approvals.json is never written by the runner.
+function guarded(guards) {
+  const dir = setup();
+  const b = readJson(dir, 'brief.json');
+  writeJson(dir, 'brief.json', { ...b, trigger: 'scheduled', schedule: 'Every week on Monday at 09:00', options: { persona_count: 20, guards } });
+  return dir;
+}
+test('guards: nothing new worth testing (strong ideas already adopted / dropped in the history book) ends the run as nothing_new', async () => {
+  fs.rmSync(path.join(process.env.HISTORY_DIR, 'poteca.jsonl'), { force: true });
+  const { appendHistory } = await import('../../../lib/history.js');
+  appendHistory('poteca', { run_id: 'old-run', event: 'adopted', pattern_key: 'banner@home', variant_id: 'v-p1-banner' });
+  appendHistory('poteca', { run_id: 'old-run', event: 'lab_scored', pattern_key: 'benefits@product', variant_id: 'v-p2-benefits', data: { probability: 0.1, decision: 'drop' } });
+  const dir = guarded({ max_spend_usd: 3, min_idea_score: 0.8, min_new_ideas: 1 });
+  assert.equal((await advance(dir)).waiting, 'competitors');
+  approve(dir, 'competitors', ['site-1', 'site-2', 'site-3']);
+  const r = await advance(dir);
+  assert.deepEqual(r, { state: 'done', nothing_new: true });
+  const log = readLog(dir);
+  const e = log.find((x) => x.decision === 'nothing_new');
+  assert.ok(e, 'nothing_new is logged');
+  assert.equal(e.step, 'done');
+  assert.match(e.reason, /^Ended: nothing new worth testing\. 0 of 4 ideas score 0\.8 or more/);
+  assert.deepEqual(e.input.settled, ['p1:adopted', 'p2:dropped'], 'p3 needs facts, p4 scores 0.7');
+  assert.ok(!log.some((x) => x.decision === 'wait_approval' && x.data.gate === 'patterns'), 'the owner is not asked to pick ideas');
+  assert.deepEqual(Object.keys(readJson(dir, 'approvals.json')), ['competitors'], 'the runner wrote no approval');
+  const n = log.length;
+  assert.equal((await advance(dir)).state, 'done');
+  assert.equal(readLog(dir).length, n, 'logged once');
+  unique(dir);
+});
+test('guards: enough new strong ideas -> ideas_checked, then the usual patterns approval; no guards -> no check', async () => {
+  fs.rmSync(path.join(process.env.HISTORY_DIR, 'poteca.jsonl'), { force: true });
+  const dir = guarded({ min_idea_score: 0.95, min_new_ideas: 2 });
+  await advance(dir);
+  approve(dir, 'competitors', ['site-1', 'site-2', 'site-3']);
+  assert.deepEqual(await advance(dir), { state: 'done', nothing_new: true }, 'only p1 scores 0.95+: 1 < 2');
+  const dir2 = guarded({ min_idea_score: 0.8, min_new_ideas: 2 });
+  await advance(dir2);
+  approve(dir2, 'competitors', ['site-1', 'site-2', 'site-3']);
+  assert.equal((await advance(dir2)).waiting, 'patterns', 'p1 and p2 are new and strong: the owner still decides');
+  assert.ok(readLog(dir2).some((x) => x.decision === 'ideas_checked'));
+  const plain = await ready({}, ['p1']);
+  assert.ok(!readLog(plain).some((x) => ['ideas_checked', 'nothing_new'].includes(x.decision)), 'a brief without guards is unchanged');
+});

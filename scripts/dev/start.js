@@ -72,6 +72,7 @@ function devEnv({ app, vercelUrl, ports }) {
     HISTORY_DIR: path.join(app, 'history'),
     CACHE_DIR: path.join(app, '.cache'),
     CONSOLE_CACHE_DIR: path.join(app, '.cache/console'),
+    SHOPS_STATE_DIR: path.join(app, 'state/shops'), // shop profiles, run settings and schedules (the scheduler runs: stub stages, no cost)
     SPLITPATH_CONNECTIONS_FILE: path.join(BASE, 'connections.json'),
     VERCEL_API_URL: vercelUrl,
     SHOP_URL: ports.shops[0].url,

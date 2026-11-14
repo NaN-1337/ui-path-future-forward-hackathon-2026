@@ -17,6 +17,8 @@ process.env.ADOPTED_DIR = path.join(tmp, 'adopted');
 process.env.SPLITPATH_CONNECTIONS_FILE = path.join(tmp, 'config', 'splitpath', 'connections.json');
 process.env.CONSOLE_CACHE_DIR = path.join(tmp, 'console-cache');
 process.env.PUBLISH_VARIANTS = '0';
+process.env.SHOPS_STATE_DIR = path.join(tmp, 'state', 'shops'); // shop profiles and schedules: never the repo's state/
+process.env.SCHEDULER = 'off';
 
 const { writeJson, readJson, now } = await import('../../lib/contracts.js');
 const { runDir, ensureDir } = await import('../../lib/paths.js');
@@ -1022,19 +1024,20 @@ test('capture estimate: more pages, more vision cost and time', async () => {
   assert.equal(competitorsValue('11'), null);
 });
 
-test('navigation: /new and /shops redirect to the Overview (/), keeping ?shop= / ?url=; sidebar Overview, Runs, History, How it works', async () => {
+test('navigation: /new redirects to Shops (keeping ?shop= / ?url=), /shops and /shops/<id> are pages; sidebar Overview, Shops, History, How it works, Runs', async () => {
   const app = createApp();
   const srv = await new Promise((r) => {
     const s = app.listen(0, '127.0.0.1', () => r(s));
   });
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
-    for (const [from, to] of [['/new', '/'], ['/shops', '/'], ['/new?shop=lumina', '/?shop=lumina'], ['/new?url=https%3A%2F%2Fx.ro', '/?url=https%3A%2F%2Fx.ro']]) {
+    for (const [from, to] of [['/new', '/shops'], ['/new?shop=lumina', '/shops?shop=lumina'], ['/new?url=https%3A%2F%2Fx.ro', '/shops?url=https%3A%2F%2Fx.ro']]) {
       const r = await fetch(base + from, { redirect: 'manual' });
       assert.equal(r.status, 302, from);
       assert.equal(r.headers.get('location'), to, from);
     }
-    assert.equal((await fetch(`${base}/`)).status, 200);
+    for (const p of ['/', '/shops', '/shops/lumina', '/shops/site-my-shop-ro']) assert.equal((await fetch(`${base}${p}`)).status, 200, p);
+    assert.equal((await fetch(`${base}/shops/Bad_Id`)).status, 404);
   } finally {
     await new Promise((r) => srv.close(r));
   }
@@ -1048,9 +1051,10 @@ test('navigation: /new and /shops redirect to the Overview (/), keeping ?shop= /
     const S = { route: { name: 'run', runId: 'old' }, ui: { by: 'owner', navOpen: false }, config: { product: 'Splitpath' }, run: null, runs };
     const html = run.renderSidebar(S);
     const labels = [...html.matchAll(/<span>([^<]+)<\/span><\/a>/g)].map((m) => m[1]);
-    assert.deepEqual(labels.filter((l) => l !== 'Connections'), ['Overview', 'History', 'How it works'], 'pages first');
+    assert.deepEqual(labels.filter((l) => l !== 'Connections'), ['Overview', 'Shops', 'History', 'How it works'], 'pages first');
     assert.ok(html.indexOf('How it works') < html.indexOf('run-nav__label">Runs<'), 'Runs is the last top-level item');
-    assert.ok(!/href="\/new"|>Shops</.test(html), 'no New run / Shops items');
+    assert.ok(!/href="\/new"/.test(html), 'no New run item');
+    assert.match(html, /href="\/shops" data-nav><svg[^]*?<span>Shops<\/span>/, 'Shops is in the sidebar');
     assert.ok(!/nav--run|\/runs\/old\/(competitors|capture|log)/.test(html), 'no per-run step items in the sidebar');
     // Runs open: grouped by shop, what needs you first, the open run highlighted, "View all runs" to /runs.
     const order = [...html.matchAll(/data-key="(old|busy|wait)"/g)].map((m) => m[1]);
@@ -1277,12 +1281,12 @@ test('explain mode: every marker in every page, panel and the viewer has a topic
   }
   for (const k of used) assert.ok(TOPICS[k], `xp('${k}') has no topic`);
   // Every page and panel the owner asked about has at least one marker.
-  for (const k of ['connect-shop', 'shop-picker', 'shoppers', 'lucky', 'new-competitors', 'latest-runs', 'runs-list', 'history-book', 'history-ideas', 'history-timeline', 'history-github', 'research', 'gate-competitors', 'match-score', 'left-out', 'gate-patterns', 'preselected', 'pattern-score', 'golive-split', 'golive-overrides', 'golive-unbuilt', 'variant-why', 'below-bar', 'lab-story', 'labsignals', 'labscore', 'winner', 'adopt', 'arms', 'log', 'gallery', 'follow', 'aa', 'personas', 'verdict', 'labconfidence', 'labflags', 'shopper-panel', 'how-page']) {
+  for (const k of ['connect-shop', 'connect-url', 'connect-details', 'connect-confirm', 'shops-list', 'shop-settings', 'shop-schedule', 'schedule-cost', 'schedule-triggers', 'shop-runs', 'start-now', 'shop-numbers', 'known-competitors', 'new-abroad', 'trigger', 'ov-needs', 'ov-live', 'ov-agents', 'ov-next', 'ov-spend', 'runs-filter', 'how-shops', 'guards', 'guard-budget', 'guard-cooldown', 'guard-spend', 'guard-ideas', 'schedule-paused', 'autopilot', 'auto-winner', 'shoppers', 'lucky', 'latest-runs', 'runs-list', 'history-book', 'history-ideas', 'history-timeline', 'history-github', 'research', 'gate-competitors', 'match-score', 'left-out', 'gate-patterns', 'preselected', 'pattern-score', 'golive-split', 'golive-overrides', 'golive-unbuilt', 'variant-why', 'below-bar', 'lab-story', 'labsignals', 'labscore', 'winner', 'adopt', 'arms', 'log', 'gallery', 'follow', 'aa', 'personas', 'verdict', 'labconfidence', 'labflags', 'shopper-panel', 'how-page']) {
     assert.ok(used.has(k), `no marker for ${k}`);
   }
   // Pages without a run: their cards render with no run at all.
-  const S = { ui: { xp: null, xpPos: null, newRun: { persona_count: 20, max_competitors: 5 } }, route: { name: 'history', shopId: 'lumina' }, history: { lumina: { events: 12, shop: { name: 'Lumina' }, github_url: 'https://github.com/x/y/tree/history/lumina' } } };
-  for (const k of ['shop-picker', 'shoppers', 'lucky', 'about-shop', 'waiting', 'runs-list', 'runs-nav', 'history-book', 'history-github', 'history-ideas', 'history-timeline', 'how-page', 'connections', 'gallery']) {
+  const S = { ui: { xp: null, xpPos: null, shopForm: {} }, route: { name: 'history', shopId: 'lumina' }, shop: {}, history: { lumina: { events: 12, shop: { name: 'Lumina' }, github_url: 'https://github.com/x/y/tree/history/lumina' } } };
+  for (const k of ['connect-shop', 'connect-url', 'connect-details', 'connect-confirm', 'shops-list', 'shop-settings', 'shop-schedule', 'schedule-cost', 'schedule-triggers', 'shop-runs', 'start-now', 'shop-numbers', 'known-competitors', 'new-abroad', 'ov-needs', 'ov-live', 'ov-agents', 'ov-next', 'ov-spend', 'runs-filter', 'how-shops', 'guards', 'guard-budget', 'guard-cooldown', 'guard-spend', 'guard-ideas', 'schedule-paused', 'autopilot', 'auto-winner', 'shoppers', 'lucky', 'runs-list', 'runs-nav', 'history-book', 'history-github', 'history-ideas', 'history-timeline', 'how-page', 'connections', 'gallery']) {
     assert.equal(TOPICS[k].noRun, true, `${k} opens without a run`);
     S.ui.xp = k;
     const html = renderXpCard(null, S, { n: 1, total: 3 });
@@ -1332,7 +1336,7 @@ test('views: pattern cards carry the score sum and "Pre-selected", competitor ca
   assert.match(html, /Pre-selected: top 3 by score/);
   assert.ok(!/data-action="fold"/.test(html), 'no Details button on a pattern card');
   assert.match(html, /class="pattern__desc">d</);
-  assert.match(html, /<button type="button" class="stg-info" aria-describedby="tip-score-p1"[^>]*>[\s\S]*?<span class="tip stg-tip__body" role="tooltip" id="tip-score-p1"><span class="stg-score stg-score--pattern small" data-pattern-score="p1">/);
+  assert.match(html, /<button type="button" class="stg-info" aria-describedby="tip-score-p1"[^>]*>[\s\S]*?<span class="stg-tip__body" role="tooltip" id="tip-score-p1"><span class="stg-score stg-score--pattern small" data-pattern-score="p1">/);
   assert.match(html.replace(/<[^>]+>/g, ''), /0\.40·0\.75 how common\+0\.25·1\.0 visible \(above the fold\)\+0\.20·1\.0 cheap to build\+0\.15 base=0\.90/);
   assert.match(patternRow(run, pats[0], { where: 'gate' }), /aria-describedby="tip-gate-score-p1"[\s\S]*id="tip-gate-score-p1"/, 'panel copy: its own tooltip ids');
   assert.ok(!/Pre-selected/.test(patternRow(run, pats[1])));
@@ -1697,4 +1701,558 @@ test('lab: "Who judged this run" is a plain card (no Details, no inputs); tabs s
   assert.match(panel, /data-segment="1"[\s\S]*Upgraders[\s\S]*People who upgrade/, 'groups visible from the start');
   assert.match(html, /class="tab__eff">Leaning better<\/span>[\s\S]*?<span class="tab__picks" title="14 of 20 preferred it · shoppers rated it higher \(\+0\.7 points out of 10\) · overall 70% towards the new version">14 of 20 shoppers preferred the new version<\/span>/);
   assert.ok(!/\+0\.7\/10/.test(html), 'no bare "+0.7/10" anywhere on the Lab');
+});
+
+// ---------- shops: profiles, run settings, schedules and the scheduler (injected clock, no real runs) ----------
+
+test('schedule math: next run for daily / weekly / every 2 weeks / monthly, in words; bad input in plain sentences', async () => {
+  const { nextRunAt, normalizeSchedule, describeSchedule } = await import('../public/js/schedule.js');
+  const at = (y, mo, d, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi); // local time, like the server's clock
+  const fri = at(2026, 11, 13, 10, 0); // Friday 13 Nov 2026, 10:00
+  assert.equal(nextRunAt({ every: 'off', time: '09:00' }, fri), null);
+  assert.deepEqual(nextRunAt({ every: 'daily', time: '09:00' }, fri), at(2026, 11, 14, 9, 0), 'daily: 09:00 already passed today -> tomorrow');
+  assert.deepEqual(nextRunAt({ every: 'daily', time: '11:30' }, fri), at(2026, 11, 13, 11, 30), 'daily: later today');
+  assert.deepEqual(nextRunAt({ every: 'daily', time: '10:00' }, fri), at(2026, 11, 14, 10, 0), 'strictly after now: never the same minute twice');
+  assert.deepEqual(nextRunAt({ every: 'weekly', time: '09:00', weekday: 1 }, fri), at(2026, 11, 16, 9, 0), 'weekly Monday');
+  assert.deepEqual(nextRunAt({ every: 'weekly', time: '12:00', weekday: 5 }, fri), at(2026, 11, 13, 12, 0), 'weekly, today later');
+  assert.deepEqual(nextRunAt({ every: 'weekly', time: '09:00', weekday: 5 }, fri), at(2026, 11, 20, 9, 0), 'weekly, today passed -> next week');
+  const bi = normalizeSchedule({ every: 'biweekly', time: '09:00', weekday: 1 }, fri);
+  assert.equal(bi.anchor, '2026-11-16', 'every 2 weeks counts from the first Monday after saving');
+  assert.deepEqual(nextRunAt(bi, fri), at(2026, 11, 16, 9, 0));
+  assert.deepEqual(nextRunAt(bi, at(2026, 11, 16, 9, 0)), at(2026, 11, 30, 9, 0), 'then two weeks later, not one');
+  assert.deepEqual(nextRunAt(bi, at(2026, 11, 24, 0, 0)), at(2026, 11, 30, 9, 0));
+  assert.deepEqual(nextRunAt({ every: 'monthly', time: '08:00', day: 1 }, fri), at(2026, 12, 1, 8, 0), 'monthly on the 1st');
+  assert.deepEqual(nextRunAt({ every: 'monthly', time: '08:00', day: 28 }, at(2027, 2, 28, 9, 0)), at(2027, 3, 28, 8, 0), 'monthly across February');
+  assert.deepEqual(nextRunAt({ every: 'monthly', time: '08:00', day: 13 }, fri), at(2026, 12, 13, 8, 0), 'monthly, this month passed');
+  assert.equal(describeSchedule({ every: 'weekly', time: '09:00', weekday: 1 }), 'Every week on Monday at 09:00');
+  assert.equal(describeSchedule({ every: 'monthly', time: '08:00', day: 2 }), 'Every month on the 2nd at 08:00');
+  assert.equal(describeSchedule({ every: 'biweekly', time: '07:15', weekday: 0 }), 'Every 2 weeks on Sunday at 07:15');
+  assert.equal(describeSchedule({ every: 'off' }), 'Off');
+  assert.throws(() => normalizeSchedule({ every: 'hourly' }), /is not a schedule/);
+  assert.throws(() => normalizeSchedule({ every: 'daily', time: '25:00' }), /Time of day/);
+  assert.throws(() => normalizeSchedule({ every: 'monthly', day: 31 }), /1 to 28/);
+});
+
+test('shop profiles: connect (registry shops are not duplicated), run settings, schedule; atomic files in SHOPS_STATE_DIR only', async () => {
+  const P = await import('../lib/shop-profiles.js');
+  const { listShops } = await import('../../lib/shops.js');
+  const registry = listShops();
+  assert.equal(P.stateDir(), process.env.SHOPS_STATE_DIR, 'tests never write the repo state/');
+  assert.throws(() => P.connectShop({ shop_url: 'not a url' }), /not a web address/);
+  assert.throws(() => P.connectShop({ shop_url: 'https://my-shop.ro', category: '' }), /what the shop sells/);
+  assert.throws(() => P.connectShop({ shop_url: 'https://my-shop.ro', category: 'Shoes', country: 'Romania' }), /two-letter/);
+  const reg = registry[0];
+  assert.deepEqual(P.connectShop({ shop_url: reg.public_url }), { id: reg.id, existing: true }, 'a shop on this server is named, not added again');
+  const c = P.connectShop({ shop_url: 'www.my-shop.ro/some/page', category: 'Trail shoes', country: 'ro', language: 'RO', price_positioning: 'premium' });
+  assert.deepEqual(c, { id: 'site-my-shop-ro', existing: false });
+  const file = path.join(process.env.SHOPS_STATE_DIR, 'site-my-shop-ro.json');
+  assert.ok(fs.existsSync(file));
+  assert.deepEqual(fs.readdirSync(process.env.SHOPS_STATE_DIR).filter((f) => f.endsWith('.tmp')), [], 'no temp file left behind');
+  let shop = P.resolveShop('site-my-shop-ro');
+  assert.equal(shop.kind, 'connected');
+  assert.equal(shop.capability, 'analysis', 'a connected shop stays analysis only');
+  assert.equal(shop.shop_url, 'https://www.my-shop.ro');
+  assert.deepEqual(shop.details, { category: 'Trail shoes', country: 'RO', language: 'ro', price_positioning: 'premium' });
+  assert.deepEqual(shop.settings, { persona_count: 20, lucky: false, known_competitors: [], competitors_abroad: true }, 'defaults');
+  assert.equal(shop.schedule.every, 'off');
+  assert.throws(() => P.saveSettings('site-my-shop-ro', { persona_count: 3 }), /whole number from 4 to 100/);
+  shop = P.saveSettings('site-my-shop-ro', { persona_count: 12, lucky: true, known_competitors: 'a.test, https://b.test\nc.test', competitors_abroad: false });
+  assert.deepEqual(shop.settings, { persona_count: 12, lucky: true, known_competitors: ['https://a.test', 'https://b.test', 'https://c.test'], competitors_abroad: false });
+  // The brief a run of this shop gets: the four settings, the agent's defaults for the rest (no run name, capture or cap input).
+  const { buildBrief } = await import('../lib/run-state.js');
+  const b = buildBrief(P.briefInputFor(shop), { trigger: 'scheduled', schedule: 'Every week on Monday at 09:00' });
+  assert.equal(b.trigger, 'scheduled');
+  assert.equal(b.schedule, 'Every week on Monday at 09:00');
+  assert.match(b.run_id, /^my-shop-[a-z0-9]{4}$/, 'run id made from the shop');
+  assert.deepEqual(b.options, { persona_count: 12, max_revise_rounds: 1, lucky: true, max_competitors: 5, competitors_abroad: false }, 'max 5 competitors, all pages one each (no capture option)');
+  assert.equal(b.category, 'Trail shoes');
+  assert.equal(b.price_positioning, 'premium');
+  assert.ok(!('shop_id' in b), 'a connected site has no registry id');
+  // A manual brief: trigger manual, never "scheduled" from the request body.
+  const m = buildBrief({ ...P.briefInputFor(shop), trigger: 'scheduled', schedule: 'fake' });
+  assert.equal(m.trigger, 'manual');
+  assert.ok(!('schedule' in m));
+  // Registry shops: details from the registry, settings saved in their own file.
+  const lumina = P.saveSettings('lumina', { persona_count: 30 });
+  assert.equal(lumina.kind, 'registry');
+  assert.equal(lumina.capability, 'full');
+  assert.equal(lumina.settings.persona_count, 30);
+  assert.equal(P.briefInputFor(lumina).shop_id, 'lumina');
+  // Schedule: next due time from "now", never in the past, so saving never starts a run.
+  const now = new Date(2026, 10, 13, 10, 0);
+  assert.throws(() => P.saveSchedule('lumina', { every: 'weekly', time: '9am' }, { now }), /Time of day/);
+  const sch = P.saveSchedule('lumina', { every: 'weekly', weekday: 1, time: '09:00' }, { now });
+  assert.equal(sch.schedule_text, 'Every week on Monday at 09:00');
+  assert.equal(new Date(sch.next_at).getTime(), new Date(2026, 10, 16, 9, 0).getTime());
+  assert.equal(P.saveSchedule('lumina', { every: 'off' }, { now }).next_at, null);
+  assert.equal(P.resolveShop('nope-not-a-shop'), null);
+});
+
+test('scheduler (fake clock): due + free starts one scheduled run, busy skips with the reason, overdue on start-up runs once, no catch-up storm', async () => {
+  const P = await import('../lib/shop-profiles.js');
+  const { createScheduler } = await import('../lib/scheduler.js');
+  const at = (d, h, mi = 0) => new Date(2026, 10, d, h, mi);
+  P.saveGuards('lumina', { cooldown_days: 0 }); // earlier tests made a Lumina winner permanent; cool-down has its own test
+  P.saveSchedule('lumina', { every: 'daily', time: '09:00' }, { now: at(13, 10) }); // next: Sat 14 Nov 09:00
+  let runs = [];
+  const started = [];
+  const sched = createScheduler({
+    runs: () => runs,
+    start: (id, ctx) => {
+      started.push({ id, ctx });
+      const r = { run_id: `lumina-${started.length}`, status: 'running', shop_id: 'lumina', brief: { shop_url: 'https://lumina.bdycot.com', created_at: new Date().toISOString(), trigger: 'scheduled' }, stage: { label: 'Competitors' } };
+      runs = [r, ...runs];
+      return r;
+    },
+    log: () => {},
+  });
+  assert.deepEqual(sched.tick(at(14, 8, 59)), [], 'not due yet');
+  assert.equal(started.length, 0);
+  // Due and free: one run, and the next due time moves to tomorrow.
+  let done = sched.tick(at(14, 9, 0));
+  assert.equal(done.length, 1);
+  assert.equal(done[0].outcome, 'started', done[0].reason);
+  assert.equal(done[0].run_id, 'lumina-1');
+  assert.equal(started.length, 1);
+  assert.equal(started[0].id, 'lumina');
+  let shop = P.resolveShop('lumina', { runs });
+  assert.equal(new Date(shop.next_at).getTime(), at(15, 9).getTime());
+  assert.equal(shop.triggers[0].outcome, 'started');
+  assert.deepEqual(sched.tick(at(14, 9, 1)), [], 'the same due time never starts twice');
+  // Next day: the run from yesterday still waits for you -> skipped, nothing started, the reason recorded.
+  runs[0] = { ...runs[0], status: 'waiting', pendingGate: 'patterns' };
+  done = sched.tick(at(15, 9, 0));
+  assert.equal(done[0].outcome, 'skipped');
+  assert.match(done[0].reason, /Previous run lumina-1 is waiting for you \(pick the ideas\)/);
+  assert.equal(started.length, 1, 'skip-when-busy: no new run');
+  shop = P.resolveShop('lumina', { runs });
+  assert.equal(shop.triggers[0].outcome, 'skipped');
+  assert.equal(shop.triggers[0].blocking_run, 'lumina-1');
+  for (const [status, re] of [['running', /still in progress/], ['paused', /is paused/], ['error', /failed\. Resume or stop it first/]]) {
+    assert.match(P.busyReason('lumina', [{ ...runs[0], status }]).reason, re, status);
+  }
+  assert.equal(P.busyReason('lumina', [{ ...runs[0], status: 'done' }]), null, 'a finished run does not block');
+  assert.equal(P.busyReason('lumina', [{ ...runs[0], status: 'stopped' }]), null);
+  // The console was down for 4 days: on start-up it runs once (overdue), and the next time is in the future.
+  runs[0] = { ...runs[0], status: 'done', pendingGate: null };
+  done = sched.tick(at(20, 14, 30));
+  assert.equal(done.length, 1);
+  assert.equal(done[0].outcome, 'started');
+  assert.equal(done[0].late_min, (at(20, 14, 30) - at(16, 9)) / 60000, 'it says how late it ran');
+  assert.equal(started.length, 2, 'once, not once per missed day');
+  assert.equal(new Date(P.resolveShop('lumina', { runs }).next_at).getTime(), at(21, 9).getTime());
+  assert.deepEqual(sched.tick(at(20, 14, 31)), [], 'no catch-up storm');
+  // A start that throws is recorded, never thrown out of the timer.
+  runs = [];
+  const broken = createScheduler({ runs: () => [], start: () => { throw new Error('disk full'); }, log: () => {} });
+  done = broken.tick(at(21, 9));
+  assert.equal(done[0].outcome, 'failed');
+  assert.match(done[0].reason, /disk full/);
+  // Off: nothing is due.
+  P.saveSchedule('lumina', { every: 'off' }, { now: at(21, 10) });
+  assert.deepEqual(sched.tick(at(30, 9)), []);
+  // start() ticks right away (overdue on start-up) and stop() clears the timer.
+  const s2 = createScheduler({ profiles: () => [], log: () => {} });
+  s2.start(60000);
+  assert.equal(s2.running, true);
+  s2.stop();
+  assert.equal(s2.running, false);
+});
+
+test('shops over HTTP: connect (JSON only), settings, schedule, detail with cost and triggers; the tick endpoint exists only in SCHEDULER=manual', async () => {
+  const { createScheduler } = await import('../lib/scheduler.js');
+  const app = createApp();
+  const srv = await new Promise((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const j = (method, url, body) => fetch(base + url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await fetch(`${base}/api/shops/connect`, { method: 'POST', body: 'shop_url=x' })).status, 415);
+    let r = await j('POST', '/api/shops/connect', { shop_url: 'https://http-shop.example', category: 'Bikes', country: 'DE', language: 'de', price_positioning: 'budget' });
+    assert.equal(r.status, 201);
+    let d = await r.json();
+    assert.equal(d.id, 'site-http-shop-example');
+    assert.equal(d.shop.name, 'http-shop.example');
+    r = await j('POST', '/api/shops/connect', { shop_url: 'https://lumina.bdycot.com' });
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).id, 'lumina', 'registry shop: named, not duplicated');
+    r = await j('PUT', '/api/shops/site-http-shop-example/settings', { persona_count: 50, lucky: false, known_competitors: 'x.test', competitors_abroad: true });
+    d = await r.json();
+    assert.equal(d.shop.settings.persona_count, 50);
+    assert.equal((await j('PUT', '/api/shops/site-http-shop-example/settings', { persona_count: 500 })).status, 400);
+    r = await j('PUT', '/api/shops/site-http-shop-example/schedule', { every: 'monthly', day: 3, time: '06:30' });
+    d = await r.json();
+    assert.equal(d.shop.schedule_text, 'Every month on the 3rd at 06:30');
+    assert.ok(new Date(d.shop.next_at) > new Date());
+    assert.equal(d.scheduler, 'off');
+    assert.equal(d.cost.average, null, 'no finished run: the page shows an estimate instead');
+    assert.equal((await fetch(`${base}/api/shops/site-nope`)).status, 404);
+    assert.equal((await j('PUT', '/api/shops/site-nope/settings', {})).status, 404);
+    assert.equal((await j('POST', '/api/scheduler/tick', {})).status, 404, 'no tick endpoint on a normal console');
+    const ov = await (await fetch(`${base}/api/overview`)).json();
+    assert.ok(Array.isArray(ov.live) && Array.isArray(ov.scheduled));
+    assert.ok(ov.scheduled.some((x) => x.shop_id === 'site-http-shop-example' && x.schedule_text.startsWith('Every month')));
+    assert.equal(typeof ov.spend.total, 'number');
+    const list = await (await fetch(`${base}/api/shops`)).json();
+    const ext = list.external.find((e) => e.id === 'site-http-shop-example');
+    assert.ok(ext, 'a connected shop without runs is listed');
+    assert.equal(ext.profile.every, 'monthly');
+    assert.equal(ext.capability, 'analysis');
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
+  // SCHEDULER=manual (tests): a fake-clock tick over HTTP.
+  const prev = process.env.SCHEDULER;
+  process.env.SCHEDULER = 'manual';
+  const calls = [];
+  const app2 = createApp({ scheduler: createScheduler({ profiles: () => [], log: () => {}, start: (id) => calls.push(id) }) });
+  const srv2 = await new Promise((r) => {
+    const s = app2.listen(0, '127.0.0.1', () => r(s));
+  });
+  try {
+    const r = await fetch(`http://127.0.0.1:${srv2.address().port}/api/scheduler/tick`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ now: '2026-11-20T09:00:00Z' }) });
+    assert.equal(r.status, 200);
+    assert.deepEqual((await r.json()).done, []);
+  } finally {
+    process.env.SCHEDULER = prev;
+    await new Promise((r) => srv2.close(r));
+  }
+});
+
+test('AI spend and the trigger badge: all time and last 7 days; Manual vs Scheduled everywhere a run is named', async () => {
+  const { spendOf } = await import('../lib/overview-data.js');
+  const now = new Date('2026-11-14T12:00:00Z');
+  const runs = [
+    { cost: 1.2, trigger: 'scheduled', brief: { created_at: '2026-11-13T09:00:00Z' } },
+    { cost: 0.3, trigger: 'manual', brief: { created_at: '2026-11-10T09:00:00Z' } },
+    { cost: 2, trigger: 'manual', brief: { created_at: '2026-10-01T09:00:00Z' } },
+    { cost: null, brief: { created_at: '2026-11-14T09:00:00Z' } },
+  ];
+  assert.deepEqual(spendOf(runs, now), { total: 3.5, last7: 1.5, runs: 4, runs7: 3, scheduled7: 1.2 });
+  const { triggerBadge } = await import('../public/js/ui.js');
+  assert.match(triggerBadge({ brief: {} }), /tag--people[^]*Manual/, 'old briefs without trigger are manual');
+  assert.match(triggerBadge({ trigger: 'scheduled', brief: { schedule: 'Every week on Monday at 09:00' } }), /tag--agent[^]*Scheduled · weekly/);
+  assert.match(triggerBadge({ trigger: 'scheduled', brief: { schedule: 'Every week on Monday at 09:00' } }, { short: true }), />Scheduled</);
+  const { renderRunsPage, filterRuns, renderOverview } = await import('../public/js/views/overview.js');
+  const list = [
+    { run_id: 'm1', trigger: 'manual', status: 'done', brief: { shop_url: 'http://a.test', created_at: '2026-11-10T10:00:00Z' }, stage: { state: 'done', label: 'Winner' }, cost: 0.4 },
+    { run_id: 's1', trigger: 'scheduled', status: 'waiting', pendingGate: 'patterns', brief: { shop_url: 'http://a.test', created_at: '2026-11-12T10:00:00Z', trigger: 'scheduled', schedule: 'Every day at 09:00' }, stage: { state: 'waiting', label: 'Patterns' }, runner: { running: true }, cost: 0.1 },
+  ];
+  assert.deepEqual(filterRuns(list, 'scheduled').map((r) => r.run_id), ['s1']);
+  assert.deepEqual(filterRuns(list, 'manual').map((r) => r.run_id), ['m1']);
+  const page = renderRunsPage({ runs: list, ui: { runsFilter: 'all' } });
+  assert.ok(!/>New run<|uip-cta/.test(page), 'no New run button on Runs');
+  assert.match(page, /Scheduled · daily/);
+  assert.match(page, />Manual</);
+  const ov = renderOverview({ runs: list, overview: { live: [], scheduled: [], spend: { total: 0.5, last7: 0.5, runs: 2, runs7: 2, scheduled7: 0.1 } }, ui: {} });
+  assert.ok(!/Connect your shop/.test(ov), 'the Overview has no connect form');
+  for (const t of ['Needs your input', 'Live tests running', 'Agents working now', 'Next scheduled runs', 'Recent runs', 'AI spend, last 7 days']) assert.ok(ov.includes(t), t);
+  assert.match(ov, /href="\/runs\/s1\?approve=patterns"/, 'needs your input links straight to the approval');
+  assert.match(ov, /No agent is working right now\. 1 run waits for you\./, 'a watching runner that waits is not "working"');
+  const empty = renderOverview({ runs: [], overview: { live: [], scheduled: [], spend: { total: 0, last7: 0, runs: 0, runs7: 0, scheduled7: 0 } }, ui: {} });
+  assert.match(empty, /Connect your first shop[^]*href="\/shops"/);
+});
+
+test('pre-checks (fake clock): monthly budget, cool-down after a winner, auto-pause after 3 bad scheduled runs + Resume; spending limit stops a run', async () => {
+  const P = await import('../lib/shop-profiles.js');
+  const { createScheduler } = await import('../lib/scheduler.js');
+  const { appendHistory } = await import('../../lib/history.js');
+  const at = (d, h, mi = 0) => new Date(2026, 10, d, h, mi);
+  const id = P.connectShop({ shop_url: 'https://guard-shop.ro', category: 'Lamps', country: 'RO', language: 'ro' }).id;
+  const url = 'https://guard-shop.ro';
+  const run = (n, extra = {}) => ({ run_id: `g-${n}`, status: 'done', trigger: 'scheduled', cost: 0, ended: null, brief: { shop_url: url, created_at: at(n, 9).toISOString() }, stage: { label: 'Winner' }, ...extra });
+  assert.deepEqual(P.resolveShop(id).guards, { monthly_budget_usd: 10, cooldown_days: 7, max_spend_usd: 3, min_idea_score: 0.5, min_new_ideas: 1, manual_too: false }, 'defaults');
+  assert.throws(() => P.saveGuards(id, { min_idea_score: 2 }), /Minimum idea score must be a number from 0 to 1/);
+  P.saveSchedule(id, { every: 'daily', time: '09:00' }, { now: at(1, 10) });
+  let runs = [];
+  const started = [];
+  const stops = [];
+  const sched = createScheduler({ runs: () => runs, start: (sid) => { started.push(sid); return { run_id: `new-${started.length}` }; }, stop: async (rid, o) => stops.push({ rid, ...o }), log: () => {} });
+  // 1. Monthly budget: $8.50 spent this month + a $2 run (the average of finished runs) > $10 -> skipped.
+  runs = [run(1, { cost: 2 }), run(1, { run_id: 'g-1b', cost: 6.5, trigger: 'manual' })];
+  let d = sched.tick(at(2, 9));
+  assert.equal(d[0].outcome, 'skipped');
+  assert.equal(d[0].check, 'budget');
+  assert.match(d[0].reason, /^Monthly AI budget: \$8\.50 spent this month \+ about \$4\.25 for one run would pass the \$10\.00 budget\.$/);
+  P.saveGuards(id, { monthly_budget_usd: 20 });
+  d = sched.tick(at(3, 9));
+  assert.equal(d[0].outcome, 'started', 'a bigger budget lets it start');
+  runs = [run(1, { cost: 2 })];
+  // Last month's spend does not count.
+  assert.equal(P.monthSpend(id, [run(1, { cost: 9, brief: { shop_url: url, created_at: new Date(2026, 9, 30).toISOString() } })], at(4, 9)), 0);
+  // 2. Cool-down: a winner made permanent 2 days ago (history book) -> skipped for 7 days.
+  const hist = path.join(process.env.HISTORY_DIR, `${id}.jsonl`);
+  fs.mkdirSync(path.dirname(hist), { recursive: true });
+  fs.appendFileSync(hist, `${JSON.stringify({ ts: at(2, 12).toISOString(), shop_id: id, run_id: 'g-1', event: 'adopted', pattern_key: 'banner@home', variant_id: 'v-p1-banner' })}\n`);
+  d = sched.tick(at(4, 9));
+  assert.equal(d[0].check, 'cooldown');
+  assert.match(d[0].reason, /^Cool-down: a winner was made permanent on 2026-11-02; it gets 7 days to be measured \(6 days left\)\.$/);
+  d = sched.tick(at(10, 9));
+  assert.equal(d[0].outcome, 'started', 'cool-down over');
+  // 3. Busy: a live test running (the run waits at the winner) -> skipped.
+  runs = [run(10, { status: 'waiting', pendingGate: 'winner' })];
+  d = sched.tick(at(11, 9));
+  assert.equal(d[0].check, 'busy');
+  assert.match(d[0].reason, /waiting for you \(pick the winner\)/);
+  // 4. Auto-pause: 3 scheduled runs in a row failed / hit the limit / found nothing new -> paused, nothing more starts.
+  runs = [run(13, { ended: 'nothing_new' }), run(12, { status: 'stopped', ended: 'spend_cap' }), run(11, { ended: 'nothing_new' }), run(10, { status: 'done' })];
+  const n0 = started.length;
+  d = sched.tick(at(13, 12));
+  assert.equal(d[0].outcome, 'paused');
+  assert.match(d[0].reason, /the last 3 scheduled runs found nothing new worth testing or hit the spending limit \(g-13, g-12, g-11\)/);
+  let shop = P.resolveShop(id, { runs });
+  assert.ok(shop.paused, 'the shop page shows it paused');
+  assert.equal(shop.next_at, null);
+  assert.equal(shop.triggers[0].outcome, 'paused');
+  assert.deepEqual(sched.tick(at(20, 9)), [], 'a paused schedule starts nothing');
+  assert.equal(started.length, n0);
+  assert.match(P.preCheck(shop, runs, { now: at(20, 9) }).reason, /^Schedule paused:/);
+  // A manual run in between does not reset the streak; one good scheduled run does.
+  assert.equal(P.pauseReason(id, [run(14, { trigger: 'scheduled', status: 'done' }), ...runs]), null);
+  // Resume: those runs are acknowledged (no instant re-pause), the next time counts from now.
+  shop = P.resumeSchedule(id, { runs, now: at(20, 10) });
+  assert.equal(shop.paused, null);
+  assert.equal(new Date(shop.next_at).getTime(), at(21, 9).getTime());
+  d = sched.tick(at(21, 9));
+  assert.equal(d[0].outcome, 'started', 'resumed: it runs again');
+  // 5. Spending limit: a run carrying guards past max_spend_usd is stopped once, by "scheduler", with the reason.
+  runs = [run(21, { status: 'running', cost: 3.4, brief: { shop_url: url, created_at: at(21, 9).toISOString(), options: { guards: { max_spend_usd: 3 } } } }), run(20, { status: 'running', cost: 50, brief: { shop_url: url, created_at: at(20, 9).toISOString(), options: {} } })];
+  d = sched.tick(at(21, 9, 30));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(stops, [{ rid: 'g-21', by: 'scheduler', reason: 'spending limit $3.00 reached ($3.40 spent)' }], 'only the run with guards; never a manual run without them');
+  assert.equal(d.find((x) => x.outcome === 'stopped').run_id, 'g-21');
+  sched.tick(at(21, 9, 31));
+  assert.equal(stops.length, 1, 'stopped once');
+  assert.equal(P.resolveShop(id, { runs }).triggers.find((t) => t.outcome === 'stopped').run_id, 'g-21');
+  // Scheduled briefs carry the run filters; manual ones only with "use these filters for Start a run now too".
+  const { buildBrief } = await import('../lib/run-state.js');
+  const g = P.runGuards(P.resolveShop(id).guards);
+  assert.deepEqual(g, { max_spend_usd: 3, min_idea_score: 0.5, min_new_ideas: 1 });
+  assert.deepEqual(buildBrief(P.briefInputFor(P.resolveShop(id)), { trigger: 'scheduled', guards: g }).options.guards, g, 'schema-valid guards in brief.options');
+  assert.equal(P.saveGuards(id, { manual_too: true }).guards.manual_too, true);
+  // Runs that ended early read as done / stopped with why.
+  const { runStatus, getPendingGate } = await import('../lib/run-state.js');
+  const nn = [{ step: 'patterns', decision: 'ranked_gaps' }, { step: 'done', decision: 'nothing_new', reason: 'Ended: nothing new worth testing.' }];
+  assert.equal(runStatus(nn, { running: false }, getPendingGate(nn, {})), 'done');
+});
+
+test('auto-adopt rule (live visitors only): meets / not enough visitors / not sure enough / paused variant / kill switch', async () => {
+  const { autoAdoptCheck, normalCdf } = await import('../public/js/autoadopt.js');
+  assert.ok(Math.abs(normalCdf(1.6449) - 0.95) < 1e-4);
+  assert.ok(Math.abs(normalCdf(0) - 0.5) < 1e-7);
+  const arms = (c, v, n = 2000, extra = {}) => [{ variant_id: 'control', visitors: n, add_to_cart: c }, { variant_id: 'v-p1-banner', visitors: n, add_to_cart: v, ...extra }];
+  let c = autoAdoptCheck({ arms: arms(100, 150), rule: {} });
+  assert.equal(c.ok, true, c.reason);
+  assert.equal(c.leader, 'v-p1-banner');
+  assert.ok(c.confidence > 0.99);
+  assert.ok(Math.abs(c.lift_pts - 2.5) < 1e-9);
+  c = autoAdoptCheck({ arms: arms(10, 20, 400), rule: {} });
+  assert.equal(c.ok, false);
+  assert.equal(c.reason, 'Waiting for enough visitors to auto-adopt: 400 of 1000 per version.');
+  assert.equal(autoAdoptCheck({ arms: [...arms(100, 150), { variant_id: 'v-p2', visitors: 300, add_to_cart: 1 }], rule: {} }).have, 300, 'every version needs the visitors');
+  c = autoAdoptCheck({ arms: arms(100, 112), rule: {} });
+  assert.equal(c.ok, false);
+  assert.match(c.reason, /^Not sure enough yet: \d+\.\d% that the leader beats your shop, 95% needed\.$/);
+  assert.equal(autoAdoptCheck({ arms: arms(100, 112), rule: { min_confidence: 0.75 } }).ok, true, 'a lower bar the owner set');
+  assert.equal(autoAdoptCheck({ arms: arms(150, 100), rule: {} }).reason, 'No variant beats the current shop.');
+  c = autoAdoptCheck({ arms: arms(100, 150, 2000, { paused: true }), rule: {} });
+  assert.equal(c.ok, false, 'a variant paused by the kill switch never wins');
+  assert.equal(c.reason, 'Every variant is paused by the kill switch.');
+  c = autoAdoptCheck({ arms: [...arms(100, 150, 2000, { paused: true }), { variant_id: 'v-p2', visitors: 2000, add_to_cart: 104 }], rule: {} });
+  assert.equal(c.leader, 'v-p2', 'the paused one is left out');
+  assert.equal(c.ok, false);
+  assert.equal(autoAdoptCheck({ arms: arms(100, 150), status: 'paused', rule: {} }).reason, 'The live test is paused by the kill switch.');
+});
+
+test('autopilot settings: on by default for scheduled runs, the winner toggle off by default; who/when recorded; only scheduled briefs carry it', async () => {
+  const P = await import('../lib/shop-profiles.js');
+  const { buildBrief } = await import('../lib/run-state.js');
+  const id = P.connectShop({ shop_url: 'https://auto-shop.ro', category: 'Mugs', country: 'RO', language: 'ro' }).id;
+  let shop = P.resolveShop(id);
+  assert.equal(shop.autopilot.enabled, true, 'run on its own: on by default');
+  assert.equal(shop.autopilot.auto_adopt_winner, false, 'automatic winners: off by default');
+  const now = new Date('2026-11-14T10:00:00Z');
+  shop = P.saveSchedule(id, { every: 'weekly', weekday: 1, time: '09:00', by: 'Ana' }, { now });
+  assert.equal(shop.autopilot.set_by, 'Ana', 'turning the schedule on with autopilot on records who');
+  assert.equal(shop.autopilot.set_at, now.toISOString());
+  assert.throws(() => P.saveAutopilot(id, { auto_adopt_winner: true }), /Say who changes the rule/);
+  assert.throws(() => P.saveAutopilot(id, { max_ideas: 6, by: 'Ana' }), /Ideas to build must be a whole number from 1 to 4/);
+  const later = new Date('2026-11-15T08:00:00Z');
+  shop = P.saveAutopilot(id, { auto_adopt_winner: true, by: 'Bo' }, { now: later });
+  assert.equal(shop.autopilot.winner_set_by, 'Bo');
+  assert.equal(shop.autopilot.winner_set_at, later.toISOString());
+  assert.equal(shop.autopilot.set_by, 'Ana', 'the autopilot record is kept');
+  const ap = { enabled: true, set_by: 'Ana', set_at: now.toISOString(), max_ideas: 3, min_idea_score: 0.5, auto_adopt_winner: true, winner_set_by: 'Bo', winner_set_at: later.toISOString(), min_confidence: 0.95, min_visitors_per_version: 1000, max_live_days: 14 };
+  assert.deepEqual(buildBrief(P.briefInputFor(shop), { trigger: 'scheduled', autopilot: ap }).options.autopilot, ap, 'schema-valid in a scheduled brief');
+  assert.ok(!('autopilot' in buildBrief(P.briefInputFor(shop), { trigger: 'manual', autopilot: ap }).options), 'manual runs always ask');
+  shop = P.saveAutopilot(id, { enabled: false, by: 'Ana' });
+  assert.equal(shop.autopilot.enabled, false, 'Ask me at every step');
+});
+
+// A run state as getRunState shapes it, for the gate rules.
+function apRun(extra = {}) {
+  const sites = [
+    { id: 'site-1', name: 'One', kind: 'competitor', score: 0.8 },
+    { id: 'site-2', name: 'Two', kind: 'competitor', score: 0.7 },
+    { id: 'site-3', name: 'Three', kind: 'inspiration' },
+    { id: 'ref', name: 'Marketplace', kind: 'reference' },
+  ];
+  const pats = [
+    { id: 'p1', type: 'banner', page: 'home', title: 'Bar', score: 0.95, rank: 1, needs_facts: false },
+    { id: 'p2', type: 'benefits', page: 'product', title: 'Icons', score: 0.9, rank: 2, needs_facts: false },
+    { id: 'p3', type: 'proof', page: 'product', title: 'Stars', score: 0.85, rank: 3, needs_facts: true },
+    { id: 'p4', type: 'offer_framing', page: 'cart', title: 'Progress', score: 0.7, rank: 4, needs_facts: false },
+    { id: 'p5', type: 'urgency', page: 'product', title: 'Stock', score: 0.6, rank: 5, needs_facts: false },
+    { id: 'p6', type: 'trust', page: 'cart', title: 'Badges', score: 0.3, rank: 6, needs_facts: false },
+  ];
+  const ok = { pass: true };
+  return {
+    run_id: 'ap-run',
+    shop: { id: 'ap-shop', registry_id: null },
+    approvals: {},
+    log: [],
+    competitors: { sites },
+    patterns: { patterns: pats },
+    phases: { 'v-p1-banner': { variant_id: 'v-p1-banner', title: 'Bar', phase: 'scored' }, 'v-p2-benefits': { variant_id: 'v-p2-benefits', title: 'Icons', phase: 'scored' }, 'v-p4-offer': { variant_id: 'v-p4-offer', title: 'Progress', phase: 'scored' } },
+    variants: {
+      'v-p1-banner': { status: 'verified', checks: { build: ok, smoke: ok, visibility: ok, design: { pass: true } } },
+      'v-p2-benefits': { status: 'verified', checks: { build: ok, smoke: ok, visibility: ok, design: { pass: false, detail: 'low' } } },
+      'v-p4-offer': { status: 'verified', checks: { build: ok, smoke: ok, visibility: ok } },
+    },
+    lab: { aa: { probability: 0.5, aa_ok: true }, results: { 'v-p1-banner': { decision: 'promote', flags: [] }, 'v-p2-benefits': { decision: 'promote', flags: [] }, 'v-p4-offer': { decision: 'promote', flags: ['position_bias'] } } },
+    ...extra,
+  };
+}
+const AP_RULE = { enabled: true, set_by: 'Ana', set_at: '2026-11-14T10:00:00.000Z', max_ideas: 3, min_idea_score: 0.5, auto_adopt_winner: false, min_confidence: 0.95, min_visitors_per_version: 1000, max_live_days: 14 };
+
+test('autopilot gate rules: competitors / patterns / go-live / winner, each with its pass and its fallback to the owner', async () => {
+  const A = await import('../lib/autopilot.js');
+  const { defaultForm } = await import('../public/js/views/approvals.js');
+  // Competitors: exactly the panel's pre-ticked list (no reference marketplace), when ≥ 2 shops like yours are on it.
+  let run = apRun();
+  let d = A.decideCompetitors(run, AP_RULE);
+  assert.equal(d.ok, true);
+  assert.deepEqual(d.body.items, defaultForm(run, 'competitors').items, 'the same items the owner’s panel pre-ticks');
+  assert.deepEqual(d.body.items, ['site-1', 'site-2', 'site-3']);
+  assert.match(d.body.comment, /^Approved automatically by your rule \(set by Ana on 2026-11-14\): the agent’s own selection of 3 shops/);
+  d = A.decideCompetitors(apRun({ competitors: { sites: [run.competitors.sites[0], run.competitors.sites[2]] } }), AP_RULE);
+  assert.deepEqual([d.ok, d.reason], [false, 'Only 1 shop like yours was found; autopilot needs at least 2.']);
+  d = A.decideCompetitors(apRun({ approvals: { competitors: { approved: true, items: ['site-1'] } } }), AP_RULE);
+  assert.equal(d.ok, false, 'a second ask (too few could be read) goes to the owner');
+  // Patterns: top 3 by score, ≥ min score, buildable, new per the history book.
+  d = A.decidePatterns(run, AP_RULE, {});
+  assert.deepEqual(d.body.items, ['p1', 'p2', 'p4'], 'p3 needs facts');
+  d = A.decidePatterns(run, { ...AP_RULE, max_ideas: 9 }, { 'banner@home': { outcome: 'adopted' } });
+  assert.deepEqual(d.body.items, ['p2', 'p4', 'p5', 'p6'].slice(0, 3), 'never more than 4; p1 already adopted');
+  d = A.decidePatterns(run, { ...AP_RULE, min_idea_score: 0.99 }, {});
+  assert.deepEqual([d.ok, d.reason], [false, 'No idea scores 0.99 or more and is new for this shop.']);
+  // Go-live: every check passed (design too), promote, no trust flag, fair panel; control 50%, the rest even.
+  d = A.decideGolive(run, AP_RULE);
+  assert.equal(d.ok, true);
+  assert.deepEqual(d.body.items, ['v-p1-banner'], 'v-p2 is below the design bar, v-p4 has a trust flag');
+  assert.deepEqual(d.body.split, { control: 50, 'v-p1-banner': 50 });
+  assert.deepEqual(A.autopilotSplit(['a', 'b', 'c']), { control: 50, a: 17, b: 17, c: 16 }, 'whole percentages adding up to 100');
+  d = A.decideGolive(apRun({ lab: { ...run.lab, aa: { probability: 0.9, aa_ok: false } } }), AP_RULE);
+  assert.equal(d.end, true, 'an unfair panel: nothing passes, the run ends');
+  assert.equal(d.body.approved, false);
+  assert.match(d.body.comment, /^Nothing passed the lab: the fairness check/);
+  // Winner: off by default -> waits even with a clear winner; on -> adopts; after 14 days without one -> keep control.
+  const clear = [{ variant_id: 'control', visitors: 2400, add_to_cart: 120 }, { variant_id: 'v-p1-banner', visitors: 2400, add_to_cart: 168 }];
+  const thin = [{ variant_id: 'control', visitors: 300, add_to_cart: 15 }, { variant_id: 'v-p1-banner', visitors: 300, add_to_cart: 18 }];
+  d = A.decideWinner(run, AP_RULE, { arms: clear });
+  assert.deepEqual([d.ok, d.reason], [false, 'Clear winner found — waiting for you to make it permanent.'], 'toggle off: the owner makes it permanent');
+  const on = { ...AP_RULE, auto_adopt_winner: true, winner_set_by: 'Bo', winner_set_at: '2026-11-15T08:00:00.000Z' };
+  d = A.decideWinner(run, on, { arms: clear });
+  assert.equal(d.ok, true);
+  assert.deepEqual(d.body, { approved: true, items: ['v-p1-banner'], adopt: true, comment: d.body.comment }, 'the panel’s payload');
+  assert.match(d.body.comment, /^Made permanent automatically by your rule \(set by Bo on 2026-11-15\): Bar \+40% add-to-cart \(5\.0% → 7\.0%\), 2400 visitors per version/);
+  d = A.decideWinner(run, on, { arms: thin });
+  assert.equal(d.ok, false);
+  assert.equal(d.keep_running, true);
+  assert.match(d.reason, /^Waiting for enough visitors to auto-adopt: 300 of 1000 per version\. The live test keeps running/);
+  const old = apRun({ log: [{ step: 'golive', decision: 'live', ts: '2026-11-01T09:00:00.000Z' }] });
+  d = A.decideWinner(old, on, { arms: thin, now: new Date('2026-11-16T09:00:00Z') });
+  assert.deepEqual(d.body.items, ['control'], 'after 14 days: keep the current shop');
+  assert.ok(!('adopt' in d.body));
+  assert.match(d.body.comment, /after 14 days live no version clearly beat your current shop/);
+  assert.equal(A.decideWinner(old, AP_RULE, { arms: thin, now: new Date('2026-11-16T09:00:00Z') }).ok, false, 'toggle off: the 14 days rule does not apply');
+});
+
+test('autopilot pass (fake clock): writes each approval as the panel would, by "auto-rule" with who/when/evidence; fallback, take-over and manual runs wait', async () => {
+  const { createScheduler } = await import('../lib/scheduler.js');
+  const { saveApproval } = await import('../lib/run-state.js');
+  const A = await import('../lib/autopilot.js');
+  const rid = 'ap-real-1';
+  const dir = runDir(rid);
+  ensureDir(dir);
+  const { shop_id: _p, ...b0 } = brief(rid, { shop_url: 'https://auto-shop.ro', trigger: 'scheduled', schedule: 'Every week on Monday at 09:00', options: { persona_count: 20, autopilot: AP_RULE } });
+  writeJson(dir, 'brief.json', b0);
+  // The HTTP path can never claim "auto-rule"; the rule path refuses runs without autopilot or taken over.
+  assert.throws(() => saveApproval(rid, 'competitors', { approved: true, by: 'auto-rule', items: ['site-1'] }), /reserved/);
+  assert.throws(() => saveApproval(rid, 'winner', { approved: true, items: ['v-p1-banner'] }, { rule: { set_by: 'Ana' } }), /Automatic winners are off/);
+  let state = apRun({ run_id: rid, pendingGate: 'competitors', autopilot: A.autopilotOf(b0, {}) });
+  const summary = { run_id: rid, status: 'waiting', pendingGate: 'competitors', shop_id: null, brief: b0 };
+  const approved = [];
+  const sched = createScheduler({
+    runs: () => [summary],
+    profiles: () => [],
+    runState: () => state,
+    approve: (id, gate, body, rule) => approved.push({ id, gate, body, rule }),
+    log: () => {},
+  });
+  let done = await sched.autopilotTick(new Date('2026-11-16T09:01:00Z'));
+  assert.equal(done[0].gate, 'competitors');
+  assert.deepEqual(approved[0].body.items, ['site-1', 'site-2', 'site-3']);
+  assert.equal(approved[0].rule.set_by, 'Ana');
+  assert.ok(approved[0].rule.evidence.competitors.length === 2);
+  // A failed check: nothing approved, the reason recorded for the run page.
+  state = apRun({ run_id: rid, pendingGate: 'patterns', autopilot: A.autopilotOf(b0, {}), patterns: { patterns: [] } });
+  summary.pendingGate = 'patterns';
+  done = await sched.autopilotTick(new Date('2026-11-16T09:02:00Z'));
+  assert.deepEqual(done, []);
+  assert.equal(approved.length, 1);
+  assert.deepEqual(A.readRunAutopilot(rid).waiting.gate, 'patterns');
+  assert.match(A.readRunAutopilot(rid).waiting.reason, /No idea scores 0\.5 or more/);
+  // Real approvals file: the written entry is the panel payload + by "auto-rule" and the audit fields.
+  saveApproval(rid, 'competitors', approved[0].body, { rule: approved[0].rule });
+  const c = readJson(dir, 'approvals.json').competitors;
+  assert.equal(c.by, 'auto-rule');
+  assert.deepEqual(c.items, ['site-1', 'site-2', 'site-3']);
+  assert.equal(c.rule_set_by, 'Ana');
+  assert.match(c.comment, /^Approved automatically by your rule/);
+  // Take over: autopilot stops for this run; nothing more is approved, the rule path is refused.
+  A.writeRunAutopilot(rid, { took_over: { by: 'Ana', at: '2026-11-16T09:03:00Z' } });
+  state = apRun({ run_id: rid, pendingGate: 'patterns', autopilot: A.autopilotOf(b0, A.readRunAutopilot(rid)) });
+  assert.equal(state.autopilot.enabled, false);
+  assert.deepEqual(await sched.autopilotTick(new Date('2026-11-16T09:04:00Z')), []);
+  assert.throws(() => saveApproval(rid, 'patterns', { approved: true, items: ['p1'] }, { rule: { set_by: 'Ana' } }), /took this run over/);
+  // Manual runs never: no autopilot in a manual brief.
+  const s2 = createScheduler({ runs: () => [{ ...summary, brief: { ...b0, trigger: 'manual' } }], profiles: () => [], runState: () => state, approve: () => assert.fail('never'), log: () => {} });
+  assert.deepEqual(await s2.autopilotTick(), []);
+  // Winner gate with the toggle off: waits even with a clear winner; with it on, adopts.
+  const wid = 'ap-real-2';
+  ensureDir(runDir(wid));
+  const exp = () => ({ run_id: wid, status: 'live', arms: [{ variant_id: 'control', weight: 50 }, { variant_id: 'v-p1-banner', weight: 50 }] });
+  const clear = async () => ({ reachable: true, arms: [{ variant_id: 'control', visitors: 2400, add_to_cart: 120 }, { variant_id: 'v-p1-banner', visitors: 2400, add_to_cart: 168 }] });
+  for (const [winnerOn, expect] of [[false, 0], [true, 1]]) {
+    const rule = { ...AP_RULE, auto_adopt_winner: winnerOn, ...(winnerOn ? { winner_set_by: 'Bo', winner_set_at: '2026-11-15T08:00:00.000Z' } : {}) };
+    const bw = { ...b0, run_id: wid, options: { persona_count: 20, autopilot: rule } };
+    const wins = [];
+    const sw = createScheduler({
+      runs: () => [{ run_id: wid, status: 'waiting', pendingGate: 'winner', brief: bw }],
+      profiles: () => [],
+      runState: () => apRun({ run_id: wid, pendingGate: 'winner', autopilot: A.autopilotOf(bw, {}) }),
+      experiment: exp,
+      results: clear,
+      approve: (id, gate, body, r) => wins.push({ gate, body, r }),
+      log: () => {},
+    });
+    await sw.autopilotTick();
+    assert.equal(wins.length, expect, `winner toggle ${winnerOn ? 'on: adopts' : 'off: waits for the owner'}`);
+    if (winnerOn) {
+      assert.deepEqual(wins[0].body.items, ['v-p1-banner']);
+      assert.equal(wins[0].r.set_by, 'Bo', 'the winner rule’s own who/when');
+    } else assert.equal(A.readRunAutopilot(wid).waiting.reason, 'Clear winner found — waiting for you to make it permanent.');
+  }
 });

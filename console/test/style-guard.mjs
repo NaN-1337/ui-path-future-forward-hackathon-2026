@@ -10,10 +10,11 @@ import { execFileSync } from 'node:child_process';
 
 const PROPS = ['display', 'position', 'top', 'left', 'width', 'height', 'margin', 'padding', 'border-top', 'border-bottom', 'border-left', 'border-right', 'color', 'background-color', 'background-image', 'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-transform', 'gap', 'grid-template-columns', 'flex-direction', 'align-items', 'justify-content', 'opacity', 'z-index', 'box-shadow', 'outline', 'transform', 'white-space', 'visibility', 'text-align'];
 const R = 'lumina-j35q';
-// / is the Overview (connect card + latest runs); /new and /shops redirect there, so they are not screens of their own.
+// / is the Overview (the dashboard); /shops the shop list with the connect stepper; /shops/lumina a shop's page
+// (settings, schedule). /new redirects to /shops, so it is not a screen of its own.
 // /connections exists only with CONSOLE_FEATURES=vercel (otherwise it shows the Overview).
 const VERCEL = (process.env.CONSOLE_FEATURES || '').split(',').includes('vercel');
-const SCREENS = [['/'], ['/', 'explain'], ['/runs'], ['/history'], ['/history', 'explain'], ...(VERCEL ? [['/connections']] : []), ['/how?run=' + R],
+const SCREENS = [['/'], ['/', 'explain'], ['/shops'], ['/shops', 'explain'], ['/shops/lumina'], ['/shops/lumina', 'explain'], ['/runs'], ['/history'], ['/history', 'explain'], ...(VERCEL ? [['/connections']] : []), ['/how?run=' + R],
   ...['competitors', 'capture', 'patterns', 'research', 'variants', 'lab', 'live'].map((v) => [`/runs/${R}/${v}`]),
   [`/runs/${R}/lab`, 'gate'], [`/runs/${R}/lab`, 'explain'], ['/runs/patterns-lucky-history/patterns', 'gate']];
 
@@ -118,7 +119,12 @@ function lint() {
     const files = execFileSync('git', ['ls-tree', '-r', '--name-only', base, 'console/public/js'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.js'));
     before = new Set(files.flatMap((f) => [...keysIn(execFileSync('git', ['show', `${base}:${f}`], { cwd: root, encoding: 'utf8' }))]));
   } catch {}
-  if (before) for (const k of before) if (!now.has(k)) bad.push(`console/public/js  Explain marker xp('${k}') was in ${process.env.LINT_BASE || 'HEAD'} and is gone`);
+  // Markers retired on purpose together with the UI they explained (named here, so a lost marker is never silent):
+  // the Overview's old new-run form (shop picker, "About your shop", "More options") and its "Waiting for you" block
+  // went away when runs moved to the shop pages (Shops, /shops/<id>); their place is taken by connect-*, shop-*,
+  // known-competitors and ov-needs.
+  const RETIRED = new Set(['shop-picker', 'about-shop', 'new-competitors', 'new-pages', 'waiting']);
+  if (before) for (const k of before) if (!now.has(k) && !RETIRED.has(k)) bad.push(`console/public/js  Explain marker xp('${k}') was in ${process.env.LINT_BASE || 'HEAD'} and is gone`);
   const topics = fs.readFileSync(path.join(PUB, 'js', 'explain.js'), 'utf8');
   for (const k of now) if (!new RegExp(`\\n  '?${k}'?: \\{`).test(topics)) bad.push(`console/public/js/explain.js  xp('${k}') has no topic`);
   if (bad.length) {

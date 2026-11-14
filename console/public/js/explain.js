@@ -576,90 +576,6 @@ export const TOPICS = {
       files: filesThat(run, ['approvals.json', 'log.jsonl']),
     }),
   },
-  'shop-picker': {
-    label: 'shops on this server',
-    noRun: true,
-    card: () => ({
-      title: 'Shops on this server',
-      what: 'The shops this server runs. One click fills in the form: address, what it sells, country, price level and the competitors it knows.',
-      how: [['Console', 'reads the shop registry and asks each shop’s /healthz every 15 seconds']],
-      read: [
-        'Running: the shop answered just now. Not running: the run would fail at the build step.',
-        '“Has”: patterns the shop already shows, adopted winners first. The agent won’t suggest those again.',
-        'These shops get the whole loop: build, lab and live test. Any other address gets the analysis only.',
-      ],
-      source: 'shops/registry.json and each shop’s /healthz',
-    }),
-  },
-  shoppers: {
-    label: 'shoppers in the lab',
-    noRun: true,
-    card: (run, S) => {
-      const n = Number(S?.ui?.newRun?.persona_count) || 20;
-      return {
-        title: 'Shoppers in the lab',
-        what: 'How many synthetic shoppers judge each variant. More shoppers give a steadier score and cost a little more.',
-        how: [
-          ['Lab', 'each shopper is one AI call per comparison, spread over several AI model families so no single model decides'],
-          ['Estimate', 'a build costs about $0.25–0.45 per variant, plus the shopper votes; a typical run has about 4 variants and the fairness check'],
-        ],
-        read: [
-          `${n} shoppers now. 20 is quick and cheap for trying things out; 100 is for the final run.`,
-          'Fewer than 20 is noisy: a few odd answers swing the result.',
-          'The estimate is a guide, not a quote. A revise round costs about one more variant.',
-        ],
-        files: ['brief.json'],
-      };
-    },
-  },
-  lucky: {
-    label: 'I’m feeling lucky',
-    noRun: true,
-    card: () => ({
-      title: 'I’m feeling lucky',
-      what: 'Starts the same run, but also learns from top-performing shops outside your niche and from published conversion research.',
-      how: [['Competitors', 'adds up to 3 “inspiration” shops, chosen on evidence that they convert well, and writes research.json'], ['Patterns', 'ideas new to your niche or backed by research rank higher']],
-      read: ['You still approve every inspiration shop, like any competitor.', 'Each idea shows where it came from: your niche, new for your niche, or research.'],
-      files: ['brief.json'],
-    }),
-  },
-  'about-shop': {
-    label: 'about your shop',
-    noRun: true,
-    card: () => ({
-      title: 'About your shop',
-      what: 'What the agent needs to find the right competitors: what you sell, where, at what price level, and shops you already know.',
-      how: [['Competitors', 'builds its searches from these and grades every candidate against them']],
-      read: ['Picking a shop above fills these in. Change anything.', 'Competitors you know are always on the list, and the agent looks for shops like them.', 'Run name: the folder under runs/. Made from the shop’s name if you leave it empty.'],
-      files: ['brief.json'],
-    }),
-  },
-  waiting: {
-    label: 'waiting for you',
-    noRun: true,
-    card: () => ({
-      title: 'Waiting for you',
-      what: 'Runs that have stopped at one of your four approvals. Nothing moves until you answer.',
-      how: [['Runner', 'logs “wait_approval” and checks approvals.json every second']],
-      read: ['Click one to open the run with the decision ready.', 'A failed run never waits here; it shows Resume in the list below.'],
-      source: 'runs/<run>/log.jsonl and approvals.json',
-    }),
-  },
-  'runs-list': {
-    label: 'all runs',
-    noRun: true,
-    card: () => ({
-      title: 'All runs',
-      what: 'Every run on this server, newest first: the shop, when it started, its status and the step it is on.',
-      how: [['Console', 'reads each run folder (brief.json, log.jsonl, approvals.json) every 3 seconds']],
-      read: [
-        'Review: the run waits for one of your four approvals.',
-        'Resume: the run stopped (failed or paused). It picks up where it left off.',
-        'LLM spend: what the run’s AI calls have cost so far.',
-      ],
-      source: 'runs/<run>/ on the server',
-    }),
-  },
   'history-book': {
     label: 'the history book',
     noRun: true,
@@ -754,14 +670,510 @@ export const TOPICS = {
     noRun: true,
     card: () => ({
       title: 'Connect your shop',
-      what: 'Where a run starts. Pick one of the shops on this server (one click fills in the form) or paste any address, choose how many shoppers test each idea, and press Start run or “I’m feeling lucky”.',
-      how: [['Console', 'writes brief.json for the new run and starts the agent'], ['Agent', 'finds competitors first; you approve them before anything else happens']],
+      what: 'Adds a shop the agent can work on, in three short steps: its address, what it sells and where, then a check. It asks nothing about a run: run settings and schedules are on the shop’s own page.',
+      how: [['Console', 'checks the address against the shops on this server, then saves the shop in state/shops/<shop>.json on the server']],
       read: [
-        'Shops on this server get the whole loop: building, the shopper lab and live tests. Any other address gets the analysis only.',
-        'The estimate updates with the number of shoppers and the pages to capture.',
-        'More options: how many competitors, shops from other countries, which pages to capture.',
+        'A shop that is already on this server is not added twice: step 1 links to its page instead.',
+        'Any other address stays analysis only: competitors, patterns and the lab’s screenshot comparison work; building and live tests need the Splitpath snippet.',
+        'Nothing runs when you connect. You start runs from the shop’s page.',
+      ],
+      source: 'state/shops/<shop>.json on the server (not in git)',
+    }),
+  },
+  'connect-url': {
+    label: 'shop address',
+    noRun: true,
+    card: () => ({
+      title: 'Your shop’s address',
+      what: 'The public address shoppers use. The agent screenshots its home, category, product and cart pages and compares them with competitors.',
+      how: [['Console', 'matches the address against shops/registry.json (the shops on this server) and guesses country and language from the domain ending']],
+      read: ['Only public pages are read, at most one request a second.', 'You can change the guessed country and language in the next step.'],
+      source: 'shops/registry.json, then state/shops/<shop>.json',
+    }),
+  },
+  'connect-details': {
+    label: 'about the shop',
+    noRun: true,
+    card: () => ({
+      title: 'About the shop',
+      what: 'What the agent needs to find the right competitors: what the shop sells, its country and language, and its price level.',
+      how: [['Competitors', 'builds its web searches from these and grades every candidate shop against them']],
+      read: ['Write what it sells as a shopper would search for it (“trail running shoes”).', 'Every run of this shop copies these into its brief.json.'],
+      source: 'state/shops/<shop>.json; copied into runs/<run>/brief.json at each run',
+    }),
+  },
+  'connect-confirm': {
+    label: 'analysis only',
+    noRun: true,
+    card: () => ({
+      title: 'Analysis only',
+      what: 'What the agent can do for a shop that is not on this server.',
+      how: [['Agent', 'finds competitors, captures their pages and yours, ranks the ideas you are missing and lets the lab compare screenshots']],
+      read: ['Building variants and live tests change the shop itself, so they need the Splitpath engine or snippet installed.', 'The shops listed under “On this server” get the whole loop.'],
+      source: 'shops/registry.json',
+    }),
+  },
+  'shops-list': {
+    label: 'your shops',
+    noRun: true,
+    card: () => ({
+      title: 'Your shops',
+      what: 'Every shop the agent can work on: the shops on this server (whole loop) and the sites you connected (analysis only), with their last run and automatic runs.',
+      how: [['Console', 'reads shops/registry.json, asks each shop’s /healthz every 15 seconds and groups the runs in runs/ by shop']],
+      read: [
+        'Last run: its status and who started it (Manual: you; Scheduled: the shop’s schedule).',
+        'Automatic runs: the schedule and the next time it is due, on the server’s clock. “Would be skipped now”: the shop still has an unfinished run, so that time would be skipped.',
+        'Open a shop to change its run settings, start a run or set a schedule.',
+      ],
+      source: 'shops/registry.json, runs/<run>/brief.json, state/shops/<shop>.json',
+    }),
+  },
+  'shop-numbers': {
+    label: 'shop numbers',
+    noRun: true,
+    card: (run, S) => {
+      const d = S?.shop?.[S?.route?.shopId];
+      return {
+        title: 'This shop at a glance',
+        what: 'How many runs this shop has had, when the last one started, its market, the next automatic run and what a run usually costs.',
+        how: [['Console', 'groups runs/ by shop and averages the LLM spend of its finished runs']],
+        read: [
+          d?.cost?.average != null ? `AI cost per run: ${money(d.cost.average)}, the average of ${d.cost.runs} finished ${d.cost.runs === 1 ? 'run' : 'runs'} (discovery, patterns, builds and the lab).` : 'AI cost per run: shown once a run of this shop has finished.',
+          'Next automatic run: on the server’s clock; Off when no schedule is set.',
+        ],
+        source: 'runs/<run>/ of this shop, state/shops/<shop>.json',
+      };
+    },
+  },
+  'start-now': {
+    label: 'start a run now',
+    noRun: true,
+    card: () => ({
+      title: 'Start a run now',
+      what: 'Starts one run of this shop by hand, with its saved run settings. It is marked Manual everywhere.',
+      how: [['Console', 'writes runs/<run>/brief.json (trigger: manual) from the shop’s details and settings, then starts the agent']],
+      read: [
+        'The run gets its name from the shop and the time; the agent proposes up to 5 competitors and captures home, category, product and cart.',
+        'Unsaved changes on this page are not used: save the settings first.',
+        'You still approve the four steps that matter: shops, ideas, go-live and the winner.',
       ],
       files: ['brief.json'],
+    }),
+  },
+  'shop-settings': {
+    label: 'run settings',
+    noRun: true,
+    card: () => ({
+      title: 'Run settings',
+      what: 'The four choices that are yours for every run of this shop, by hand or scheduled: shoppers in the lab, I’m feeling lucky, competitors you know and shops from other countries.',
+      how: [['Console', 'saves them in state/shops/<shop>.json and copies them into each new run’s brief.json']],
+      read: [
+        'The agent decides the rest: up to 5 competitors to propose, one home, category, product and cart page per shop, and the run’s name.',
+        'Changing a setting never changes a run that has already started.',
+      ],
+      source: 'state/shops/<shop>.json; brief.options of each new run',
+    }),
+  },
+  shoppers: {
+    label: 'shoppers in the lab',
+    noRun: true,
+    card: (run, S) => {
+      const n = Number(S?.ui?.shopForm?.[S?.route?.shopId]?.persona_count) || 20;
+      return {
+        title: 'Shoppers in the lab',
+        what: 'How many synthetic shoppers judge each variant. More shoppers give a steadier score and cost a little more.',
+        how: [
+          ['Lab', 'each shopper is one AI call per comparison, spread over several AI model families so no single model decides'],
+          ['Estimate', 'a build costs about $0.25–0.45 per variant, plus the shopper votes; a typical run has about 4 variants and the fairness check'],
+        ],
+        read: [`${n} shoppers now. 20 is quick and cheap for trying things out; 100 is for the final run.`, 'Fewer than 20 is noisy: a few odd answers swing the result.', 'The estimate is a guide, not a quote. A revise round costs about one more variant.'],
+        files: ['brief.json'],
+      };
+    },
+  },
+  lucky: {
+    label: 'I’m feeling lucky',
+    noRun: true,
+    card: () => ({
+      title: 'I’m feeling lucky',
+      what: 'Runs of this shop also learn from top-performing shops outside its niche and from published conversion research.',
+      how: [['Competitors', 'adds up to 3 “inspiration” shops, chosen on evidence that they convert well, and writes research.json'], ['Patterns', 'ideas new to your niche or backed by research rank higher']],
+      read: ['You still approve every inspiration shop, like any competitor.', 'Each idea shows where it came from: your niche, new for your niche, or research.'],
+      files: ['brief.json'],
+    }),
+  },
+  'known-competitors': {
+    label: 'competitors you know',
+    noRun: true,
+    card: () => ({
+      title: 'Competitors you know',
+      what: 'Shops you already compete with. They are always on the list the agent proposes, and it looks for more shops like them.',
+      how: [['Competitors', 'adds them first, then fills up to 5 more places from Exa searches graded by a judge model']],
+      read: ['One per line or comma separated; “4camping.ro” is enough.', 'They are also the fallback when web search is unavailable.'],
+      files: ['brief.json'],
+    }),
+  },
+  'new-abroad': {
+    label: 'shops from other countries',
+    noRun: true,
+    card: () => ({
+      title: 'Shops from other countries',
+      what: 'Lets the agent also propose shops in your niche from other countries and languages. They often show ideas your local rivals do not have yet.',
+      how: [
+        ['Competitors', 'two extra searches beyond your country, and “find similar” without a country filter'],
+        ['Score', 'foreign shops are ranked in their own pool, on what they sell and how often searches found them: never marked down for language or domain'],
+      ],
+      read: ['They take at most about 40% of the places (2 of 5), unless there are not enough local shops.', 'In the patterns step an idea seen abroad counts half as much as one seen at a local competitor.', 'Off: only shops in your country and language.'],
+      files: ['brief.json'],
+    }),
+  },
+  'shop-schedule': {
+    label: 'automatic runs',
+    noRun: true,
+    card: (run, S) => {
+      const d = S?.shop?.[S?.route?.shopId];
+      return {
+        title: 'Automatic runs',
+        what: 'A schedule that starts a run of this shop on its own: every day, every week, every 2 weeks or every month, at a time of day. Those runs are marked Scheduled everywhere.',
+        how: [['Scheduler', 'inside the console server, checks every minute whether a shop is due; it starts the run from the saved run settings with trigger: scheduled']],
+        read: [
+          d?.shop?.next_at ? `${d.shop.schedule_text}. The next one is due ${dateTime(d.shop.next_at)} (your browser’s clock).` : 'Off: nothing starts on its own.',
+          'It never starts while this shop’s previous run is unfinished (running, waiting for you, paused or failed), or when a threshold says no (monthly budget, cool-down after a winner, schedule paused): that time is skipped and noted.',
+          'If the console was off at a due time, the run starts once when it is back, never one per missed time.',
+          'Scheduled runs stop at your four approvals like any run. Nothing is approved for you.',
+        ],
+        source: 'state/shops/<shop>.json (schedule, next_at)',
+      };
+    },
+  },
+  'schedule-cost': {
+    label: 'cost per run',
+    noRun: true,
+    card: (run, S) => {
+      const d = S?.shop?.[S?.route?.shopId];
+      return {
+        title: 'What each run costs',
+        what: 'The AI calls of one run of this shop, so you can see what a schedule will spend. Credits are limited.',
+        how: [['Console', d?.cost?.average != null ? `averages the LLM spend of this shop’s ${d.cost.runs} finished runs` : 'no finished run yet: estimates from the number of shoppers (about 4 variants, builds $0.25–0.45 each, plus the shopper votes)']],
+        read: ['Every day is about 30 runs a month; every week about 4. Each one also waits for your approvals, so unanswered runs make later times skip instead of spend.', 'Discovery, patterns, builds and the lab all count; web search and capture credits are extra.'],
+        source: 'runs/<run>/log.jsonl, variants/, lab/ of this shop',
+      };
+    },
+  },
+  'schedule-triggers': {
+    label: 'latest scheduled triggers',
+    noRun: true,
+    card: () => ({
+      title: 'Latest scheduled triggers',
+      what: 'What happened at each due time of the schedule: the run it started, or why it was skipped.',
+      how: [['Scheduler', 'writes one entry per due time, newest first; it keeps the last 20']],
+      read: ['Started: a scheduled run began; open it to follow it.', 'Skipped: a check said no (previous run unfinished, monthly budget, cool-down, paused); the reason is shown.', 'Stopped: a run passed its spending limit. Paused: 3 bad scheduled runs in a row.', 'Did not start: something went wrong starting it; the reason is shown.'],
+      source: 'state/shops/<shop>.json (triggers)',
+    }),
+  },
+  'shop-runs': {
+    label: 'runs of this shop',
+    noRun: true,
+    card: () => ({
+      title: 'Runs of this shop',
+      what: 'Every run of this shop, newest first, with who started it.',
+      how: [['Console', 'matches each run’s brief.json to the shop by its shop id or address']],
+      read: ['Manual: started with Start a run now. Scheduled: started by the schedule, which one is in the tooltip.', 'LLM spend: what the run’s AI calls cost.'],
+      source: 'runs/<run>/brief.json',
+    }),
+  },
+  trigger: {
+    label: 'manual or scheduled',
+    card: (run) => ({
+      title: run?.brief?.trigger === 'scheduled' ? 'Scheduled run' : 'Manual run',
+      what: run?.brief?.trigger === 'scheduled' ? `The shop’s schedule started this run on its own (${run.brief.schedule || 'a schedule'}). ${run.autopilot?.enabled ? 'Autopilot approves each step whose checks pass; a failed check waits for you.' : run.autopilot?.took_over ? 'You took it over: every step waits for you.' : 'It waits for your approvals at every step.'}` : 'You started this run by hand (Start a run now, or an older run form). It asks you at every step.',
+      how: [['Console', run?.brief?.trigger === 'scheduled' ? 'the scheduler wrote brief.json with trigger: scheduled and the schedule in words' : 'wrote brief.json with trigger: manual (older runs have no trigger: they count as manual)']],
+      read: ['Change the schedule and autopilot on the shop’s page under Shops.', 'Every automatic step is in the timeline as “Approved automatically by your rule”.'],
+      files: ['brief.json'],
+    }),
+  },
+  'ov-needs': {
+    label: 'needs your input',
+    noRun: true,
+    card: () => ({
+      title: 'Needs your input',
+      what: 'Runs that stopped at one of your four approvals, and runs that failed. Nothing moves until you answer.',
+      how: [['Runner', 'logs “wait_approval” and checks approvals.json every second']],
+      read: ['Review opens the run with the decision ready.', 'A failed run never waits for an approval: Resume picks it up where it stopped.', 'Schedule paused: 3 scheduled runs in a row failed, hit the spending limit or found nothing new; open the shop to resume it.', 'Scheduled runs stop here too; nothing is approved for you.'],
+      source: 'runs/<run>/log.jsonl and approvals.json',
+    }),
+  },
+  'ov-live': {
+    label: 'live tests running',
+    noRun: true,
+    card: () => ({
+      title: 'Live tests running',
+      what: 'Tests where real visitors see the versions you approved, with the visitors so far and the version with the best add-to-cart rate right now.',
+      how: [['Live test', 'the shop splits visitors between versions and counts them in its database; the console asks its results every few seconds']],
+      read: ['Leading is a snapshot, not a winner: with few visitors the lead changes often. Open the test to see how sure it is.', 'One live test per shop at a time.'],
+      source: 'the shop’s /api/results and shop/data/experiment.json',
+    }),
+  },
+  'ov-agents': {
+    label: 'agents working now',
+    noRun: true,
+    card: () => ({
+      title: 'Agents working now',
+      what: 'Runs whose agent process is working right now, and the step each is on.',
+      how: [['Console', 'checks each run’s runner process (runner.lock / runner.pid) and its latest log entry']],
+      read: ['A run that waits for you is not counted here: it is under Needs your input.', '“Last step”: when the agent last wrote to its log.'],
+      source: 'runs/<run>/runner.lock and log.jsonl',
+    }),
+  },
+  'ov-next': {
+    label: 'next scheduled runs',
+    noRun: true,
+    card: () => ({
+      title: 'Next scheduled runs',
+      what: 'The shops with automatic runs, soonest first, and when each is due on the server’s clock.',
+      how: [['Scheduler', 'inside the console server, checks every minute and starts the run when it is due']],
+      read: ['“Would be skipped now”: that shop still has an unfinished run; if it is still unfinished at the due time, the time is skipped.', 'Set or change a schedule on the shop’s page.'],
+      source: 'state/shops/<shop>.json',
+    }),
+  },
+  'ov-spend': {
+    label: 'AI spend',
+    noRun: true,
+    card: (run, S) => {
+      const s = S?.overview?.spend;
+      return {
+        title: 'At a glance and AI spend',
+        what: 'Runs that need you, live tests, all runs, and what the AI calls have cost: all time and for runs started in the last 7 days.',
+        how: [['Console', 'adds up each run’s LLM spend: discovery, patterns, builds and the lab']],
+        read: [
+          s ? `${money(s.last7)} in the last 7 days, over ${s.runs7} ${s.runs7 === 1 ? 'run' : 'runs'}; ${money(s.scheduled7)} of it from scheduled runs.` : 'Shown once the runs are read.',
+          'A run counts in the 7 days by the day it started, with all it has spent so far.',
+          'Web search and capture credits are not included.',
+        ],
+        source: 'runs/<run>/log.jsonl, variants/, lab/',
+      };
+    },
+  },
+  'latest-runs': {
+    label: 'recent runs',
+    noRun: true,
+    card: () => ({
+      title: 'Recent runs',
+      what: 'The six most recent runs: which shop, when it started, who started it, where it is now and what it needs from you.',
+      how: [['Console', 'reads runs/<run>/ for each run (brief.json, log.jsonl, approvals.json)']],
+      read: ['Started by: Manual (you) or Scheduled (the shop’s schedule).', 'Review: the run waits for one of your four approvals. Resume: it stopped (failed or paused).', 'Every run is also under Runs, the last item in the sidebar.'],
+      files: ['log.jsonl'],
+    }),
+  },
+  'runs-list': {
+    label: 'all runs',
+    noRun: true,
+    card: () => ({
+      title: 'All runs',
+      what: 'Every run on this server, newest first: the shop, when and by whom it was started, its status and the step it is on. New runs start from a shop’s page.',
+      how: [['Console', 'reads each run folder (brief.json, log.jsonl, approvals.json) every 3 seconds']],
+      read: ['Review: the run waits for one of your four approvals.', 'Resume: the run stopped (failed or paused). It picks up where it left off.', 'LLM spend: what the run’s AI calls have cost so far.'],
+      source: 'runs/<run>/ on the server',
+    }),
+  },
+  'runs-filter': {
+    label: 'manual or scheduled',
+    noRun: true,
+    card: () => ({
+      title: 'Started by',
+      what: 'Shows all runs, only the ones you started by hand, or only the ones a schedule started.',
+      how: [['Console', 'reads trigger in each run’s brief.json; runs from before schedules existed count as manual']],
+      read: ['The number next to each choice counts its runs.'],
+      source: 'runs/<run>/brief.json (trigger)',
+    }),
+  },
+  'how-shops': {
+    label: 'shops, settings and schedules',
+    noRun: true,
+    card: () => ({
+      title: 'Shops, settings and schedules',
+      what: 'Where every run comes from: a shop, its four saved run settings, and either Start a run now or the shop’s schedule.',
+      how: [['Console', 'keeps each shop’s settings and schedule in state/shops/<shop>.json and its scheduler starts due runs every minute']],
+      read: ['Manual runs ask you at every step. Scheduled runs run on their own by default (autopilot), approving a step only when its check passes; the winner only if you also turn on “Automatically make a clear winner permanent”.', 'A schedule never starts a run while the shop’s previous one is unfinished, or when a threshold says no.'],
+      source: 'state/shops/<shop>.json on the server',
+    }),
+  },
+  guards: {
+    label: 'thresholds for scheduled runs',
+    noRun: true,
+    card: (run, S) => {
+      const d = S?.shop?.[S?.route?.shopId];
+      const w = d?.guard_state?.would_skip;
+      return {
+        title: 'Thresholds for scheduled runs',
+        what: 'Checks before a scheduled run starts and filters while it runs, so automatic runs only spend credits when there is something worth testing.',
+        how: [
+          ['Scheduler', 'before each due time: paused? an unfinished run or live test? cool-down after a winner? monthly budget? A failed check skips that time and notes why'],
+          ['Console', 'while a run goes: stops it once its AI spend passes the limit'],
+          ['Runner', 'right after the patterns step: too few new ideas at the minimum score ends the run as “nothing new worth testing”'],
+        ],
+        read: [
+          w ? `Right now a due run would be skipped: ${w.reason}` : 'Right now a due run would pass every check.',
+          'Defaults: $10 a month, 7 days of cool-down, $3 per run, at least 1 new idea scoring 0.5 or more.',
+          'A run that passes still waits for your four approvals. Nothing is ever approved for you.',
+        ],
+        source: 'state/shops/<shop>.json (guards); each scheduled run’s brief.json options.guards',
+      };
+    },
+  },
+  'guard-budget': {
+    label: 'monthly AI budget',
+    noRun: true,
+    card: (run, S) => {
+      const d = S?.shop?.[S?.route?.shopId];
+      const gs = d?.guard_state;
+      return {
+        title: 'Monthly AI budget',
+        what: 'The most this shop’s runs may spend on AI calls in one calendar month. A scheduled run that would push it over is skipped.',
+        how: [['Scheduler', 'adds up the LLM spend of this shop’s runs started this month (manual ones too), plus what one run usually costs']],
+        read: [
+          gs ? `This month: ${money(gs.month_spend)} spent. One run ≈ ${money(gs.run_estimate?.usd)} (${gs.run_estimate?.basis === 'average' ? `average of ${gs.run_estimate.runs} finished runs` : 'an estimate from the shoppers in the lab'}).` : 'Shown with this shop’s numbers.',
+          'Manual runs are never blocked by it, but they count towards it.',
+          'The month follows the console server’s clock. Web search and capture credits are not included.',
+        ],
+        source: 'runs/<run>/ of this shop (LLM spend), state/shops/<shop>.json',
+      };
+    },
+  },
+  'guard-cooldown': {
+    label: 'cool-down after a winner',
+    noRun: true,
+    card: () => ({
+      title: 'Cool-down after a winner',
+      what: 'Days without scheduled runs after a winner was made permanent, so the new version of the shop gets time to be measured before the agent tries to change it again.',
+      how: [['Scheduler', 'reads the latest “adopted” event in the shop’s history book']],
+      read: ['0 turns it off.', 'Only scheduled runs wait; Start a run now always works.'],
+      source: 'history/<shop>.jsonl (adopted)',
+    }),
+  },
+  'guard-spend': {
+    label: 'most one run may spend',
+    noRun: true,
+    card: () => ({
+      title: 'Most one run may spend',
+      what: 'A spending limit per run. Once the run’s AI calls pass it, the console stops the run, as if you had pressed Stop run, and the run says it was stopped by the spending limit.',
+      how: [['Console', 'checks every minute; stops the run with stop.json (by: scheduler) and ends a live test if one was running']],
+      read: ['Spend is counted after each step, so a run can end a little above the limit.', 'It applies to scheduled runs, and to manual ones only with “Use the run filters for Start a run now too”.'],
+      source: 'brief.json options.guards.max_spend_usd, runs/<run>/stop.json',
+    }),
+  },
+  'guard-ideas': {
+    label: 'minimum idea quality',
+    noRun: true,
+    card: () => ({
+      title: 'Minimum idea quality',
+      what: 'After the patterns step, the run goes on only if enough ideas are both strong (their score is at least the minimum) and new for this shop. Otherwise it ends as “nothing new worth testing” and you are not asked to pick ideas.',
+      how: [
+        ['Patterns', 'scores every idea from 0 to 1: how common it is at competitors, how visible, how cheap to build, research support'],
+        ['Runner', 'leaves out ideas that need facts the shop hasn’t given and ideas the history book already settled: adopted, won, lost or dropped'],
+      ],
+      read: ['0.5 is a middle score; most runs have several ideas above it.', 'New ideas needed 0 turns the check off.', 'A run that ends here costs only discovery, captures and patterns: no builds, no lab.'],
+      source: 'brief.json options.guards, patterns.json, history/<shop>.jsonl; log.jsonl “nothing_new”',
+    }),
+  },
+  'schedule-paused': {
+    label: 'schedule paused',
+    noRun: true,
+    card: () => ({
+      title: 'Schedule paused',
+      what: 'The scheduler paused this schedule because the last 3 scheduled runs failed, hit the spending limit or found nothing new worth testing. Running more of the same would only spend credits.',
+      how: [['Scheduler', 'checks the latest scheduled runs of the shop every minute and pauses after 3 bad ones in a row']],
+      read: ['Resume starts counting again from now; those 3 runs no longer count.', 'Before resuming, consider changing the run settings, the thresholds or the competitors you know.'],
+      source: 'state/shops/<shop>.json (schedule.paused)',
+    }),
+  },
+  autopilot: {
+    label: 'scheduled runs on their own',
+    noRun: true,
+    card: (run, S) => {
+      const a = S?.shop?.[S?.route?.shopId]?.shop?.autopilot;
+      return {
+        title: 'Run on its own (autopilot)',
+        what: 'Your standing approval for this shop’s scheduled runs: at each step the console checks a rule, and when it passes, it approves the step for you, exactly as you would in the panel. When a check fails, the run waits for you at that step and says why. On by default; “Ask me at every step” turns it off. Runs you start by hand always ask.',
+        how: [
+          ['Shops to learn from', 'the agent’s own selection, when at least 2 shops like yours are on it; if it asks again (too few could be read), you decide'],
+          ['Ideas', 'the top 3 (at most 4) new ideas by score, at or above the minimum idea score, never ones needing facts your shop can’t back'],
+          ['Go live', 'only versions that passed every check and the lab recommends without a warning, when the shopper panel was fair; your shop keeps 50%; none passes: the run ends without a live test'],
+          ['Winner', 'only with “Automatically make a clear winner permanent” (off by default)'],
+        ],
+        read: [
+          a ? (a.enabled ? `On${a.set_by ? `, set by ${a.set_by} on ${dateTime(a.set_at)}` : ' (the default)'}.` : 'Off: every scheduled run asks you at each step.') : 'On by default for scheduled runs.',
+          'Every automatic step says so in the run’s timeline (“Approved automatically by your rule”, with the numbers), and go-lives and winners show under “Changed automatically” on the Overview.',
+          'Take over a run at any time from its header (every next step waits for you), or stop it. The thresholds (budget, spending limit, cool-down, pause after 3 bad runs) still apply.',
+        ],
+        source: 'state/shops/<shop>.json (autopilot); brief.json options.autopilot; approvals.json (by auto-rule); runs/<run>/autopilot.json',
+      };
+    },
+  },
+  'auto-winner': {
+    label: 'make a clear winner permanent',
+    noRun: true,
+    card: (run, S) => {
+      const a = S?.shop?.[S?.route?.shopId]?.shop?.autopilot;
+      return {
+        title: 'Automatically make a clear winner permanent',
+        what: 'Under autopilot, the one step it leaves to you unless you turn this on (off by default). On: when the live test clearly shows a version beating your shop with real visitors, it becomes part of the shop, as if you had pressed Make it permanent.',
+        how: [
+          ['Console', 'checks the live test every minute on real visitors only (never the lab): one version beats your shop with the set certainty and every version has enough visitors; a version paused by the kill switch never wins'],
+          ['Console', 'with no clear winner after the most days live (14), ends the test and keeps your shop as it is'],
+        ],
+        read: [
+          a?.auto_adopt_winner ? `On since ${dateTime(a.winner_set_at)}, set by ${a.winner_set_by}.` : 'Off (the default): with a clear winner the live card says “Clear winner found — waiting for you to make it permanent”.',
+          `Certainty ${Math.round((a?.min_confidence ?? 0.95) * 100)}%, ${num(a?.min_visitors_per_version ?? 1000)} visitors per version. With little traffic this rarely triggers; that is intended.`,
+          'Reverting a change made permanent is not available yet.',
+        ],
+        source: 'state/shops/<shop>.json (autopilot.auto_adopt_winner); brief.json options.autopilot; approvals.json winner (by auto-rule)',
+      };
+    },
+  },
+  'autopilot-run': {
+    label: 'autopilot on this run',
+    card: (run) => {
+      const ap = run?.autopilot;
+      return {
+        title: 'Autopilot on this run',
+        what: 'This scheduled run approves its own steps when their checks pass, on your standing rule. Take over turns autopilot off for this run only: every next step waits for you. The shop’s schedule is not changed.',
+        how: [['Console', 'checks the waiting step every minute and writes the approval as by “auto-rule”, with who set the rule, when, and the evidence']],
+        read: [
+          ap?.waiting ? `Waiting for you now: ${ap.waiting.reason}` : 'Not waiting for you right now.',
+          ap?.rule?.auto_adopt_winner ? 'The winner is automatic too.' : 'The winner is yours to pick.',
+          'Stop run still ends it at any time.',
+        ],
+        files: ['brief.json', 'approvals.json', 'autopilot.json'],
+      };
+    },
+  },
+  'auto-adopt-progress': {
+    label: 'automatic winner rule',
+    card: (run) => {
+      const r = run?.brief?.options?.autopilot;
+      const w = run?.approvals?.winner;
+      return {
+        title: 'Your automatic winner rule',
+        what: w?.by === 'auto-rule' ? 'This winner was made permanent by your standing rule, not by a click. The numbers that met the rule are kept with the approval.' : 'This scheduled run is on autopilot. This line says how far the live numbers are from a clear winner, and who makes it permanent.',
+        how: [['Console', 'compares each version with your shop on real visitors: add-to-cart rates, how sure the lead is (one-sided, 95% by default) and visitors per version']],
+        read: [
+          r ? (r.auto_adopt_winner ? `Rule: ${Math.round((r.min_confidence ?? 0.95) * 100)}% sure, ${num(r.min_visitors_per_version ?? 1000)} visitors per version, at most ${r.max_live_days ?? 14} days; set by ${r.winner_set_by || r.set_by}.` : 'Automatic winners are off for this shop: you pick the winner, even a clear one.') : '',
+          w?.by === 'auto-rule' ? `Approved by auto-rule at ${dateTime(w.at)}: ${w.comment || ''}` : 'You can still pick the winner yourself at any time.',
+        ].filter(Boolean),
+        files: ['brief.json', 'approvals.json'],
+      };
+    },
+  },
+  'ov-auto': {
+    label: 'changed automatically',
+    noRun: true,
+    card: () => ({
+      title: 'Changed automatically',
+      what: 'What autopilot did to your shops without asking you, newest first: versions it sent live, winners it made permanent, runs it ended because nothing passed the lab or no winner came in time.',
+      how: [['Console', 'lists go-live and winner approvals written as by “auto-rule”, with the sentence and numbers that met the rule']],
+      read: ['Open one to see its live test and timeline.', 'Change autopilot on the shop’s page, or take a run over from its header. Reverting a change made permanent is not available yet.'],
+      source: 'runs/<run>/approvals.json (golive / winner, by auto-rule)',
     }),
   },
   'runs-nav': {
@@ -775,6 +1187,7 @@ export const TOPICS = {
         'Orange “!”: the run waits for one of your approvals; the line says which (pick shops, pick ideas, approve go-live, pick winner).',
         'Moving pixels: the agent is working on the step named after “Running”. Green tick: done. Red cross: failed, open it to resume.',
         'Order: what needs you first, then running, then finished; newest first. The highlighted run is the one on screen.',
+        'Calendar icon and “scheduled”: the shop’s schedule started that run; all others were started by hand.',
         'View all runs opens the full list with costs and actions.',
       ],
       source: 'runs/<run>/ on the server',
@@ -791,59 +1204,6 @@ export const TOPICS = {
         'The run’s full log is the Agent activity column on the right; Export log there downloads all of it.',
       ],
       files: filesThat(run, [run?.research ? 'research.json' : null].filter(Boolean)),
-    }),
-  },
-  'latest-runs': {
-    label: 'your latest runs',
-    noRun: true,
-    card: () => ({
-      title: 'Your latest runs',
-      what: 'The six most recent runs: which shop, when it started, where it is now and what it needs from you.',
-      how: [['Console', 'reads runs/<run>/ for each run (log.jsonl, approvals.json)']],
-      read: ['Review: the run waits for one of your four approvals.', 'Resume: the run stopped (failed or paused); it picks up where it left off.', 'Every run is also under Runs, the last item in the sidebar.'],
-      files: ['log.jsonl'],
-    }),
-  },
-  'new-competitors': {
-    label: 'competitors to propose',
-    noRun: true,
-    card: () => ({
-      title: 'Competitors to propose',
-      what: 'How many competitor shops the agent puts on the list for you to approve, from 1 to 10. More shops give more evidence for each idea but take longer to capture and cost more to read.',
-      how: [
-        ['Competitors', 'Exa search + a judge model score every candidate; the list is filled best first'],
-        ['Rules', 'Shops you named are always in. One big marketplace may be added on top, as a reference only'],
-      ],
-      read: ['5 is a good default. Use 3 for a quick look, 7–10 when your niche is crowded.', 'Every candidate that does not make the list is still shown, with why, under “Left out by the agent”. You can add one back.'],
-      files: ['brief.json'],
-    }),
-  },
-  'new-abroad': {
-    label: 'shops from other countries',
-    noRun: true,
-    card: (run, S) => ({
-      title: 'Shops from other countries',
-      what: 'Lets the agent also propose shops in your niche from other countries and languages. They often show ideas your local rivals do not have yet.',
-      how: [
-        ['Competitors', 'two extra searches beyond your country, and “find similar” without a country filter'],
-        ['Score', 'foreign shops are ranked in their own pool, on what they sell and how often searches found them: never marked down for language or domain'],
-      ],
-      read: [`They take at most about 40% of the places (${Math.round(0.4 * (Number(S?.ui?.newRun?.max_competitors) || 5))} of ${Number(S?.ui?.newRun?.max_competitors) || 5}), unless there are not enough local shops.`, 'In the patterns step an idea seen abroad counts half as much as one seen at a local competitor.', 'Off: only shops in your country and language, as before.'],
-      files: ['brief.json'],
-    }),
-  },
-  'new-pages': {
-    label: 'pages to capture',
-    noRun: true,
-    card: () => ({
-      title: 'Pages to capture',
-      what: 'Which pages the agent screenshots on your shop and on every competitor you approve, and how many category and product pages per shop.',
-      how: [
-        ['Captures', 'Firecrawl, with a local headless browser as fallback; extra pages are other categories or products linked from the home page or the first category'],
-        ['Patterns', 'a vision model reads every page, so each extra page adds vision cost'],
-      ],
-      read: ['Default: home, category, product and cart, one each.', 'Two or three product pages help when products differ a lot; an idea seen on several pages of one shop still counts once for that shop.', 'The estimate under the options updates as you change them.'],
-      files: ['brief.json'],
     }),
   },
   abroad: {

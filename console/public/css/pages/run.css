@@ -1,6 +1,7 @@
 /* pages/run.css | owner: page: Run (Run header, stats placement, pipeline, "your turn" banner, view wrapper, the Runs list in the sidebar. js/views/run.js.)
    Classes owned here: .runtop, .runhead, .stats-wrap, .pipeline, .pnode, .turn, .now, .rail-handle (edge tab that shows/hides the rail), .view,
-   .run-follow (follow-the-agent switch), .run-views (the Research link in the run header), .run-nav (Runs in the sidebar).
+   .run-follow (follow-the-agent switch), .run-views (the Research link in the run header), .run-nav (Runs in the sidebar),
+   .run-trigger (Manual / Scheduled badge in the run header), .run-ap (Take over: autopilot off for this run).
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 /* ---------- run page ---------- */
 .runtop {
@@ -510,4 +511,23 @@
   .run-nav__head {
     min-height: 40px;
   }
+}
+.run-nav__sched {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+.run-nav__sched .ic {
+  width: 11px;
+  height: 11px;
+}
+.run-ap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.run-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }

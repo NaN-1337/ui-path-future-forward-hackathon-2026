@@ -56,7 +56,7 @@ function vercelCard(S) {
                       <td>${url ? `<a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(host(url))}${ICONS.external}</a>${p.domains.length > 1 ? `<div class="muted small">and ${p.domains.length - 1} more</div>` : ''}` : '<span class="muted">No production URL</span>'}</td>
                       <td>${p.framework ? esc(p.framework) : '<span class="muted">–</span>'}</td>
                       <td>${p.updated_at ? esc(dateTime(p.updated_at)) : '–'}</td>
-                      <td class="actions">${url ? `<a class="btn btn--sm btn--ghost" href="/new?url=${encodeURIComponent(url)}" data-nav>Start a run</a>` : ''}</td>
+                      <td class="actions">${url ? `<a class="btn btn--sm btn--ghost" href="/shops?url=${encodeURIComponent(url)}" data-nav>Connect</a>` : ''}</td>
                     </tr>`;
                   })
                   .join('')}</tbody>
@@ -77,7 +77,7 @@ export function renderConnections(S) {
       <article class="card conn">
         <header class="conn__head"><h2 class="h3">Shops on this server</h2>${chip('Automatic', 'done')}</header>
         <p>${shops ? `${shops.length} shops found in the shop registry, ${shops.filter((s) => s.health?.ok).length} running right now.` : 'Checking the shop registry…'} They run on the Splitpath engine, so the whole loop works on them.</p>
-        <a class="link" href="/" data-nav>See your shops${ICONS.chevron}</a>
+        <a class="link" href="/shops" data-nav>See your shops${ICONS.chevron}</a>
       </article>
       <article class="card conn">
         <h2 class="h3">What works where</h2>

@@ -4,6 +4,24 @@ import { statusIcon, pct, num, variantName, ICONS, clock, chip, skeleton } from 
 import { viewHead } from './stages.js';
 import { xp, noiseFloor } from '../explain.js';
 import { foldButton, foldBody } from '../fold.js';
+import { autoAdoptCheck } from '../autoadopt.js';
+
+/** Scheduled run on autopilot: where the live numbers stand against the winner rule, and who picks the winner. */
+export function autoAdoptNote(run, results) {
+  const rule = run.brief?.options?.autopilot;
+  if (!rule?.enabled || run.brief?.trigger !== 'scheduled') return '';
+  const w = run.approvals.winner;
+  if (w?.by === 'auto-rule') return `<div class="note note--agent live-auto" data-key="auto-adopt">${statusIcon('done', { size: 'sm' })}<span>${esc(w.comment || 'Made permanent automatically by your rule.')}${xp('auto-adopt-progress')}</span></div>`;
+  if (w?.approved || !results?.reachable) return '';
+  const status = results?.experiment?.status || run.experiment?.status || 'live';
+  const arms = liveArms(run, results).map((a) => ({ variant_id: a.id, visitors: a.visitors || 0, add_to_cart: a.add_to_cart || 0, paused: a.paused }));
+  const c = autoAdoptCheck({ arms, status, rule });
+  if (!rule.auto_adopt_winner || run.autopilot?.enabled === false) {
+    return `<div class="note note--agent live-auto" data-key="auto-adopt">${statusIcon(c.ok ? 'waiting' : 'pending', { size: 'sm' })}<span><b>${esc(c.ok ? 'Clear winner found — waiting for you to make it permanent.' : c.reason)}</b> You pick the winner: automatic winners are off for this shop.${xp('auto-adopt-progress')}</span></div>`;
+  }
+  const set = `Your rule (set by ${rule.winner_set_by || rule.set_by || 'the owner'}${rule.winner_set_at || rule.set_at ? ` on ${String(rule.winner_set_at || rule.set_at).slice(0, 10)}` : ''}) makes a clear winner permanent at ${Math.round((rule.min_confidence ?? 0.95) * 100)}% sure and ${num(rule.min_visitors_per_version ?? 1000)} visitors per version; with none after ${rule.max_live_days ?? 14} days, your shop stays as it is.`;
+  return `<div class="note note--agent live-auto" data-key="auto-adopt">${statusIcon(c.ok ? 'running' : 'pending', { size: 'sm' })}<span><b>${esc(c.ok ? 'A clear winner: making it permanent within a minute.' : c.reason)}</b> ${esc(set)} Until then you can pick the winner yourself.${xp('auto-adopt-progress')}</span></div>`;
+}
 
 /** Arms in a stable order (control first), joined with weights and kill-switch flags. */
 export function liveArms(run, results) {
@@ -118,6 +136,7 @@ export function renderLive(run, S) {
         </div>
         ${resultsNote(results, status === 'ended')}
         ${noiseNote(run, results)}
+        ${autoAdoptNote(run, results)}
       </div>
       <div class="card qr-card">
         <img src="/api/qr.svg?run=${encodeURIComponent(run.run_id || run.brief?.run_id || "")}" width="132" height="132" alt="QR code for ${esc(pub)}">

@@ -210,6 +210,8 @@ export const ICONS = {
   research: svg('<path d="M3 2.5h7l3 3v8H3z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.3"/>'),
   reload: svg('<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>'),
   more: svg('<rect x="2.5" y="7" width="2.2" height="2.2" fill="currentColor"/><rect x="6.9" y="7" width="2.2" height="2.2" fill="currentColor"/><rect x="11.3" y="7" width="2.2" height="2.2" fill="currentColor"/>'),
+  dashboard: svg('<rect x="2.5" y="2.5" width="4.5" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="2.5" width="4.5" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.5" y="9" width="4.5" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="4.5" height="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/>'),
+  calendar: svg('<rect x="2.5" y="3.5" width="11" height="10" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="2.2" height="2.2" fill="currentColor"/>'),
   quote: svg('<path d="M3 4h4v4H5v3H3zM9 4h4v4h-2v3H9z" fill="currentColor"/>'),
 };
 
@@ -275,4 +277,21 @@ export const headline = (text, tag = 'h1', cls = 'h1') => {
 /** Placeholder in the shape of content that is still loading (DESIGN.md, "Loading states"). Hidden from screen readers. */
 export function skeleton({ lines = 3, title = true, block = false } = {}) {
   return `<div class="skel-stack" aria-hidden="true">${title ? '<span class="skel skel--title"></span>' : ''}${block ? '<span class="skel skel--block"></span>' : ''}<div>${'<span class="skel skel--line"></span>'.repeat(lines)}</div></div>`;
+}
+
+/**
+ * Who started a run: "Scheduled · weekly" (calendar, teal: the console's scheduler) or "Manual" (person, ink: you).
+ * Takes a run summary, a run state or a brief; briefs without `trigger` are manual.
+ */
+export function triggerBadge(r, { short = false } = {}) {
+  const b = r?.brief || r || {};
+  const scheduled = (r?.trigger || b.trigger) === 'scheduled';
+  if (!scheduled) return `<span class="tag tag--people" title="Started by hand (Start a run now)">${ICONS.person}<span>Manual</span></span>`;
+  const text = String(b.schedule || r?.schedule || '');
+  const every = /^Every day/.test(text) ? 'daily' : /^Every week/.test(text) ? 'weekly' : /^Every 2 weeks/.test(text) ? 'every 2 weeks' : /^Every month/.test(text) ? 'monthly' : '';
+  // Autopilot (the owner's standing approval) shows on the badge; a run the owner took over says so.
+  const rule = Boolean(b.options?.autopilot?.enabled);
+  const on = rule && r?.autopilot !== false;
+  const mode = on ? 'autopilot' : rule ? 'you took over' : every;
+  return `<span class="tag tag--agent" title="${esc(`${text ? `Started by the schedule: ${text}` : 'Started by the schedule'}${on ? '. Autopilot: steps are approved for you when their checks pass' : rule ? '. You took it over from autopilot' : ''}`)}">${ICONS.calendar}<span>${short || !mode ? 'Scheduled' : `Scheduled · ${mode}`}</span></span>`;
 }

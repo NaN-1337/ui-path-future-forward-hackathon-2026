@@ -199,7 +199,23 @@ function where(run) {
   </div>`;
 }
 
+// Before the loop: where a run comes from (the Shops page and a shop's own page).
+const BEFORE = [
+  ['1. Connect a shop', 'Shops lists the shops on this server (the whole loop). Connect any other site in three steps: its address, what it sells and where, then a check. Those stay analysis only: no building or live tests without the Splitpath snippet.'],
+  ['2. Run settings', 'Each shop keeps four choices for all its runs: shoppers in the lab, I’m feeling lucky, competitors you know and shops from other countries. The agent picks the rest: up to 5 competitors and one home, category, product and cart page per shop.'],
+  ['3. Start a run now', 'One run by hand, with the saved settings. It is marked Manual.'],
+  ['4. Automatic runs', 'A schedule per shop: every day, week, 2 weeks or month, at a time of day on the server’s clock. The console checks every minute and starts the run, marked Scheduled. It skips a time while the shop’s previous run is unfinished, and runs once on start-up if it was off at a due time.'],
+  ['5. Thresholds', 'Each schedule checks before a run starts (a monthly AI budget, a cool-down after a winner, no unfinished run) and filters while it runs (a spending limit per run, and enough new ideas at a minimum score after the patterns step, or it ends as “nothing new worth testing”). After 3 bad scheduled runs in a row the schedule pauses until you resume it.'],
+  ['6. Run on its own (autopilot)', 'On by default for scheduled runs (“Ask me at every step” turns it off). Your standing approval: the console approves each step when its rule passes — the agent’s own shop selection (at least 2 shops like yours), the top 3 new ideas at the minimum score, and for go-live only versions that passed every check and the lab recommends, with your shop at 50% — and writes it as by “auto-rule” with who set the rule and the numbers. A failed check makes the run wait for you at that step, with the reason. Take over or stop any run at any time.'],
+  ['7. Make a clear winner permanent', 'Off by default, under autopilot. Only with it on is the winner automatic: real visitors only, 95% sure, 1000 visitors per version, never a paused version; after 14 days without a clear winner your shop stays as it is. Off: the run waits for you even with a clear winner. With little traffic it rarely triggers, on purpose. Reverting is not available yet.'],
+  ['Your approvals stay', 'Runs you start by hand always stop at the four approvals. Scheduled runs on autopilot approve a step only when its check passes; everything automatic is in the timeline and under “Changed automatically”. The shop page shows what a run usually costs.'],
+];
+
 const GLOSSARY = [
+  ['Manual run', 'A run you started with Start a run now on a shop’s page (and every run from before schedules existed).'],
+  ['Scheduled run', 'A run the shop’s schedule started on its own. On autopilot (the default) it approves each step whose checks pass; otherwise it waits for you.'],
+  ['Approved automatically', 'A step autopilot approved for you on your standing rule (by “auto-rule”), with the numbers that met the rule.'],
+  ['Nothing new worth testing', 'A scheduled run that ended after the patterns step because too few ideas were both strong enough and new for the shop. You were not asked to pick ideas.'],
   ['Control', 'Your shop as it is today. Every test compares against it, so you always know what “better” means.'],
   ['Variant', 'Your shop with one change, built from one idea. It lives behind a feature flag, so control is never touched.'],
   ['Arm', 'One version in the live test, control included. Each visitor is put in one arm and stays there.'],
@@ -243,6 +259,10 @@ export function renderHow(S) {
         ${stepRows(run, S)}
       </section>
       <aside class="how-side">
+        <section class="card" aria-labelledby="how-shops-title">
+          <div class="card__head"><h2 class="h3" id="how-shops-title">${ICONS.shop}Shops, settings and schedules${xp('how-shops')}</h2></div>
+          <dl class="gloss">${BEFORE.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
+        </section>
         <section class="card" aria-labelledby="how-where-title">
           <div class="card__head"><h2 class="h3" id="how-where-title">Where things live</h2></div>
           ${where(run)}

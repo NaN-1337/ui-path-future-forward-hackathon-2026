@@ -1,6 +1,6 @@
 {
   "$id": "approvals.schema.json",
-  "title": "approvals.json \u2014 written by console (or scripts/approve.js as the user), read by runner. The runner never writes it",
+  "title": "approvals.json \u2014 written by console (or scripts/approve.js as the user), read by runner. The runner never writes it. by \"auto-rule\": the console wrote the winner approval on the owner's behalf from the owner's standing rule (brief.options.auto_adopt)",
   "type": "object",
   "additionalProperties": false,
   "$defs": {
@@ -55,6 +55,19 @@
         "adopt": {
           "type": "boolean",
           "description": "winner only: make the winning variant a permanent part of the shop (default true when the winner is not control)"
+        },
+        "rule_set_by": {
+          "type": "string",
+          "description": "winner only, by \"auto-rule\": who turned on the shop's \"make a clear winner permanent\" rule"
+        },
+        "rule_set_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "winner only, by \"auto-rule\": when the rule was turned on"
+        },
+        "rule_evidence": {
+          "type": "object",
+          "description": "winner only, by \"auto-rule\": the live numbers that met the rule (variant, confidence, lift, visitors per version, thresholds)"
         }
       }
     }

@@ -8,7 +8,7 @@ import { appendLog, readLog } from '../../lib/log.js';
 import { ROOT } from '../../lib/env.js';
 import { acquireLock } from './lock.js';
 import { publishVariant } from '../../lib/publish.js';
-import { appendHistory, patternKey, mirrorHistory } from '../../lib/history.js';
+import { appendHistory, patternKey, mirrorHistory, summarizeHistory } from '../../lib/history.js';
 import { shopForBrief, shopPaths } from '../../lib/shops.js';
 const stubbed = (name) => { const s = process.env.STAGES || ''; return s === 'stub' || (s.startsWith('stub:') && s.slice(5).split(',').includes(name)); };
 const load = (name) => import(process.env.STAGES_DIR ? pathToFileURL(path.resolve(process.env.STAGES_DIR, `${name}.js`)).href : stubbed(name) ? `../stubs/${name}.js` : `../${name}/index.js`);
@@ -51,7 +51,9 @@ async function advanceLocked(runDir, opts) {
     return { state: 'waiting', waiting: gate };
   };
   const rejected = (gate, a) => {
-    once(`reject:${gate}:${hash(a)}`, { step: 'approval', decision: 'rejected', reason: `You rejected the ${gate} approval, so this run has stopped.`, input: { gate } });
+    // by "auto-rule": the console ended the run on the owner's standing rule (autopilot); its comment says why.
+    const auto = a.by === 'auto-rule' && a.comment;
+    once(`reject:${gate}:${hash(a)}`, { step: 'approval', decision: 'rejected', reason: auto ? a.comment : `You rejected the ${gate} approval, so this run has stopped.`, input: { gate, ...(auto ? { by: 'auto-rule' } : {}) } });
     return { state: 'stopped', rejected: gate };
   };
   // Owner pressed "Stop run" (console writes runs/<id>/stop.json): end here, whatever step we are in.
@@ -94,6 +96,22 @@ async function advanceLocked(runDir, opts) {
   const pats = readJson(runDir, 'patterns.json').patterns;
   once('patterns', { step: 'patterns', decision: 'ranked_gaps', reason: `Ranked ${pats.length} possible improvements for your shop.`, input: { patterns: pats.map((p) => p.id) } });
   hist('patterns_proposed', { event: 'patterns_proposed', data: { patterns: pats.map((p) => ({ key: patternKey(p), id: p.id, title: p.title, rank: p.rank, score: p.score, origin: p.origin ?? 'niche', needs_facts: p.needs_facts })) } });
+  // Thresholds (brief.options.guards, scheduled runs): too few new ideas worth testing ends the run here, before the
+  // patterns approval. Approvals are never written; the owner is simply not asked about a list with nothing new on it.
+  const guards = brief.options?.guards;
+  if (guards?.min_new_ideas > 0 && !approvals().patterns) {
+    const minScore = guards.min_idea_score ?? 0;
+    const past = summarizeHistory(shopId, { excludeRunId: brief.run_id });
+    const SETTLED = ['adopted', 'won_live', 'lost_live', 'beat_control_not_picked', 'dropped'];
+    const strong = pats.filter((p) => !p.needs_facts && typeof p.score === 'number' && p.score >= minScore);
+    const fresh = strong.filter((p) => !SETTLED.includes(past[patternKey(p)]?.outcome));
+    const input = { min_idea_score: minScore, min_new_ideas: guards.min_new_ideas, strong: strong.map((p) => p.id), new: fresh.map((p) => p.id), settled: strong.filter((p) => !fresh.includes(p)).map((p) => `${p.id}:${past[patternKey(p)].outcome}`) };
+    if (fresh.length < guards.min_new_ideas) {
+      once('nothing_new', { step: 'done', decision: 'nothing_new', reason: `Ended: nothing new worth testing. ${fresh.length} of ${pats.length} ideas score ${minScore} or more and are new for this shop (${strong.length - fresh.length} strong ones were already adopted, won, lost or dropped before); this run needs at least ${guards.min_new_ideas}.`, input });
+      return { state: 'done', nothing_new: true };
+    }
+    once('ideas_checked', { step: 'patterns', decision: 'ideas_checked', reason: `${fresh.length} new ideas score ${minScore} or more (at least ${guards.min_new_ideas} needed), so the run goes on.`, input });
+  }
   if (shopForBrief(brief).external) {
     // A site that is not on this server: we can analyse it, but never build into or go live on one of our shops for it.
     once('analysis_only', { step: 'done', decision: 'analysis_only', reason: `Analysis complete. ${new URL(brief.shop_url).hostname} isn't running on Splitpath, so building variants and live tests need the Splitpath snippet on that site; the ranked ideas above are your result.`, input: { patterns: pats.length } });
@@ -225,7 +243,9 @@ async function advanceLocked(runDir, opts) {
   const adopt = winner !== 'control' && a4.adopt !== false;
   hist('winner', { event: 'winner', variant_id: winner, data: { winner, adopt } });
   if (adopt) await adoptWinner(runDir, brief, shopId, winner, hist, once);
-  once('winner', { step: 'winner', decision: 'winner', reason: `You chose ${a4.items[0]} as the winner, so the live test has ended.`, input: { winner: a4.items[0] } });
+  // by "auto-rule": the console wrote this approval from the owner's standing rule; its comment is the timeline line.
+  const auto = a4.by === 'auto-rule';
+  once('winner', { step: 'winner', decision: 'winner', reason: auto && a4.comment ? a4.comment : `You chose ${a4.items[0]} as the winner, so the live test has ended.`, input: { winner: a4.items[0], ...(auto ? { by: 'auto-rule', rule_set_by: a4.rule_set_by, rule_set_at: a4.rule_set_at } : {}) } });
   once('done', { step: 'done', decision: 'done', reason: 'Your experiment is complete.' });
   return { state: 'done' };
 }

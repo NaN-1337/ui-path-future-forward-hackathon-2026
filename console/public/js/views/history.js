@@ -104,7 +104,7 @@ export function renderHistory(S) {
     </div>` : ''}
     ${
       !h.events
-        ? `<div class="card empty-card"><p class="h3">No history yet for ${esc(name)}</p><p class="muted">Every run on this shop adds to it: the ideas it suggested, what shoppers and real visitors said, and what became part of the shop.</p><p><a class="link" href="/new?shop=${encodeURIComponent(id)}" data-nav>Start a run on ${esc(name)}</a></p></div>`
+        ? `<div class="card empty-card"><p class="h3">No history yet for ${esc(name)}</p><p class="muted">Every run on this shop adds to it: the ideas it suggested, what shoppers and real visitors said, and what became part of the shop.</p><p><a class="link" href="/shops/${encodeURIComponent(id)}" data-nav>Open ${esc(name)} to start a run</a></p></div>`
         : `<section class="block" aria-labelledby="ideas-h" data-xp-host>
             <div class="block__head"><h2 class="h2" id="ideas-h">Ideas${xp('history-ideas')}</h2><span class="muted">One row per idea (type and page), across all runs</span></div>
             <div class="card">${ideasTable(S, h)}</div>
