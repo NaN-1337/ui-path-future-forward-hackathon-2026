@@ -8,5 +8,7 @@ const port = Number(process.env.SLIDES_PORT || 3200);
 const app = express();
 app.disable('x-powered-by');
 app.use(express.static(path.join(ROOT, 'slides'), { index: 'index.html', fallthrough: true }));
+// The deck links ../design/uipath-design-system/ (tokens, components, fonts); from / that resolves to /design/.
+app.use('/design', express.static(path.join(ROOT, 'design')));
 app.use((req, res) => res.status(404).send('Not found'));
 app.listen(port, '127.0.0.1', () => console.log(`Slides on http://localhost:${port}`));
