@@ -24,6 +24,7 @@
 - On the architecture slide, each stage shows the logos of the tools and AI models it uses (`slides/logos/`, Simple Icons and LobeHub Icons, sources in `slides/SOURCES.md`) instead of their names, and the legend is gone. The "pick the winner" box is gone from that slide, so it shows three approvals.
 - Slide 5, discovery: the agent line no longer mentions blocked sites; it now says the agent picks the right rivals itself.
 - Slide 5, patterns: the agent line now says it finds what rivals have and you do not, then ranks it.
+- Slide 5, builder: the agent line is simpler, it generates a variant from one pattern.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
