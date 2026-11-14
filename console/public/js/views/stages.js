@@ -254,7 +254,9 @@ export function renderCapture(run) {
   const rows = [['self', 'Your shop'], ...picked.map((id) => [id, byId[id]?.name || id])];
   const stage = run.stages.find((s) => s.key === 'capture')?.state;
   if (!a) return viewHead('Captures', 'Full-page screenshots of each shop.') + `<div class="card empty-card"><p class="muted">Captures start after you pick the shops to learn from.</p></div>`;
-  const skipped = run.log.filter((e) => e.decision === 'skip_blocked_site');
+  // Only notes about the CURRENT selection: an approval can be revised after failed captures (older notes would mislead).
+  const since = a?.at ? Date.parse(a.at) : 0;
+  const skipped = run.log.filter((e) => e.decision === 'skip_blocked_site' && Date.parse(e.ts) >= since);
   let popupXp = true; // one "popups" note, on the first popup tile
   const slots = slotKeys(run);
   const extra = slots.filter((k) => k.includes('-')).length;
