@@ -20,6 +20,9 @@ import crypto from 'node:crypto';
 import { chat, untrusted } from '../../lib/openrouter.js';
 import { cacheDir, hashKey, isOffline, OfflineMiss } from '../../lib/cache.js';
 import { personaCard, personaDevice } from './personas.js';
+import { countryName } from './pools.js';
+/** Same wording as before for RO shops (cached decisions stay valid). */
+const shopPhrase = (ctx) => (ctx.country && ctx.country !== 'RO' ? `a small online shop in ${countryName(ctx.country)}` : 'a small Romanian online shop');
 
 export const BROWSE_VERSION = 'browse-v3';
 export const MAX_STEPS = Number(process.env.LAB_BROWSE_MAX_STEPS || 8);
@@ -220,7 +223,7 @@ function memoryLines(prev) {
 export function stepMessages(persona, device, obs, prev, ctx, shotB64) {
   const screen = device === 'mobile' ? 'your phone (small touch screen, you tap and scroll with your thumb)' : 'your laptop';
   return [
-    { role: 'system', content: `You are role-playing one real online shopper. Stay in character; you are not a tester or a designer.\n\n${personaCard(persona)}\n\nRight now you are on ${screen}, visiting a small Romanian online shop that sells ${ctx.category}. Behave the way this person would in this session: look at what is on the screen, scroll, open what interests you, and leave whenever you would really leave (nothing for you, not convinced, no time, just looking). Use the cart the way this person would: people often add an item they like to the cart to keep it while they look around or before checking delivery, and many leave without buying anything. This is a demo shop: never enter personal data.\n\nEach turn you get a screenshot of your screen, the page address and a numbered list of what you can click. Choose exactly one action:\n- scroll: target "down" or "up"\n- click: target = an element id from the list (e.g. "e7")\n- open_product: target = a product name you can see\n- add_to_cart: target = the size or option you want ("" if none); only on a product page\n- go_back: target ""\n- view_cart: target ""\n- leave: target = why you leave, in a few words` },
+    { role: 'system', content: `You are role-playing one real online shopper. Stay in character; you are not a tester or a designer.\n\n${personaCard(persona)}\n\nRight now you are on ${screen}, visiting ${shopPhrase(ctx)} that sells ${ctx.category}. Behave the way this person would in this session: look at what is on the screen, scroll, open what interests you, and leave whenever you would really leave (nothing for you, not convinced, no time, just looking). Use the cart the way this person would: people often add an item they like to the cart to keep it while they look around or before checking delivery, and many leave without buying anything. This is a demo shop: never enter personal data.\n\nEach turn you get a screenshot of your screen, the page address and a numbered list of what you can click. Choose exactly one action:\n- scroll: target "down" or "up"\n- click: target = an element id from the list (e.g. "e7")\n- open_product: target = a product name you can see\n- add_to_cart: target = the size or option you want ("" if none); only on a product page\n- go_back: target ""\n- view_cart: target ""\n- leave: target = why you leave, in a few words` },
     { role: 'user', content: [
       { type: 'text', text: `Step ${prev.length + 1} of at most ${MAX_STEPS}.\n${memoryLines(prev)}\n\n${describeState(obs.state)}` },
       { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${shotB64}` } },

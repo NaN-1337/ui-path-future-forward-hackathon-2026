@@ -20,3 +20,8 @@ export async function score(runDir, { variantId, revision = 0 }, opts = {}) {
   if (prev) r.history = [...(prev.history ?? []), { ...prev, history: undefined }];
   return writeJson(runDir, `lab/${variantId}.json`, r);
 }
+
+/** Stub of the per-run shopper panel (real one: agent/lab/index.js preparePersonas). */
+export async function preparePersonas(runDir) {
+  return { status: 'reused', summary: 'Reused the stub shopper panel (fake run).', personas: Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}` })), ref: { shop_id: 'stub', file: null }, cost_usd: 0 };
+}

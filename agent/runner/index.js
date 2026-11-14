@@ -95,6 +95,11 @@ async function advanceLocked(runDir, opts) {
   if (a2?.approved) hist('patterns_selected', { event: 'patterns_selected', data: { keys: pats.filter((p) => a2.items.includes(p.id)).map(patternKey) } });
   if (!a2) return wait('patterns', 'Waiting for you to choose the patterns to build.');
   if (!a2.approved) return rejected('patterns', a2);
+  // Every run builds (or reuses, when the shop and brief are unchanged) its own shopper panel before the lab starts.
+  if (typeof lab.preparePersonas === 'function') {
+    const pool = await lab.preparePersonas(runDir, { ...o, quiet: true });
+    once('personas', { step: 'lab', decision: pool.status === 'generated' ? 'personas_built' : 'personas_reused', reason: pool.summary || 'Prepared the shopper panel for this run.', input: { shop: pool.ref?.shop_id, shoppers: pool.personas?.length, status: pool.status }, data: { file: pool.ref?.file, cost_usd: pool.cost_usd ?? 0 } });
+  }
   let aa = validFile(runDir, 'lab/aa.json', 'lab-result');
   if (!aa) aa = await lab.aa(runDir, o);
   const lowConfidence = aa.probability < 0.35 || aa.probability > 0.65;

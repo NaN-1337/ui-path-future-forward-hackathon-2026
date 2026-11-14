@@ -275,6 +275,27 @@
       "minimum": 0,
       "maximum": 1,
       "description": "Decision input combining votes and browsing (method documented in agent/lab/README.md)"
+    },
+    "persona_pool": {
+      "type": "object",
+      "description": "Which shopper panel scored this (per shop, per run)",
+      "properties": {
+        "shop_id": {
+          "type": "string"
+        },
+        "inputs_hash": {
+          "type": "string"
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     }
   }
 }

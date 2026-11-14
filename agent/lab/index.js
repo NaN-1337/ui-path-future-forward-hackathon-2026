@@ -13,7 +13,8 @@ import { chat } from '../../lib/openrouter.js';
 import { OfflineMiss, isOffline, hashKey, cached } from '../../lib/cache.js';
 import { meanSe, normCdf } from '../../lib/stats.js';
 import { listShops, shopPaths } from '../../lib/shops.js';
-import { loadPersonas, personaCard } from './personas.js';
+import { personaCard } from './personas.js';
+import { resolvePool, runPoolHeader, RUN_POOL_FILE, countryName } from './pools.js';
 import { ensureShots, llmImage, browseStartPath } from './shots.js';
 import { startingPanel, readPanelRecord, modelForIndex, shouldDrop } from './models.js';
 import { runBrowse } from './browse.js';
@@ -60,11 +61,13 @@ const PAGE_WORDS = { home: 'home page', category: 'category (product listing) pa
 /** Image part with the right MIME type (lab JPEGs or legacy PNGs). */
 const imgPart = (file) => ({ type: 'image_url', image_url: { url: `data:image/${/\.jpe?g$/i.test(file) ? 'jpeg' : 'png'};base64,${fs.readFileSync(file).toString('base64')}` } });
 
+/** 'a small Romanian online shop' (unchanged wording for RO, so cached votes stay valid) or 'a small online shop in <country>'. */
+export const shopPhrase = (ctx) => (ctx.country && ctx.country !== 'RO' ? `a small online shop in ${countryName(ctx.country)}` : 'a small Romanian online shop');
 export function voteMessages(persona, ctx, imgA, imgB) {
   return [
     { role: 'system', content: `You are role-playing one real online shopper. Stay in character: judge only what this person would notice and care about in the first seconds on the page. You are not a designer or a conversion expert.\n\n${personaCard(persona)}` },
     { role: 'user', content: [
-      { type: 'text', text: `You open the ${PAGE_WORDS[ctx.page]} of a small Romanian online shop selling ${ctx.category}. Below are two versions of the same page: desktop screenshots of the top part of the page. They are labelled Version A and Version B; the labels and their order are random and mean nothing.\n\nQuestion: on which version would you be more likely to add a product to your cart (now or later in this visit)?` },
+      { type: 'text', text: `You open the ${PAGE_WORDS[ctx.page]} of ${shopPhrase(ctx)} selling ${ctx.category}. Below are two versions of the same page: desktop screenshots of the top part of the page. They are labelled Version A and Version B; the labels and their order are random and mean nothing.\n\nQuestion: on which version would you be more likely to add a product to your cart (now or later in this visit)?` },
       { type: 'text', text: 'Version A:' }, imgPart(imgA),
       { type: 'text', text: 'Version B:' }, imgPart(imgB),
       { type: 'text', text: 'Answer with JSON only:\n- reason: 1-2 sentences in English, in your own voice, naming the concrete visible element(s) that made the difference for you (a banner and its message, prices, buttons, missing or confusing information, clutter, layout). Describe the versions by what they show (e.g. "the version with the shipping banner"), not by their letters. If they look the same to you, say so.\n- rating_a, rating_b: integers from 1 to 10, how likely you are to add a product to your cart on that version.\n- pick: "A", "B" or "neither" (no real difference, or you would not buy on either).' },
@@ -213,7 +216,7 @@ function tallyByModel(votes) {
 }
 
 /** Votes from the mixed panel; models with mostly invalid JSON are dropped and their personas re-asked by the survivors. */
-async function panelVotes(runDir, personas, flags, shots, ctx, o, panelFile) {
+async function panelVotes(runDir, personas, flags, shots, ctx, o, panelFile, poolRef) {
   const panelIn = startingPanel(runDir, panelFile, o);
   const assigned = personas.map((_, i) => modelForIndex(panelIn, i));
   // Replay: a model the recorded run dropped may have failed with HTTP errors, which are never cached. Its missing answers
@@ -238,7 +241,7 @@ async function panelVotes(runDir, personas, flags, shots, ctx, o, panelFile) {
       votes[i] = { model: m, replaced_model: votes[i].model, ...(await vote(personas[i], flags[i], shots, ctx, m, o)) };
     });
   }
-  const record = { panel_in: panelIn, assigned: Object.fromEntries(personas.map((p, i) => [p.id, votes[i].model])), dropped, panel_out: survivors };
+  const record = { ...(poolRef && { persona_pool: poolRef }), panel_in: panelIn, assigned: Object.fromEntries(personas.map((p, i) => [p.id, votes[i].model])), dropped, panel_out: survivors };
   fs.mkdirSync(path.join(runDir, 'lab/votes'), { recursive: true });
   fs.writeFileSync(path.join(runDir, 'lab/votes', panelFile), JSON.stringify(record, null, 2) + '\n');
   const models = panelIn.map((m) => {
@@ -286,18 +289,49 @@ export function localShopUrl(brief, opts = {}) {
 }
 
 // ---------- stage entry points ----------
-function context(runDir, opts) {
+/**
+ * The run's shoppers, resolved once per run (whichever of aa()/score() comes first) from the run's inputs and written to
+ * runs/<id>/lab/personas/pool.json (self-describing header + the exact personas). Later scorings of the same run reuse that file,
+ * so every scoring of a run sees the same people, and a replay needs nothing else.
+ * -> { personas, header, ref: { shop_id, inputs_hash, file }, summary, status, cost_usd }. The runner can log `summary`.
+ */
+export async function preparePersonas(runDir, opts = {}) {
   const brief = readJson(runDir, 'brief.json');
   const n = opts.personaCount ?? brief.options?.persona_count ?? 20;
-  return { brief, personas: loadPersonas(n), shopUrl: localShopUrl(brief, opts), o: { ...opts, offline: isOffline(opts) || Boolean(brief.options?.offline) } };
+  const need = Math.max(n, browseSessions(opts));
+  const o = { ...opts, offline: isOffline(opts) || Boolean(brief.options?.offline) };
+  const existing = readJson(runDir, RUN_POOL_FILE, null);
+  let out;
+  if (existing?.personas?.length >= need) {
+    out = { personas: existing.personas, header: existing, status: 'run', summary: existing.summary, cost_usd: 0 };
+  } else {
+    const r = await resolvePool(brief, need, o);
+    const used = r.pool.personas.slice(0, Math.max(need, existing?.personas?.length ?? 0));
+    const header = { ...runPoolHeader(r, n, used.length), created_at: now() };
+    fs.mkdirSync(path.dirname(path.join(runDir, RUN_POOL_FILE)), { recursive: true });
+    fs.writeFileSync(path.join(runDir, RUN_POOL_FILE), JSON.stringify({ ...header, personas: used }, null, 2) + '\n');
+    out = { personas: used, header, status: r.status, summary: header.summary, cost_usd: r.cost_usd };
+    if (!opts.quiet) console.log(`lab: ${header.summary}`);
+  }
+  const ref = { shop_id: out.header.shop_id, inputs_hash: out.header.inputs_hash, file: RUN_POOL_FILE };
+  lastStats.pool = { ...ref, status: out.status, summary: out.summary, cost_usd: out.cost_usd };
+  return { ...out, ref };
 }
 
-async function runLab(runDir, { kind, variantId, revision, page, shots, ctx, personas, o, votesFile, browseSpec }) {
+async function context(runDir, opts) {
+  const brief = readJson(runDir, 'brief.json');
+  const n = opts.personaCount ?? brief.options?.persona_count ?? 20;
+  const pool = await preparePersonas(runDir, opts);
+  if (n > pool.personas.length) throw new Error(`persona_count ${n} > pool size ${pool.personas.length}`);
+  return { brief, pool, personas: pool.personas.slice(0, n), shopUrl: localShopUrl(brief, opts), o: { ...opts, offline: isOffline(opts) || Boolean(brief.options?.offline) } };
+}
+
+async function runLab(runDir, { kind, variantId, revision, page, shots, ctx, personas, pool, o, votesFile, browseSpec }) {
   const t0 = Date.now();
-  Object.assign(lastStats, { kind, variantId, latencies: [] });
+  Object.assign(lastStats, { kind, variantId, latencies: [], pool: lastStats.pool });
   const flags = variantFirstFlags(personas.length);
   const llm = { control: llmImage(shots.control), variant: llmImage(shots.variant) };
-  const { votes, models, survivors } = await panelVotes(runDir, personas, flags, llm, ctx, o, votesFile.replace(/\.jsonl$/, '.panel.json'));
+  const { votes, models, survivors } = await panelVotes(runDir, personas, flags, llm, ctx, o, votesFile.replace(/\.jsonl$/, '.panel.json'), pool.ref);
   fs.mkdirSync(path.join(runDir, 'lab/votes'), { recursive: true });
   fs.writeFileSync(path.join(runDir, 'lab/votes', votesFile), votes.map((v) => JSON.stringify(v)).join('\n') + '\n');
   const tVotes = Date.now();
@@ -310,12 +344,13 @@ async function runLab(runDir, { kind, variantId, revision, page, shots, ctx, per
   if (n > 0 && browseSpec) {
     try {
       if (!LOOPBACK(browseSpec.shopUrl)) throw new Error(`no local shop URL for browsing (got ${browseSpec.shopUrl}); set LAB_SHOP_URL`);
-      const bp = loadPersonas(Math.max(n, personas.length)).slice(0, n);
+      if (n > pool.personas.length) throw new Error(`browse sessions ${n} > run pool size ${pool.personas.length}`);
+      const bp = pool.personas.slice(0, n);
       const startPath = await browseStartPath(browseSpec.shopUrl, page, browseSpec.hint, o);
       const file = votesFile;
       const { records, summary } = await runBrowse({
         runDir, runId: path.basename(runDir), shopUrl: browseSpec.shopUrl, arms: browseSpec.arms, startPath, personas: bp,
-        modelOf: (p, i) => modelForIndex(survivors, i), seed: SEED, file, ctx: { category: ctx.category },
+        modelOf: (p, i) => modelForIndex(survivors, i), seed: SEED, file, ctx: { category: ctx.category, country: ctx.country },
       }, o);
       browseRecords = records;
       browse = { ...summary, design: 'between', transcripts_file: `lab/browse/${file}`, start_path: startPath };
@@ -347,11 +382,11 @@ async function runLab(runDir, { kind, variantId, revision, page, shots, ctx, per
 
 /** A/A check: control against a second, separate screenshot of control (home page), and control browsed by both arms. Should land near 0.5. */
 export async function aa(runDir, opts = {}) {
-  const { brief, personas, shopUrl, o } = context(runDir, opts);
+  const { brief, pool, personas, shopUrl, o } = await context(runDir, opts);
   const page = opts.page || 'home';
   const shots = await ensureShots(runDir, shopUrl, page, [{ name: `control-${page}`, variant: 'control' }, { name: `control-${page}-aa`, variant: 'control' }], o);
-  const ctx = { page, category: brief.category, title: 'A/A check', description: 'Both sides are the unchanged shop.' };
-  const r = await runLab(runDir, { kind: 'aa', variantId: 'control', revision: 0, page, ctx, personas, o, votesFile: 'aa-r0.jsonl',
+  const ctx = { page, category: brief.category, country: brief.country, title: 'A/A check', description: 'Both sides are the unchanged shop.' };
+  const r = await runLab(runDir, { kind: 'aa', variantId: 'control', revision: 0, page, ctx, personas, pool, o, votesFile: 'aa-r0.jsonl',
     shots: { control: shots[`control-${page}`], variant: shots[`control-${page}-aa`] },
     browseSpec: { shopUrl, arms: { control: { variant: 'control', revision: 0 }, variant: { variant: 'control', revision: 0 } } } });
   return writeJson(runDir, 'lab/aa.json', r);
@@ -359,7 +394,7 @@ export async function aa(runDir, opts = {}) {
 
 /** A/B score of one verified variant against control on the pattern's page. Keeps earlier revisions in history. */
 export async function score(runDir, { variantId, revision }, opts = {}) {
-  const { brief, personas, shopUrl, o } = context(runDir, opts);
+  const { brief, pool, personas, shopUrl, o } = await context(runDir, opts);
   const v = readJson(runDir, `variants/${variantId}.json`);
   revision ??= v.revision ?? 0;
   const pattern = readJson(runDir, 'patterns.json').patterns.find((p) => p.id === v.pattern_id);
@@ -369,8 +404,8 @@ export async function score(runDir, { variantId, revision }, opts = {}) {
     { name: `control-${page}`, variant: 'control', hint: v.preview_url },
     { name: `${variantId}-r${revision}-${page}`, variant: variantId, hint: v.preview_url },
   ], o);
-  const ctx = { page, category: brief.category, title: pattern.title, description: pattern.description };
-  const r = await runLab(runDir, { kind: 'ab', variantId, revision, page, ctx, personas, o, votesFile: `${variantId}-r${revision}.jsonl`,
+  const ctx = { page, category: brief.category, country: brief.country, title: pattern.title, description: pattern.description };
+  const r = await runLab(runDir, { kind: 'ab', variantId, revision, page, ctx, personas, pool, o, votesFile: `${variantId}-r${revision}.jsonl`,
     shots: { control: shots[`control-${page}`], variant: shots[`${variantId}-r${revision}-${page}`] },
     browseSpec: { shopUrl, hint: v.preview_url, arms: { control: { variant: 'control', revision: 0 }, variant: { variant: variantId, revision } } } });
   const prev = readJson(runDir, `lab/${variantId}.json`, null);
