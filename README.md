@@ -42,6 +42,42 @@ Shop URL ─▶ Competitors ─▶ Captures ─▶ Patterns ─▶ Variants ─�
 
 ![The lab: who judged, the fairness check, and each variant's verdict](docs/img/lab.png)
 
+### What the lab does, in plain words
+
+Think of it as a **focus group of fake shoppers** that gets a look at a new version of the shop before real customers ever see it.
+
+**1. We make up shoppers who fit this particular shop.**
+The agent reads the shop's catalog, prices, delivery and return terms, then invents about 20 believable customers split into 5 groups:
+
+- regular buyers
+- beginners
+- occasional or gift buyers
+- older or small-town shoppers who like paying cash on delivery
+- skeptics who compare prices on marketplaces
+
+So the beauty shop gets people who care about skin type and ingredients, and the electronics shop gets people who care about specs and warranty. A shop selling tents shouldn't be judged by makeup buyers.
+
+**2. Test one: "which page do you prefer?"**
+Each fake shopper sees two screenshots: the shop as it is now and the new version. They rate both from 1 to 10, pick one (or "neither"), and say why in a sentence. Two details matter:
+
+- **The judges come from 7 different AI companies' models**, not just one. One model asked 20 times behaves like one person asked 20 times. Mixing models is like polling people from different towns.
+- **Which side the new version appears on is balanced.** Without that, AI judges tend to prefer whichever page looks "new".
+
+**3. Test two: "go shop."**
+About 12 fake shoppers each get a real browser and use the shop: scroll, open products, add to cart, or leave. Half see the old shop and half see the new one, and we compare how many of each group added something to the cart.
+
+- It's not botting. They only visit our own shops and never count as real visitors.
+- They see the shop's popups and have to deal with them, the way a real person would.
+
+**4. Fairness check first.**
+Before testing anything, we show the panel **two identical pages**. If they claim one is better, the panel is biased and we know not to trust it.
+
+**5. The decision.**
+
+- **Promote** to the live test only if the new version wins clearly: at least half a point better on average, and picked more often than the old one.
+- **Revise** if the result is unclear. The builder gets the shoppers' complaints ("I couldn't find the price", "the banner hides the button") and tries once more.
+- **Ask the owner** if something looks off, for example both pages rated 1–2 out of 10, which means the panel probably doesn't understand the shop.
+
 ### Research basis for the lab
 
 The lab follows two recent papers that tested AI shopper panels against real A/B tests with known outcomes:
