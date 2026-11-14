@@ -3,7 +3,9 @@
 //  2. Browsing: a subset of personas uses the shop in a real browser (browse.js), between-subjects, one arm each.
 // aa(runDir, opts) -> lab/aa.json (control vs control); score(runDir, { variantId, revision }, opts) -> lab/<variantId>.json.
 // Bias control: neutral labels A/B, balanced order shuffled with a fixed seed, temperature 0. Every LLM call is cached.
-// The decision uses combined_probability (votes + browsing, see combine()); `probability` stays the vote probability.
+// v3 (verdict.js): `confidence` = honest P(shoppers prefer the variant) from picks + ratings, clustered by model family;
+// combined_probability = confidence pooled with browsing; the decision also needs effect_points ≥ LAB_MIN_EFFECT and more variant
+// picks than control picks, and is 'ask' when a flag says the panel cannot be trusted. `probability` stays the v2 vote P.
 import { ROOT } from '../../lib/env.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,12 +16,15 @@ import { OfflineMiss, isOffline, hashKey, cached } from '../../lib/cache.js';
 import { meanSe, normCdf } from '../../lib/stats.js';
 import { listShops, shopPaths } from '../../lib/shops.js';
 import { personaCard } from './personas.js';
-import { resolvePool, runPoolHeader, RUN_POOL_FILE, countryName } from './pools.js';
+import { resolvePool, runPoolHeader, RUN_POOL_FILE, countryName, poolShop } from './pools.js';
 import { ensureShots, llmImage, browseStartPath } from './shots.js';
 import { startingPanel, readPanelRecord, modelForIndex, shouldDrop } from './models.js';
 import { runBrowse } from './browse.js';
+import { RULES, thresholdsOf, assess, combine, browseWeight } from './verdict.js';
 
-export const THRESHOLDS = { promote: Number(process.env.LAB_PROMOTE ?? 0.8), drop: Number(process.env.LAB_DROP ?? 0.2) };
+export { combine, browseWeight, assess };
+export const THRESHOLDS = thresholdsOf(RULES);
+/** v2 rule on one probability only (kept for callers that still use it). The lab decides with verdict.js judge(). */
 export const decide = (p) => (p >= THRESHOLDS.promote ? 'promote' : p <= THRESHOLDS.drop ? 'drop' : 'revise');
 /** Single-model default (summary model, and the persona model when PERSONA_MODEL or opts.model asks for one). The persona panel is models.js. */
 export const DEFAULT_MODEL = 'openai/gpt-6-luna';
@@ -29,7 +34,6 @@ export const browseSessions = (opts = {}) => Number(opts.browseSessions ?? proce
 const SUMMARY_MODEL = () => process.env.LAB_SUMMARY_MODEL || DEFAULT_MODEL;
 const SEED = process.env.LAB_SEED || 'lab-v1';
 const CONCURRENCY = Number(process.env.LAB_CONCURRENCY || 8);
-const MIN_VALID_SHARE = 0.5; // fewer valid votes than this share -> decision 'ask'
 /** Timing/counters of the last aa()/score() call in this process (not written to run files; used by tests). */
 export const lastStats = {};
 
@@ -254,29 +258,6 @@ async function panelVotes(runDir, personas, flags, shots, ctx, o, panelFile, poo
   return { votes, models, survivors, dropped };
 }
 
-/**
- * combined = (1 - w) * p_vote + w * p_browse  (linear opinion pool; stays between the two signals, so neither an over-confident
- * unanimous vote (0.999) nor a noisy 6-vs-6 browse result decides alone).
- * w = I / (I + valid votes), I = valid sessions × 4·p̄(1−p̄), p̄ = pooled add-to-cart rate of both arms.
- * n·p(1−p) is the information a binary outcome carries about a relative (log-odds) difference: a session counts as much as
- * one vote when half of the shoppers add to cart, and less when almost nobody (or everybody) does, because then the sessions
- * say little about which arm converts better. 0 vs 0 add-to-carts -> w = 0 (combined = vote); 3/6 vs 3/6 with 20 votes ->
- * w = 0.375. LAB_BROWSE_WEIGHT fixes w instead. No usable browsing -> combined = p_vote.
- */
-export function browseWeight(validVotes, browse) {
-  if (!browse || browse.probability === null || browse.probability === undefined || !browse.valid) return 0;
-  const fixed = process.env.LAB_BROWSE_WEIGHT;
-  if (fixed !== undefined && fixed !== '') return Math.min(1, Math.max(0, Number(fixed)));
-  const n = browse.arms.control.sessions + browse.arms.variant.sessions;
-  const p = n ? (browse.arms.control.add_to_cart + browse.arms.variant.add_to_cart) / n : 0;
-  const info = n * 4 * p * (1 - p);
-  return info > 0 ? info / (info + Math.max(0, validVotes)) : 0;
-}
-export function combine(pVote, validVotes, browse) {
-  const w = browseWeight(validVotes, browse);
-  return { combined: r4((1 - w) * pVote + w * (w ? browse.probability : 0)), weight: r4(w) };
-}
-
 const LOOPBACK = (u) => { try { return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(u).hostname); } catch { return false; } };
 /** The run's local shop URL: explicit opts/LAB_SHOP_URL, a loopback brief URL, or the registered shop whose public URL the brief names. */
 export function localShopUrl(brief, opts = {}) {
@@ -337,6 +318,9 @@ async function runLab(runDir, { kind, variantId, revision, page, shots, ctx, per
   const tVotes = Date.now();
   const s = scoreVotes(votes);
   const valid = votes.filter((v) => v.valid);
+  // Who the panel was built for vs the shop this run is about (stale_panel when they differ).
+  const expected = (() => { try { return poolShop(ctx.brief ?? {}, o); } catch { return null; } })();
+  const poolInfo = pool.ref?.shop_id ? { shop_id: pool.ref.shop_id, shop_name: pool.header?.shop_name, expected_shop_id: expected?.id ?? pool.ref.shop_id, expected_shop_name: expected?.name } : null;
 
   // Browsing sessions (between-subjects, balanced pairs, persona i uses the same model family as in the vote).
   let browse = null, browseRecords = [];
@@ -362,21 +346,24 @@ async function runLab(runDir, { kind, variantId, revision, page, shots, ctx, per
   const tBrowse = Date.now();
   const variantFriction = browseRecords.filter((r) => r.arm === 'variant').flatMap((r) => r.friction || []).slice(0, 12);
   const { reasons, cost } = kind === 'ab' ? await summarizeReasons(valid, ctx, o, variantFriction) : { reasons: heuristicReasons(valid), cost: 0 };
-  const { combined, weight } = combine(s.probability, s.persona_count, browse);
-  const enough = s.persona_count >= MIN_VALID_SHARE * personas.length;
-  const decision = kind === 'aa' || !enough ? 'ask' : decide(combined);
+  const v3 = assess({ kind, votes, total: personas.length, browse, fallbackModel: survivors.length === 1 ? survivors[0] : null, pool: poolInfo });
+  const weight = v3.detail.browse_weight, combined = v3.combined_probability;
   const voteCost = votes.reduce((a, v) => a + (v.cost_usd ?? 0), 0);
-  Object.assign(lastStats, { wall_ms: Date.now() - t0, votes_ms: tVotes - t0, browse_ms: tBrowse - tVotes, votes: votes.length, attempts: votes.reduce((a, v) => a + v.attempts, 0), browse_records: browseRecords, browse_weight: weight, browse_full: browse });
+  Object.assign(lastStats, { wall_ms: Date.now() - t0, votes_ms: tVotes - t0, browse_ms: tBrowse - tVotes, votes: votes.length, attempts: votes.reduce((a, v) => a + v.attempts, 0), browse_records: browseRecords, browse_weight: weight, browse_full: browse, verdict: v3.detail });
   const result = {
-    variant_id: variantId, revision, kind, page, ...s, top_reasons: reasons, decision, thresholds: { ...THRESHOLDS },
+    variant_id: variantId, revision, kind, page, ...s, top_reasons: reasons, decision: v3.decision, thresholds: { ...THRESHOLDS },
     model: survivors.length === 1 ? survivors[0] : `panel:${survivors.join(',')}`,
     cost_usd: Math.round((voteCost + cost + (browse?.cost_usd ?? 0)) * 1e6) / 1e6, created_at: now(),
     shots: { control: path.relative(runDir, shots.control).split(path.sep).join('/'), variant: path.relative(runDir, shots.variant).split(path.sep).join('/') },
     votes_file: `lab/votes/${votesFile}`, models,
     ...(browse && { browse: pick({ ...browse, weight, method: 'beta-binomial P(rate_variant > rate_control), uniform priors; add_to_cart = success' }, BROWSE_KEYS) }),
     combined_probability: combined,
+    confidence: v3.confidence, effect_points: v3.effect_points, ...(v3.mean_ratings && { mean_ratings: v3.mean_ratings }),
+    decision_reasons: v3.decision_reasons, flags: v3.flags,
+    ...(pool.ref?.shop_id && { persona_pool: { shop_id: pool.ref.shop_id, inputs_hash: pool.ref.inputs_hash, file: pool.ref.file, status: pool.header?.status || pool.status } }),
   };
-  if (kind === 'aa') result.aa_ok = Math.abs(combined - 0.5) <= 0.15 && Math.abs(s.probability - 0.5) <= 0.15;
+  // A/A: the honest confidence and the combined value must both sit near an even split.
+  if (kind === 'aa') result.aa_ok = Math.abs(combined - 0.5) <= 0.15 && Math.abs(v3.confidence - 0.5) <= 0.15;
   return result;
 }
 
@@ -385,7 +372,7 @@ export async function aa(runDir, opts = {}) {
   const { brief, pool, personas, shopUrl, o } = await context(runDir, opts);
   const page = opts.page || 'home';
   const shots = await ensureShots(runDir, shopUrl, page, [{ name: `control-${page}`, variant: 'control' }, { name: `control-${page}-aa`, variant: 'control' }], o);
-  const ctx = { page, category: brief.category, country: brief.country, title: 'A/A check', description: 'Both sides are the unchanged shop.' };
+  const ctx = { page, category: brief.category, country: brief.country, title: 'A/A check', description: 'Both sides are the unchanged shop.', brief };
   const r = await runLab(runDir, { kind: 'aa', variantId: 'control', revision: 0, page, ctx, personas, pool, o, votesFile: 'aa-r0.jsonl',
     shots: { control: shots[`control-${page}`], variant: shots[`control-${page}-aa`] },
     browseSpec: { shopUrl, arms: { control: { variant: 'control', revision: 0 }, variant: { variant: 'control', revision: 0 } } } });
@@ -404,7 +391,7 @@ export async function score(runDir, { variantId, revision }, opts = {}) {
     { name: `control-${page}`, variant: 'control', hint: v.preview_url },
     { name: `${variantId}-r${revision}-${page}`, variant: variantId, hint: v.preview_url },
   ], o);
-  const ctx = { page, category: brief.category, country: brief.country, title: pattern.title, description: pattern.description };
+  const ctx = { page, category: brief.category, country: brief.country, title: pattern.title, description: pattern.description, brief };
   const r = await runLab(runDir, { kind: 'ab', variantId, revision, page, ctx, personas, pool, o, votesFile: `${variantId}-r${revision}.jsonl`,
     shots: { control: shots[`control-${page}`], variant: shots[`${variantId}-r${revision}-${page}`] },
     browseSpec: { shopUrl, hint: v.preview_url, arms: { control: { variant: 'control', revision: 0 }, variant: { variant: variantId, revision } } } });

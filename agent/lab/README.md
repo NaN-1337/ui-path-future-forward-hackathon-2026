@@ -1,11 +1,11 @@
 # Lab: mixed persona panel, screenshot votes and browsing sessions
 
-`agent/lab/index.js` exports `aa(runDir, opts)`, `score(runDir, { variantId, revision }, opts)`, `THRESHOLDS`, `decide(p)`, `combine()` (same stage interface as `agent/stubs/lab.js`). Each scoring has two signals:
+`agent/lab/index.js` exports `aa(runDir, opts)`, `score(runDir, { variantId, revision }, opts)`, `THRESHOLDS`, `decide(p)`, `combine()`, `assess()` (same stage interface as `agent/stubs/lab.js`). Each scoring has two signals:
 
 1. **Votes**: 20 personas from a *mixed* model panel compare desktop screenshots of control and variant (rate 1–10, pick one).
 2. **Browsing sessions**: 12 personas use the shop in a real browser with tools, between-subjects (each persona browses one arm).
 
-The decision uses `combined_probability`; `probability` stays the vote probability (backward compatible).
+The decision (v3, `verdict.js`) uses `combined_probability` (= the honest vote `confidence` pooled with browsing), `effect_points` and the picks, and asks the owner when a flag says the panel cannot be trusted. See "Confidence, effect and the decision". `probability` stays the v2 vote probability (backward compatible, no longer used to decide).
 
 ## Votes
 1. **Screenshots** (`shots.js`, Playwright): desktop 1366 px wide, top 1800 px, of `<shop><page>?variant=<id>` with cookies `ab_popups=off` (shop popups would hide the difference) and `ab_internal=1`. Page from the pattern (`patterns.json` → `page`): home `/`, cart `/cart` (first product added first), category/product from `variant.preview_url` if it points there, else the first `/c/` or `/p/` link on home. A shop that renders a different `data-variant` than requested makes the lab throw. The PNG (`lab/shots/<name>.png`) is what the console shows; when a shot is taken, a 1024 px wide JPEG copy (`lab/shots/llm/<name>.jpg`) is made for the models (fewer image tokens). Shots are **reused, never retaken**, and existing PNG-only shots never get a JPEG later, so cached votes stay valid.
@@ -13,7 +13,7 @@ The decision uses `combined_probability`; `probability` stays the vote probabili
 3. **Panel**: persona *i* (index in the pool) votes with `panel[i % panel.length]`, so every first-N subset is mixed (models.js). With 7 models and 20 personas: 3 personas each, 2 for the last.
 4. **Vote**: persona card as system prompt, both images as "Version A"/"Version B", balanced seeded order (`LAB_SEED`), temperature 0, strict JSON schema `{reason, rating_a, rating_b, pick}`; one corrective retry. Concurrency 8 (`LAB_CONCURRENCY`). Raw votes, each with its `model`, go to `lab/votes/<variant>-r<rev>.jsonl` (`aa-r0.jsonl`).
 5. **Dropping a model**: if at least 2 of a model's votes and at least half of them (`LAB_MODEL_MAX_INVALID`, 0.5) are invalid after the retry, the model is dropped for the run: its personas are re-asked by the surviving models (round-robin again), browsing uses only the survivors, and later scorings in the run start without it. Which model and why is in `lab/votes/<file>.panel.json` (`panel_in`, `assigned`, `dropped[{model, invalid, total, reason}]`, `panel_out`) and in `result.models[]` (dropped model: `personas: 0`, `invalid: n`, probability null). Invalid answers are cached separately (`lab-vote-invalid`), so an offline replay reproduces them.
-6. **Score**: d = (rating_variant − rating_control)/10 per valid vote; P = Φ(mean / se_eff), **se_eff = √(se² + 0.1²/n)**, clamped to [0.001, 0.999]; `std_error` reports se_eff. Ratings move in whole points (d in steps of 0.1). A near-unanimous panel has a tiny sample se, so a single persona with a one-point preference used to give Φ(±1) = 0.16/0.84. The mixed-panel A/A hit exactly that: 19 ties and one qwen vote of −1 point gave 0.159. One rating step of measurement noise per vote fixes it (that A/A → 0.41); strong effects still clamp at 0.999.
+6. **Score (v2, kept as `probability` only)**: d = (rating_variant − rating_control)/10 per valid vote; P = Φ(mean / se_eff), **se_eff = √(se² + 0.1²/n)**, clamped to [0.001, 0.999]; `std_error` reports se_eff. Ratings move in whole points (d in steps of 0.1). A near-unanimous panel has a tiny sample se, so a single persona with a one-point preference used to give Φ(±1) = 0.16/0.84. The mixed-panel A/A hit exactly that: 19 ties and one qwen vote of −1 point gave 0.159. One rating step of measurement noise per vote fixes it (that A/A → 0.41); strong effects still clamp at 0.999.
 7. **result.models[]**: per model family, its personas' probability, mean_diff, picks and invalid count, so the console can show agreement across families.
 
 ## Shopper pools per shop (`pools.js`)
@@ -57,7 +57,53 @@ Personas use OUR shop through tools, as SimGym does (browsing agents with sessio
 | vote 0.5, browse 4/6 vs 0/6 (P 0.98) | 0.348 | 0.67 → revise |
 | vote 0.999, browse 3/6 vs 3/6 | 0.375 | 0.81 |
 
-`LAB_BROWSE_WEIGHT` fixes w instead. If browsing is off or unusable, combined = p_vote. Decision on combined: promote ≥ 0.80, drop ≤ 0.20, else revise (`LAB_PROMOTE` / `LAB_DROP`); fewer than half the votes valid → `ask`; A/A is always `ask`, with `aa_ok` = both vote and combined within 0.5 ± 0.15.
+`LAB_BROWSE_WEIGHT` fixes w instead. If browsing is off or unusable, combined = the vote confidence. Since v3 `p_vote` in this formula is `confidence` (below), not the v2 `probability`; the table above was computed with v2 vote values and only illustrates the weights. A stored `result.browse` (which has no `valid` field) counts its arms' sessions, so `rescore.js` re-combines old results correctly.
+
+## Confidence, effect and the decision (v3, `verdict.js`)
+QA on run lumina-j35q showed "12 of 20 saw no real difference → 99.9 % chance it beats your shop" (8 picked the variant at 2 vs 1 out of 10, 5 picked neither at 2 vs 1, 7 rated 1 vs 1). Four things were wrong, and each has a fix:
+
+| cause | fix |
+|---|---|
+| P used ratings only, never the picks | each vote becomes one score that uses both |
+| 20 answers from one model at temperature 0 were treated as 20 independent people | uncertainty clustered by **model family**, with a prior on how much families disagree |
+| no effect-size requirement (+0.65 points promoted like +3) | promote needs `effect_points` ≥ 0.5 and more variant picks than control picks |
+| the console said "chance it beats your current shop" | the card leads with the effect, shows picks and a confidence level, and says synthetic panels predict direction about 7 in 10 |
+| both pages rated 1–2/10 (the generic outdoor panel judged a beauty shop) and nothing flagged it | `flags`: `low_relevance`, `stale_panel` and four more; the first two make the decision `ask` |
+
+**Per-vote score** s ∈ [−1, 1]: s = ½·pick + ½·clamp(gap / 2, −1, 1), with pick = +1 (variant), −1 (control), 0 (neither) and gap = rating_variant − rating_control. Picked and rated 2+ points higher = +1; picked at +1 point = 0.75; "neither" but +1 point = 0.25; same rating, neither = 0. Picks and ratings are two readings of the *same* judgement, so they are combined per vote. Turning them into two probabilities and multiplying would count the same vote twice.
+
+**Confidence** = P(μ > 0), where μ is the average score over the population the panel stands for (all model families, all personas). Hierarchical normal model, the standard "eight schools" model, with model family as the cluster. The family is the provider prefix of the vote's `model` (`openai/…` → openai). Old votes without a `model` use `result.model`. Family means ȳ_f ~ N(μ, τ² + σ²/n_f):
+- **σ²** (within-family noise) = max(pooled within-family variance, 0.5²). At temperature 0 a model repeats itself, so the sample variance understates the noise. Re-asking with the order swapped can move one answer about half a step. Without this floor, a 19-tie A/A with one −1 vote reads 0.30; with it, 0.38.
+- **τ** (how much model families disagree) has a half-normal prior with scale `LAB_FAMILY_SD` = 0.5. With 7 families the data move τ: agreeing families shrink it, splits grow it. With **one family** (every run before the mixed panel), τ cannot be estimated from the votes and the prior decides. That is the honest answer to "how far does one model's verdict generalise". Where 0.5 comes from: the one real A/B that all 7 families scored (browse-check-3000 v-p1-benefits) has a posterior τ of 0.60. Mixed-panel A/As give 0.1–0.2. The prior's median is 0.34.
+- **μ** has a weak N(0, 1) prior (the score cannot exceed ±1). μ is integrated out analytically, and τ on a fixed grid of 801 points. The result is deterministic and does not depend on vote order, so the same saved votes always give the same number (offline replays, `rescore.js`). Clamped to [0.01, 0.99].
+- What it does: a unanimous single model tops out near 0.95–0.97, while 7 agreeing families reach 0.99. A/A with all ties gives exactly 0.5.
+
+**Effect**: `effect_points` = mean(rating_variant − rating_control) over valid votes, on the 1–10 scale (= `mean_diff` × 10). `mean_ratings` = { control, variant }.
+
+**Decision** (`judge()`; `combined` = confidence pooled with browsing):
+1. A/A → `ask` (`aa_ok` = confidence and combined both within 0.5 ± 0.15).
+2. Fewer than half the votes valid → `ask`.
+3. `stale_panel` or `low_relevance` → `ask`.
+4. **promote** if combined ≥ 0.80 (`LAB_PROMOTE`) AND effect ≥ 0.5 (`LAB_MIN_EFFECT`) AND variant picks > control picks AND variant picks ≥ 25 % of valid votes (`LAB_MIN_PICK_SHARE`).
+5. **drop** if combined ≤ 0.20 (`LAB_DROP`) OR (effect ≤ −0.5 AND control picks > variant picks).
+6. otherwise **revise**. The runner turns it into `ask` once the revise budget is spent.
+
+`decision_reasons` holds one plain sentence for each rule that decided, or for each promote condition that failed. `thresholds` records promote, drop, min_effect and min_pick_share.
+
+**Flags** (shown as warnings next to the score; ordered by severity):
+
+| flag | when | effect on the decision |
+|---|---|---|
+| `stale_panel` | the panel's shop (the votes' `.panel.json` → `persona_pool.shop_id`; votes from before per-shop pools used Poteca's fixed pool) ≠ the shop of the brief (`poolShop`) | ask |
+| `low_relevance` | both mean ratings ≤ 3/10 (`LAB_LOW_RELEVANCE`) | ask |
+| `few_valid_votes` | fewer than 10 valid votes, or under 75 % of planned | warning (ask below 50 %) |
+| `families_disagree` | among families with ≥ 2 votes and \|mean score\| ≥ 0.25, the minority direction is ≥ 25 % (one contrarian out of seven is not a split) | warning |
+| `majority_no_difference` | more than half picked "neither" | warning |
+| `small_effect` | \|effect\| < 0.5 points | warning (blocks promotion via rule 4) |
+
+**Known trade-off (`low_relevance` at 3/10)**: gpt-6-luna rates "would add to cart" low across the board. On Poteca with Poteca's own panel its A/A means are 2.45 (shop) and 2.75 (prod-e2e), and the prod-e2e product-page variants with 17–18 of 20 picks have means of 1.75→2.75 and 1.9→2.95. All of these flag `low_relevance` and therefore `ask`. Mixed-panel means on the same shop are 3.5–5.8. Lowering `LAB_LOW_RELEVANCE` to 2.5 keeps the lumina-j35q case (1.0→1.65) flagged and lets those prod-e2e variants promote again.
+
+**Re-scoring saved runs** (no LLM calls): `node agent/lab/rescore.js <run_id | dir> [...] [--write] [--json]` prints old (probability, decision) vs new (confidence, effect, decision, flags) for every lab result and its history. `--write` updates `lab/*.json` (schema-checked) and keeps `probability`, `top_reasons`, `browse`, `models` and costs. The console shows a re-scored result's own decision and names the decision the run originally logged.
 
 ## Replay and caching
 - Votes: `lib/openrouter.js` cache (request body) plus `lab-vote-invalid`.
@@ -93,5 +139,7 @@ node agent/lab/gen-personas.js                                                  
 node agent/lab/gen-pools.js [shop_id ...] [--count 100] [--dry]                         # per-shop pools from the default briefs (cached)
 node agent/lab/test/personas-check.js [shop_id ...]                                     # segments + samples per shop, per-run step
 node agent/lab/test/pool-vote-check.js [--shop lumina] [--personas 8]                   # quick A/A vote on a pack shop with its own pool
+node --test agent/lab/test/verdict.test.js                                              # v3 confidence + decision rules (pure, no network)
+node agent/lab/rescore.js <run_id | dir> [...] [--write] [--json]                       # re-score saved votes with v3 (no LLM calls)
 ```
-Env: `LAB_POOL_MODEL` (google/gemini-3.8-flash), `LAB_PERSONA_POOL`, `PERSONA_MODELS`, `PERSONA_MODEL`, `LAB_MODEL_MAX_INVALID`, `BROWSE_SESSIONS` (12, 0 disables), `LAB_BROWSE_MAX_STEPS` (8), `LAB_BROWSE_CONCURRENCY` (3, max 3), `LAB_BROWSE_DWELL_MS` (1500), `LAB_BROWSE_WEIGHT`, `LAB_BROWSE_REPLAY`, `LAB_SHOP_URL`, `LAB_SUMMARY_MODEL`, `LAB_CONCURRENCY`, `LAB_SEED`, `LAB_PROMOTE`, `LAB_DROP`, `LAB_SHOT_SETTLE_MS`, `LAB_SHOT_MAX_HEIGHT`, `LAB_FIXTURE_PORT` (4520), `LAB_SHOP_PORT` (4510).
+Env: `LAB_POOL_MODEL` (google/gemini-3.8-flash), `LAB_PERSONA_POOL`, `PERSONA_MODELS`, `PERSONA_MODEL`, `LAB_MODEL_MAX_INVALID`, `BROWSE_SESSIONS` (12, 0 disables), `LAB_BROWSE_MAX_STEPS` (8), `LAB_BROWSE_CONCURRENCY` (3, max 3), `LAB_BROWSE_DWELL_MS` (1500), `LAB_BROWSE_WEIGHT`, `LAB_BROWSE_REPLAY`, `LAB_SHOP_URL`, `LAB_SUMMARY_MODEL`, `LAB_CONCURRENCY`, `LAB_SEED`, `LAB_PROMOTE` (0.8), `LAB_DROP` (0.2), `LAB_MIN_EFFECT` (0.5), `LAB_MIN_PICK_SHARE` (0.25), `LAB_LOW_RELEVANCE` (3), `LAB_FAMILY_SD` (0.5), `LAB_SHOT_SETTLE_MS`, `LAB_SHOT_MAX_HEIGHT`, `LAB_FIXTURE_PORT` (4520), `LAB_SHOP_PORT` (4510).

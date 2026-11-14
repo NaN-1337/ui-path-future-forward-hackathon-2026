@@ -93,6 +93,9 @@ function show(label, r) {
   results[label]._stats = { wall_ms: st.wall_ms, attempts: st.attempts, avg_latency_ms: lat };
   out(`\n== ${label}: P(variant better)=${r.probability}  mean_diff=${r.mean_diff}  se=${r.std_error}  valid=${r.persona_count} invalid=${r.invalid_votes}  decision=${r.decision}`);
   out(`   picks: variant ${r.picks.variant} / control ${r.picks.control} / neither ${r.picks.neither}   cost $${r.cost_usd}   wall ${st.wall_ms} ms   attempts ${st.attempts}${lat !== null ? `   avg call ${lat} ms` : ''}`);
+  // v3 verdict (not part of the recorded summary, which predates it): confidence, effect, flags, reasons.
+  out(`   v3: confidence=${r.confidence}  effect=${r.effect_points >= 0 ? '+' : ''}${r.effect_points} points  ratings ${r.mean_ratings?.control}→${r.mean_ratings?.variant}  combined=${r.combined_probability}  flags=[${(r.flags ?? []).join(', ')}]`);
+  for (const s of r.decision_reasons ?? []) out(`   · ${s}`);
   for (const s of r.top_reasons.for) out(`   + ${s}`);
   for (const s of r.top_reasons.against) out(`   - ${s}`);
 }
@@ -112,14 +115,17 @@ try {
   runIds.push(path.basename(rev));
   const a = await lab.aa(rev, opts); show('A/A (clean vs clean)', a);
   check('A/A within 0.5±0.15', Math.abs(a.probability - 0.5) <= 0.15, `p=${a.probability}`);
+  check('A/A confidence within 0.5±0.15', Math.abs(a.confidence - 0.5) <= 0.15, `confidence=${a.confidence}`);
   const b = await lab.score(rev, { variantId: 'v-broken', revision: 0 }, opts); show('A/B broken variant vs clean control', b);
   check('broken variant scores < 0.5', b.probability < 0.5, `p=${b.probability}`);
+  check('broken variant: confidence ≤ 0.20 and dropped', b.confidence <= 0.2 && b.decision === 'drop', `confidence=${b.confidence} decision=${b.decision}`);
   if (!args.includes('--no-popup')) { const pp = await lab.score(rev, { variantId: 'v-popup', revision: 0 }, opts); show('A/B instant newsletter popup vs clean control (info)', pp); }
 
   const fix = setupRun(`lab-check-fix-${slug}`, `${base}/fix`, 'home', [{ id: 'v-clean', title: 'Clean layout', description: 'Test variant: a clean, working version of the home page.' }]);
   runIds.push(path.basename(fix));
   const c = await lab.score(fix, { variantId: 'v-clean', revision: 0 }, opts); show('A/B clean variant vs broken control', c);
   check('clearly better variant scores > 0.5', c.probability > 0.5, `p=${c.probability}`);
+  check('clearly better variant: confidence ≥ 0.80', c.confidence >= 0.8, `confidence=${c.confidence} effect=${c.effect_points} decision=${c.decision}`);
   }
 
   if (!args.includes('--no-shop')) {
@@ -132,6 +138,7 @@ try {
       runIds.push(shopRunId);
       const s1 = await lab.aa(sd, opts); show('shop A/A (control vs control)', s1);
       check('shop A/A within 0.5±0.15', Math.abs(s1.probability - 0.5) <= 0.15, `p=${s1.probability}`);
+      check('shop A/A confidence within 0.5±0.15', Math.abs(s1.confidence - 0.5) <= 0.15, `confidence=${s1.confidence}`);
       const s2 = await lab.score(sd, { variantId: 'v-sample-banner', revision: 0 }, opts); show('shop A/B v-sample-banner vs control', s2);
     }
   }

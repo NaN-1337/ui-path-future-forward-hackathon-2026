@@ -33,6 +33,7 @@ const shop = flag('--shop', 'http://localhost:3000');
 const nTranscripts = Number(flag('--transcripts', 2));
 const runId = `browse-check-${new URL(shop).port || 'shop'}`;
 const dir = runDir(runId);
+const VERDICT_VERSION = 'v3';
 const checks = [];
 const check = (name, ok, detail) => { checks.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  (${detail})`); };
 const pct = (x) => (x === null || x === undefined ? '  —  ' : x.toFixed(3));
@@ -118,7 +119,13 @@ check('A/A combined within 0.5±0.15 (aa_ok)', a.aa_ok === true, `combined=${a.c
 const b = await lab.score(dir, { variantId, revision: 0 }, opts);
 show(`A/B ${variantId} vs control`, b);
 check('A/B result has per-model stats for every panel model', (b.models ?? []).length === configuredPanel(opts).length, `${(b.models ?? []).length} models`);
-check('A/B decision uses combined_probability', b.decision === lab.decide(b.combined_probability), `combined=${b.combined_probability} decision=${b.decision}`);
+// v3: the decision comes from verdict.js rules on the saved votes + browse summary (confidence, effect, picks, flags).
+const { assess } = await import('../verdict.js');
+const reVotes = fs.readFileSync(path.join(dir, b.votes_file), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const re = assess({ kind: 'ab', votes: reVotes, total: personas, browse: lab.lastStats.browse_full, pool: null });
+check('A/B decision follows the v3 rules (confidence + effect + picks + flags)', b.decision === re.decision && b.combined_probability === re.combined_probability && b.confidence === re.confidence, `confidence=${b.confidence} combined=${b.combined_probability} effect=${b.effect_points} decision=${b.decision} flags=[${(b.flags ?? []).join(', ')}]`);
+check('A/A confidence within 0.5±0.15', Math.abs(a.confidence - 0.5) <= 0.15, `confidence=${a.confidence}`);
+for (const s of b.decision_reasons ?? []) console.log(`   · ${s}`);
 
 let o;
 let valid = true;
@@ -134,9 +141,15 @@ if (offline) {
   check('offline: no session diverged', diverged === 0, `replay_diverged=${diverged}`);
   if (fs.existsSync(summaryFile)) {
     const saved = JSON.parse(fs.readFileSync(summaryFile, 'utf8'));
-    const same = JSON.stringify(saved.results) === JSON.stringify(out);
-    check('offline numbers and session paths identical to the online run', same, same ? `matches ${path.relative(ROOT, summaryFile)}` : 'DIFF');
-    if (!same) for (const k of Object.keys(out)) if (JSON.stringify(saved.results[k]) !== JSON.stringify(out[k])) console.log(`   differs: ${k}`);
+    // Fields derived by the verdict rules changed meaning in lab v3 (combined = vote confidence + browsing; decision rules).
+    // A recording made before v3 is compared on the evidence only (votes, panel, sessions, costs); the derived fields are shown.
+    const DERIVED = ['combined_probability', 'decision', 'aa_ok'];
+    const v3Recording = saved.verdict === VERDICT_VERSION;
+    const view = (res) => Object.fromEntries(Object.entries(res).map(([k, r]) => [k, v3Recording ? r : Object.fromEntries(Object.entries(r).filter(([f]) => !DERIVED.includes(f)))]));
+    const same = JSON.stringify(view(saved.results)) === JSON.stringify(view(out));
+    check(v3Recording ? 'offline numbers and session paths identical to the online run' : 'offline evidence (votes, panel, sessions, costs) identical to the pre-v3 online run', same, same ? `matches ${path.relative(ROOT, summaryFile)}` : 'DIFF');
+    if (!same) for (const k of Object.keys(out)) if (JSON.stringify(view(saved.results)[k]) !== JSON.stringify(view(out)[k])) console.log(`   differs: ${k}`);
+    if (!v3Recording) for (const k of Object.keys(out)) console.log(`   v3 re-derived ${k}: ${DERIVED.map((f) => `${f} ${JSON.stringify(saved.results[k]?.[f])} -> ${JSON.stringify(out[k][f])}`).join(', ')}`);
   } else check('offline numbers identical to the online run', false, `no saved summary ${summaryFile}`);
 } else {
   // Our sessions must not show up as traffic: forced previews are never tracked, and ab_internal=1 would exclude them anyway.
@@ -145,7 +158,7 @@ if (offline) {
   for (const k of ['all_default', 'all_internal', 'run_default', 'run_internal']) {
     check(`shop /api/results ${k.replace('_', ' ')} unchanged by the lab`, strip(before[k]) === strip(after[k]), strip(after[k]).slice(0, 160));
   }
-  fs.writeFileSync(summaryFile, JSON.stringify({ panel: configuredPanel(opts), personas, sessions, created_at: now(), timing, results: out }, null, 2));
+  fs.writeFileSync(summaryFile, JSON.stringify({ panel: configuredPanel(opts), personas, sessions, verdict: VERDICT_VERSION, created_at: now(), timing, results: out }, null, 2));
 }
 console.log(`\npersonas ${personas}  sessions ${sessions}  ${offline ? 'OFFLINE' : 'online'}  lab cost (votes+summary+browse, incl. cached) $${cost.toFixed(4)}  fetch calls ${net.fetch}  browser launches ${shotStats.browserLaunches + browseStats.browserLaunches}  browse steps observed live ${browseStats.steps}  decisions fresh/cached ${browseStats.decisionsFresh}/${browseStats.decisionsCached}  blocked third-party requests ${browseStats.blockedRequests}`);
 const failed = checks.filter((c) => !c.ok);

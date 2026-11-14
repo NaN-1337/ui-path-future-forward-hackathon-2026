@@ -102,8 +102,9 @@ async function advanceLocked(runDir, opts) {
   }
   let aa = validFile(runDir, 'lab/aa.json', 'lab-result');
   if (!aa) aa = await lab.aa(runDir, o);
-  const lowConfidence = aa.probability < 0.35 || aa.probability > 0.65;
-  once('aa', { step: 'lab', decision: lowConfidence ? 'aa_warning' : 'aa_check', level: lowConfidence ? 'warn' : 'info', reason: lowConfidence ? 'The identical-page test looks biased, so treat lab recommendations with extra caution.' : 'The identical-page test is near an even split, as expected.', input: { probability: aa.probability }, data: { low_confidence: lowConfidence } });
+  const aaConf = aa.confidence ?? aa.probability;
+  const lowConfidence = aa.aa_ok === false || (aa.aa_ok === undefined && (aaConf < 0.35 || aaConf > 0.65));
+  once('aa', { step: 'lab', decision: lowConfidence ? 'aa_warning' : 'aa_check', level: lowConfidence ? 'warn' : 'info', reason: lowConfidence ? 'The identical-page test looks biased, so treat lab recommendations with extra caution.' : 'The identical-page test is near an even split, as expected.', input: { confidence: aaConf, flags: aa.flags ?? [] }, data: { low_confidence: lowConfidence } });
   const maxRounds = brief.options?.max_revise_rounds ?? 1;
   const selected = pats.filter((p) => a2.items.includes(p.id));
   async function processPattern(p) {
@@ -117,8 +118,8 @@ async function advanceLocked(runDir, opts) {
       let res = validFile(runDir, `lab/${vid}.json`, 'lab-result');
       const recordLab = (result, variant) => {
         const decision = result.decision === 'revise' && variant.revision >= maxRounds ? 'ask' : result.decision;
-        hist(`lab:${vid}:${result.revision}`, { event: 'lab_scored', pattern_key: patternKey(p), pattern_id: p.id, variant_id: vid, title: p.title, data: { probability: result.probability, decision, revision: result.revision, persona_count: result.persona_count } });
-        once(`lab:${vid}:${result.revision}`, { step: 'lab', decision, variant_id: vid, reason: ({ promote: 'Shoppers preferred this variant, so we recommend including it in the live test.', drop: 'Shoppers preferred the current shop, so we recommend leaving this variant out.', revise: 'The result is unclear, so we will improve this variant using shopper feedback.', ask: 'The result is still unclear, so you will decide whether this variant goes live.' })[decision], input: { probability: result.probability, personas: result.persona_count, revision: result.revision }, data: { low_confidence: lowConfidence } });
+        hist(`lab:${vid}:${result.revision}`, { event: 'lab_scored', pattern_key: patternKey(p), pattern_id: p.id, variant_id: vid, title: p.title, data: { probability: result.probability, confidence: result.confidence ?? null, effect_points: result.effect_points ?? null, flags: result.flags ?? [], decision, revision: result.revision, persona_count: result.persona_count } });
+        once(`lab:${vid}:${result.revision}`, { step: 'lab', decision, variant_id: vid, reason: [(({ promote: 'Shoppers preferred this variant, so we recommend including it in the live test.', drop: 'Shoppers preferred the current shop, so we recommend leaving this variant out.', revise: 'The result is unclear, so we will improve this variant using shopper feedback.', ask: 'The result is still unclear, so you will decide whether this variant goes live.' })[decision]), result.decision_reasons?.[0]].filter(Boolean).join(' '), input: { confidence: result.confidence ?? result.probability, effect_points: result.effect_points ?? null, picks: result.picks ?? null, flags: result.flags ?? [], personas: result.persona_count, revision: result.revision }, data: { low_confidence: lowConfidence } });
         return decision;
       };
       // Reconcile an already-written lab result before acting on its revision request.
