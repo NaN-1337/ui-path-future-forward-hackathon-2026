@@ -127,17 +127,17 @@
 <section class="item" data-tag="<b>04</b> · Ce face SplitPath · workflow agentic">
 <div class="frame"><div class="slide" style="padding-top:88px">
   <style>
-    .wf { margin:40px -24px 0; padding:20px 24px 26px; background:color-mix(in srgb, var(--agentic-teal) 7%, #fff); }
+    .wf { margin:30px -24px 0; padding:18px 24px 20px; background:color-mix(in srgb, var(--agentic-teal) 7%, #fff); }
     .wf .lane-hd { display:flex; align-items:center; gap:14px; }
     .wf .lane-hd .badge { display:grid; place-items:center; width:42px; height:42px; color:#fff; background:var(--agentic-teal); }
     .wf .lane-hd .badge svg { width:26px; height:26px; }
     .wf .lane-hd b { font-family:var(--font-display); font-weight:600; font-size:24px; letter-spacing:-0.02em; }
     /* competitors first, then the loop */
     .wf .lane { display:grid; grid-template-columns:270px 70px 1356px; align-items:start; margin-top:14px; }
-    .wf .first { margin-top:82px; }
+    .wf .first { margin-top:72px; }
     .wf .arr { justify-self:center; width:36px; height:36px; color:var(--ink-muted); }
-    .wf .lane > .arr { margin-top:108px; }
-    .wf .loopbox { position:relative; box-sizing:border-box; padding:80px 18px 84px; border:2px solid var(--agentic-teal); background:#fff; }
+    .wf .lane > .arr { margin-top:98px; }
+    .wf .loopbox { position:relative; box-sizing:border-box; padding:70px 18px 78px; border:2px solid var(--agentic-teal); background:#fff; }
     .wf .loopbox > .name { position:absolute; top:-15px; left:16px; display:flex; align-items:center; gap:8px; padding:0 10px; background:color-mix(in srgb, var(--agentic-teal) 7%, #fff); font-size:18px; font-weight:700; color:var(--agent-ink); }
     .wf .loopbox > .name svg { width:24px; height:24px; color:var(--agentic-teal); }
     .wf .lrow { position:relative; display:grid; grid-template-columns:287px 56px 287px 56px 287px 56px 287px; }
@@ -152,6 +152,13 @@
     .wf .st .logos { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:16px; }
     .wf .st .logos span { display:flex; align-items:center; gap:7px; font-size:15px; line-height:1.2; font-weight:500; white-space:nowrap; }
     .wf .st .logos img { width:22px; height:22px; flex:none; }
+    /* tech stack: frontend, backend, express */
+    .wf .tech { display:grid; grid-template-columns:auto 1fr 1fr 1fr; align-items:center; margin-top:16px; background:#fff; border:1px solid var(--line); }
+    .wf .tech > b { padding:0 20px; font-size:13px; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-muted); }
+    .wf .tech > span { display:flex; align-items:center; gap:12px; padding:14px 20px; border-left:1px solid var(--line); font-size:17px; line-height:1.3; }
+    .wf .tech > span svg, .wf .tech > span img { flex:none; width:28px; height:28px; color:var(--agentic-teal); }
+    .wf .tech strong { display:block; font-size:18px; }
+    .wf .tech em { display:block; font-style:normal; color:var(--ink-muted); }
     /* what you do at the end of the step */
     .wf .st .you { display:flex; gap:10px; align-items:center; margin:auto -20px -18px; padding:12px 20px 14px; background:var(--neutral-1, #f4f4f4); font-size:18px; line-height:1.3; font-weight:700; color:var(--ink); }
     .wf .st .you .p { flex:none; display:grid; place-items:center; width:28px; height:28px; background:var(--people); color:#fff; }
@@ -209,6 +216,7 @@
         </div>
       </div>
     </div>
+    <div class="tech anim" data-k="fade" style="--d:900ms"><b>Tech stack</b><span><svg class="ic"><use href="#i-window"/></svg><span><strong>Frontend</strong><em>JavaScript și CSS simple, fără framework</em></span></span><span><img src="logos/nodejs.svg" alt=""><span><strong>Backend</strong><em>Node.js 22 · module ES · node:sqlite</em></span></span><span><svg class="ic"><use href="#i-terminal"/></svg><span><strong>Express</strong><em>serverele web: magazinul și consola</em></span></span></div>
   </div>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>04</span></div>
 </div></div>
@@ -231,7 +239,7 @@
   <h1 class="h1" style="margin-top:40px;max-width:780px">Hai să-l vedem<br>în acțiune<span class="uip-stop">.</span></h1>
   <p class="lede" style="max-width:780px">Magazinul nostru, cu competitori reali. Agenții lucrează live, iar noi intervenim doar când ne cer.</p>
   <div class="shopshot anim" data-k="fade" style="--d:400ms">
-    <span class="ph"><svg class="ic"><use href="#i-browser"/></svg>Captură din magazinul nostru</span>
+    <img src="home.png" alt="Pagina principală a magazinului Pași Mici">
   </div>
   <div class="foot" style="color:var(--ink-muted)"><span></span><span>05</span></div>
 </div></div>
