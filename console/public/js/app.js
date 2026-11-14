@@ -1,6 +1,7 @@
 import { FEATURES } from './features.js';
 // Console client: one store, a router, polling and in-place rendering. No framework, no build step.
 import { morphInto, esc } from './dom.js';
+import './dropdown.js';
 import { ICONS, statusIcon, duration, GATE_COPY } from './ui.js';
 import { renderNewRun, renderRunsPage } from './views/overview.js';
 import { renderShops } from './views/shops.js';

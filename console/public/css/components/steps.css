@@ -1,0 +1,58 @@
+/* components/steps.css | owner: design system. Mini stepper (.msteps).
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+/* ---------- mini stepper ---------- */
+.msteps {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.msteps__s {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.msteps__s i {
+  display: block;
+  height: 6px;
+  background: var(--line-soft);
+}
+.msteps__s span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.msteps__s--done i {
+  background: var(--ok);
+}
+.msteps__s--running i {
+  background: var(--agent);
+}
+.msteps__s--waiting i {
+  background: var(--robotic-orange);
+}
+.msteps__s--waiting span {
+  color: var(--ink);
+  font-weight: 700;
+}
+.msteps__s--failed i {
+  background: var(--fail);
+}
+.msteps__s--failed span {
+  color: var(--fail-ink);
+  font-weight: 700;
+}
+.msteps__s--stopped i,
+.msteps__s--paused i {
+  background: var(--slate-2);
+}
+@media (max-width: 760px) {
+  .msteps__s span {
+    font-size: 10px;
+  }
+}

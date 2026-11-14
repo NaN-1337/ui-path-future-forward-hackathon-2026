@@ -1,0 +1,103 @@
+/* components/media.css | owner: design system. Screenshots (.shot), compare grids, thumbnails.
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+/* ---------- screenshots ---------- */
+.shot {
+  margin: 0;
+  min-width: 0;
+}
+.shot__frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg-subtle);
+  cursor: zoom-in;
+}
+.shot__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.shot__frame:hover {
+  border-color: var(--deep-blue);
+}
+.shot--empty .shot__frame {
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+.shot figcaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.shot figcaption .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--ink-muted);
+}
+.shot--cell .shot__frame {
+  aspect-ratio: 4 / 3;
+}
+.shot--ev .shot__frame {
+  aspect-ratio: 3 / 1;
+  background: var(--bright-white);
+}
+.shot--ev img {
+  object-fit: contain;
+  object-position: center;
+}
+.shot--ev figcaption {
+  font-weight: 400;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  margin-top: 3px;
+}
+.shot--phone .shot__frame {
+  aspect-ratio: 9 / 16;
+}
+.compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.38fr);
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+.compare--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+}
+/* ---------- thumbnails ---------- */
+.thumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--thumb-bg);
+  border: 1px solid var(--line);
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.thumb--blank {
+  display: grid;
+  place-items: center;
+  background: var(--deep-blue);
+  border-color: var(--deep-blue);
+}
+.thumb--blank span {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  color: var(--bright-white);
+}

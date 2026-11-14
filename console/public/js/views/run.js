@@ -1,7 +1,8 @@
 import { FEATURES } from '../features.js';
 // App chrome (sidebar, top bar) and the run page: header, pipeline, "your turn" banner, the selected stage view, activity rail.
 import { esc, attr } from '../dom.js';
-import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, ICONS, num, pixels, variantName, chip } from '../ui.js';
+import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, RUN_STATUS, ICONS, num, pixels, variantName, chip } from '../ui.js';
+import { dropdown } from '../dropdown.js';
 import { renderCompetitors, renderCapture, renderPatterns, renderVariants } from './stages.js';
 import { renderLab } from './lab.js';
 import { renderLive } from './live.js';
@@ -74,6 +75,26 @@ export function renderSidebar(S) {
   </div></aside>`;
 }
 
+/** Run switcher options: grouped by shop, newest first inside a shop; the hint says what the run needs. */
+function runOptions(runs) {
+  if (!runs.length) return [{ value: '', label: 'No runs yet' }];
+  const byShop = new Map();
+  for (const r of runs) {
+    const h = host(r.brief.shop_url);
+    if (!byShop.has(h)) byShop.set(h, []);
+    byShop.get(h).push(r);
+  }
+  const when = (r) => r.brief.created_at || '';
+  const opts = [{ value: '', label: 'Choose a run' }];
+  for (const [h, list] of byShop) {
+    for (const r of list.sort((a, b) => when(b).localeCompare(when(a)))) {
+      const status = r.pendingGate && r.status !== 'error' ? `Needs you: ${GATE_COPY[r.pendingGate].short}` : RUN_STATUS[r.status]?.[1] || r.status;
+      opts.push({ value: r.run_id, label: r.run_id, hint: [status, dateTime(when(r))].filter(Boolean).join(' · '), group: h, button: r.run_id });
+    }
+  }
+  return opts;
+}
+
 export function renderTopbar(S) {
   const runs = S.runs || [];
   const cur = S.route.name === 'run' || S.route.name === 'how' ? S.route.runId || '' : '';
@@ -81,14 +102,10 @@ export function renderTopbar(S) {
   const first = actions[0];
   return `<header class="topbar">
     <button type="button" class="icon-btn topbar__menu" data-action="toggle-nav" aria-label="Menu">${ICONS.menu}</button>
-    <label class="switcher">
-      <span class="switcher__label">Run</span>
-      <select data-action="switch-run" aria-label="Switch run">
-        <option value=""${attr('selected', !cur)}>${runs.length ? 'Choose a run' : 'No runs yet'}</option>
-        ${runs.map((r) => `<option value="${esc(r.run_id)}"${attr('selected', r.run_id === cur)}>${esc(host(r.brief.shop_url))}  (${esc(r.run_id)})</option>`).join('')}
-      </select>
-      ${ICONS.down}
-    </label>
+    <div class="switcher">
+      <span class="switcher__label" id="run-switch-l">Run</span>
+      ${dropdown({ id: 'run-switch', label: 'Switch run', labelledby: 'run-switch-l', value: cur, size: 'sm', attrs: 'data-action="switch-run"', options: runOptions(runs) })}
+    </div>
     <div class="topbar__right">
       <button type="button" class="xp-toggle${S.ui.explain ? ' is-on' : ''}" data-action="toggle-explain" aria-pressed="${S.ui.explain}" title="Explain what each part of the screen is (press ?)">${HELP}<span>Explain</span><kbd>?</kbd></button>
       ${

@@ -1,0 +1,285 @@
+/* components/overlays.css | owner: design system. Modal, lightbox (.lb), toasts, tooltip (.tip), viewer.
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+.modal {
+  position: fixed;
+  z-index: 70;
+  top: 6vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(920px, calc(100vw - 32px));
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bright-white);
+  border: 1px solid var(--deep-blue);
+}
+.modal + .scrim,
+.scrim:has(+ .modal) {
+  z-index: 69;
+}
+.modal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.modal__head .h3 {
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.modal__body {
+  overflow: auto;
+}
+.code--viewer {
+  max-height: none;
+  background: var(--bright-white);
+  padding: 16px;
+  font-size: 12px;
+}
+.viewer__img {
+  display: block;
+  margin: 0 auto;
+}
+.toasts {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--deep-blue);
+  color: var(--bright-white);
+  font-weight: 700;
+  font-size: 13.5px;
+  animation: toast-in 0.25s var(--ease);
+  transition: opacity 0.4s, transform 0.4s;
+}
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateY(8px);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+/* ---------- gallery (lightbox) ---------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--deep-blue);
+  color: var(--bright-white);
+  animation: fade 0.15s ease-out;
+  --focus: var(--bright-white);
+}
+.lb__bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 8px 12px 8px 20px;
+  border-bottom: 1px solid var(--slate-3);
+}
+.lb__count {
+  margin: 0;
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--slate-1);
+}
+.lb__count b {
+  color: var(--bright-white);
+}
+.lb__caption {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 700;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+}
+.lb__tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--slate-2);
+  background: transparent;
+  color: var(--bright-white);
+  font-weight: 700;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.lb__tool:hover {
+  background: rgb(255 255 255 / 0.08);
+  border-color: var(--slate-1);
+}
+.lb__tool[aria-pressed='true'] {
+  background: var(--bright-white);
+  color: var(--deep-blue);
+  border-color: var(--bright-white);
+}
+.lb__tool .ic {
+  width: 14px;
+  height: 14px;
+}
+.lb__close {
+  color: var(--bright-white);
+}
+.lb__close:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.lb__stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px 84px;
+  cursor: zoom-out;
+}
+.lb__img {
+  display: block;
+  flex: none;
+  margin: auto;
+  max-width: min(100%, 1240px);
+  height: auto;
+  background: var(--bright-white);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.lightbox.is-zoomed .lb__stage {
+  padding: 20px;
+  cursor: grab;
+}
+.lightbox.is-zoomed .lb__img {
+  max-width: none;
+  cursor: grab;
+}
+.lb__stage.is-dragging,
+.lb__stage.is-dragging .lb__img {
+  cursor: grabbing;
+}
+.lb__nav {
+  position: fixed;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 72px;
+  margin-top: -36px;
+  padding: 0;
+  border: 1px solid var(--slate-2);
+  background: rgb(24 33 38 / 0.82);
+  color: var(--bright-white);
+  transition: background-color 0.15s var(--ease);
+}
+.lb__nav:hover {
+  background: var(--bright-white);
+  color: var(--deep-blue);
+}
+.lb__nav .ic {
+  width: 22px;
+  height: 22px;
+}
+.lb__nav--prev {
+  left: 16px;
+}
+.lb__nav--next {
+  right: 16px;
+}
+.lb__hint {
+  margin: 0;
+  padding: 8px 16px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--slate-1);
+}
+@media (max-width: 760px) {
+  .lb__bar {
+    flex-wrap: wrap;
+    padding: 8px 8px 8px 14px;
+  }
+  .lb__caption {
+    order: 3;
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .lb__tool span {
+    display: none;
+  }
+  .lb__stage {
+    padding: 12px;
+  }
+  .lb__nav {
+    top: auto;
+    bottom: 12px;
+    margin-top: 0;
+    width: 48px;
+    height: 48px;
+  }
+  .lb__hint {
+    display: none;
+  }
+}
+/* ---------- tooltip (Reload data) ---------- */
+.tip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.tip {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 280px;
+  padding: 8px 10px;
+  background: var(--deep-blue);
+  color: var(--bright-white);
+  font-size: 12.5px;
+  line-height: 1.45;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s var(--ease), visibility 0.12s;
+}
+.tip-wrap:hover .tip,
+.tip-wrap:focus-within .tip {
+  opacity: 1;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    transition: none;
+  }
+}
