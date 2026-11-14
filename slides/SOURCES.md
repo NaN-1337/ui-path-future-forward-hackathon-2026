@@ -16,7 +16,7 @@ The slides do not show sources. They are kept here for questions.
 
 ## Slide 02, Ce e un test A/B
 
-**+12%, peste 100 mil. $ pe an, 6 luni în backlog.** Microsoft Bing ad-title test, 2012 (Kohavi and Thomke, HBR 2017). The ad drawn on the slide is our illustration. Details in `slides/shots/ab/SOURCES.md`.
+**−90% venituri, +6,5% fără câmp.** The Doctor FootCare checkout case (Kohavi et al., KDD 2007). The pages on the slide are our drawing. Details in `slides/shots/ab/SOURCES.md`.
 
 ## For questions: what is missing on the market
 
