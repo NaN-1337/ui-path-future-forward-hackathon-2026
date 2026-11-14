@@ -117,7 +117,8 @@ async function advanceLocked(runDir, opts) {
       let v = validFile(runDir, `variants/${vid}.json`, 'variant');
       let res = validFile(runDir, `lab/${vid}.json`, 'lab-result');
       const recordLab = (result, variant) => {
-        const decision = result.decision === 'revise' && variant.revision >= maxRounds ? 'ask' : result.decision;
+        const blocked = fs.existsSync(path.join(runDir, 'variants', 'history', `${vid}-r${variant.revision + 1}-failed.json`));
+        const decision = result.decision === 'revise' && (variant.revision >= maxRounds || blocked) ? 'ask' : result.decision;
         hist(`lab:${vid}:${result.revision}`, { event: 'lab_scored', pattern_key: patternKey(p), pattern_id: p.id, variant_id: vid, title: p.title, data: { probability: result.probability, confidence: result.confidence ?? null, effect_points: result.effect_points ?? null, flags: result.flags ?? [], decision, revision: result.revision, persona_count: result.persona_count } });
         once(`lab:${vid}:${result.revision}`, { step: 'lab', decision, variant_id: vid, reason: [(({ promote: 'Shoppers preferred this variant, so we recommend including it in the live test.', drop: 'Shoppers preferred the current shop, so we recommend leaving this variant out.', revise: 'The result is unclear, so we will improve this variant using shopper feedback.', ask: 'The result is still unclear, so you will decide whether this variant goes live.' })[decision]), result.decision_reasons?.[0]].filter(Boolean).join(' '), input: { confidence: result.confidence ?? result.probability, effect_points: result.effect_points ?? null, picks: result.picks ?? null, flags: result.flags ?? [], personas: result.persona_count, revision: result.revision }, data: { low_confidence: lowConfidence } });
         return decision;
@@ -125,8 +126,13 @@ async function advanceLocked(runDir, opts) {
       // Reconcile an already-written lab result before acting on its revision request.
       if (v?.status === 'verified' && res?.revision === v.revision) recordLab(res, v);
       let revision = v?.revision ?? 0, feedback = v?.revise_feedback ?? [];
-      const shouldRevise = v?.status === 'verified' && res?.revision === revision && res.decision === 'revise' && revision < maxRounds;
+      // A revise round that could not be built is not retried: the last working version stays and the owner decides.
+      const histDir = path.join(runDir, 'variants', 'history');
+      const failedRound = (r) => fs.existsSync(path.join(histDir, `${vid}-r${r}-failed.json`));
+      const shouldRevise = v?.status === 'verified' && res?.revision === revision && res.decision === 'revise' && revision < maxRounds && !failedRound(revision + 1);
       if (shouldRevise) {
+        fs.mkdirSync(histDir, { recursive: true });
+        fs.writeFileSync(path.join(histDir, `${vid}-r${revision}.json`), JSON.stringify(v, null, 2)); // last working version
         feedback = res.top_reasons.against.slice(0, 5);
         revision++;
         once(`revise:${vid}:${revision}`, { step: 'revise', decision: 'revise', variant_id: vid, reason: `We will revise ${p.title} using shoppers' objections before testing it again.`, input: { revision, objections: feedback } });
@@ -135,6 +141,16 @@ async function advanceLocked(runDir, opts) {
         once(`build:${vid}:${revision}`, { step: 'build', decision: 'build', variant_id: vid, reason: `Building ${p.title} so shoppers can compare it with your current shop.`, input: { revision, pattern: p.id } });
         if (v?.status === 'building') once(`recover:${vid}:${revision}`, { step: 'build', decision: 'resume_build', variant_id: vid, reason: 'The previous build was interrupted, so we are rebuilding it safely.', input: { revision } });
         v = await builder.build(runDir, { patternId: p.id, variantId: vid, revision, feedback, ...o }, o);
+        const prevFile = path.join(histDir, `${vid}-r${revision - 1}.json`);
+        if (revision > 0 && v.status === 'failed' && fs.existsSync(prevFile)) {
+          // Keep the failed round for the record, put the last working version back (its folder is still installed).
+          fs.mkdirSync(histDir, { recursive: true });
+          fs.writeFileSync(path.join(histDir, `${vid}-r${revision}-failed.json`), JSON.stringify(v, null, 2));
+          const prev = JSON.parse(fs.readFileSync(prevFile, 'utf8'));
+          writeJson(runDir, `variants/${vid}.json`, prev);
+          once(`kept:${vid}:${revision}`, { step: 'build', decision: 'kept_previous_round', level: 'warn', variant_id: vid, reason: `Round ${revision + 1} of ${p.title} could not be built, so the round-${revision} version stays. Its lab result was unclear, so you decide at go-live.`, input: { failed_revision: revision, kept_revision: prev.revision }, data: { failure: v.failure_reason } });
+          v = prev;
+        }
       }
       for (const at of v.attempts) if (at.error || Object.values(at.checks).some((c) => c?.pass === false)) once(`retry:${vid}:${v.revision}:${at.n}`, { step: 'build', decision: at.n < v.attempts.length ? 'retry_build' : 'failed_attempt', variant_id: vid, reason: at.n < v.attempts.length ? `Build attempt ${at.n} failed a check, so the builder tried again with that failure as feedback.` : `Build attempt ${at.n} failed a check and the builder stopped.`, input: { revision: v.revision, attempt: at.n, error: at.error } });
       hist(`built:${vid}:${v.revision}:${v.status}`, { event: 'variant_built', pattern_key: patternKey(p), pattern_id: p.id, variant_id: vid, title: p.title, data: { status: v.status, revision: v.revision, attempts: v.attempts.length, model: v.attempts.at(-1)?.model ?? null, cost_usd: v.cost_usd ?? null } });

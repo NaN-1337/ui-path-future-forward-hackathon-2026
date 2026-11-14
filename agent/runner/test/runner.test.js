@@ -44,7 +44,7 @@ function unique(dir) {
 test('four gates, revise promotes, drops, no duplicate decisions', async () => {
   const dir = await ready();
   assert.equal((await advance(dir)).waiting, 'golive');
-  const variants = fs.readdirSync(path.join(dir, 'variants')).map((f) => readJson(dir, `variants/${f}`));
+  const variants = fs.readdirSync(path.join(dir, 'variants')).filter((f) => f.endsWith('.json')).map((f) => readJson(dir, `variants/${f}`));
   const revised = variants.find((v) => v.pattern_id === 'p2');
   assert.equal(revised.revision, 1);
   assert.deepEqual(revised.revise_feedback, ['stub reason against']);
@@ -209,4 +209,20 @@ test('one live test per shop: a second go-live waits until the first ends', asyn
   assert.equal((await advance(second)).waiting, 'winner');
   assert.equal(readExperiment().run_id, path.basename(second), 'the second test went live after the first ended');
   unique(second);
+});
+
+test('a revise round that fails keeps the last working version, logs it once and lets the owner decide at go-live', async () => {
+  const dir = await ready({ inconclusive: true, failRevise: true }, ['p1']);
+  const r = await advance(dir);
+  assert.equal(r.waiting, 'golive');
+  const vid = readLog(dir).find((e) => e.decision === 'verified').variant_id;
+  const v = readJson(dir, `variants/${vid}.json`);
+  assert.equal(v.status, 'verified'); assert.equal(v.revision, 0);
+  assert.ok(fs.existsSync(path.join(dir, 'variants/history', `${vid}-r1-failed.json`)));
+  assert.equal(readLog(dir).filter((e) => e.decision === 'kept_previous_round').length, 1);
+  await advance(dir); // no second revise attempt
+  assert.equal(readLog(dir).filter((e) => e.decision === 'build' && e.variant_id === vid).length, 2);
+  approve(dir, 'golive', [vid]);
+  assert.equal((await advance(dir)).waiting, 'winner');
+  unique(dir);
 });
