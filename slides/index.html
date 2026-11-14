@@ -154,13 +154,14 @@
 <section class="item" data-tag="<b>05</b> · Arhitectura · agent și aprobări">
 <div class="frame"><div class="slide" style="padding-top:88px">
   <style>
-    .flow { position:relative; margin-top:240px; }
+    .flow { position:relative; margin-top:200px; }
     .flow__cards { display:grid; grid-template-columns:repeat(5,288px); column-gap:64px; }
     .flow .st { display:flex; flex-direction:column; border:1px solid var(--line); border-top:6px solid var(--agentic-teal); padding:22px 22px 20px; min-height:320px; background:#fff; }
     .flow .st--test { border-top-color:var(--testing-purple); }
     .flow .st b { font-family:var(--font-display); font-weight:600; font-size:28px; letter-spacing:-0.025em; line-height:1.15; margin-top:16px; }
-    .flow .st .logos { display:flex; flex-wrap:wrap; gap:12px 14px; margin-top:16px; }
-    .flow .st .logos img { width:34px; height:34px; }
+    .flow .st .logos { display:grid; grid-template-columns:1fr 1fr; gap:10px 8px; margin-top:16px; }
+    .flow .st .logos span { display:flex; align-items:center; gap:8px; font-size:16px; line-height:1.2; font-weight:500; white-space:nowrap; }
+    .flow .st .logos img { width:26px; height:26px; flex:none; }
     .flow .st .ai { margin-top:auto; padding-top:14px; border-top:1px solid var(--line); font-size:20px; line-height:1.35; }
     .flow .st .ai i { display:inline-block; width:12px; height:12px; background:var(--agentic-teal); margin-right:8px; }
     .flow .arr { position:absolute; top:140px; width:40px; height:40px; color:var(--ink-muted); }
@@ -178,15 +179,15 @@
     <div class="tag anim" data-k="fade" style="left:880px;top:-82px;--d:1500ms">revizuire, cu motivele cumpărătorilor</div>
 
     <div class="flow__cards">
-      <div class="st anim" data-k="slide" style="--d:300ms"><svg class="ic agents"><use href="#i-search"/></svg><b>Descoperire</b><span class="logos"><img src="logos/exa.svg" alt="Exa" title="Exa"><img src="logos/firecrawl.svg" alt="Firecrawl" title="Firecrawl"><img src="logos/playwright.svg" alt="Playwright" title="Playwright"></span>
+      <div class="st anim" data-k="slide" style="--d:300ms"><svg class="ic agents"><use href="#i-search"/></svg><b>Descoperire</b><span class="logos"><span><img src="logos/exa.svg" alt="">Exa</span><span><img src="logos/firecrawl.svg" alt="">Firecrawl</span><span><img src="logos/playwright.svg" alt="">Playwright</span></span>
         <span class="ai"><i></i>Alege singur rivalii potriviți.</span></div>
-      <div class="st anim" data-k="slide" style="--d:450ms"><svg class="ic agents"><use href="#i-grid"/></svg><b>Tipare</b><span class="logos"><img src="logos/gemini.svg" alt="Gemini" title="Gemini"><img src="logos/openrouter.svg" alt="OpenRouter" title="OpenRouter"></span>
+      <div class="st anim" data-k="slide" style="--d:450ms"><svg class="ic agents"><use href="#i-grid"/></svg><b>Tipare</b><span class="logos"><span><img src="logos/gemini.svg" alt="">Gemini</span><span><img src="logos/openrouter.svg" alt="">OpenRouter</span></span>
         <span class="ai"><i></i>Găsește ce au rivalii și tu nu, apoi le ordonează.</span></div>
-      <div class="st anim" data-k="slide" style="--d:600ms"><svg class="ic agents"><use href="#i-code"/></svg><b>Builder</b><span class="logos"><img src="logos/opencode.svg" alt="OpenCode" title="OpenCode"><img src="logos/claude.svg" alt="Claude" title="Claude"><img src="logos/playwright.svg" alt="Playwright" title="Playwright"></span>
+      <div class="st anim" data-k="slide" style="--d:600ms"><svg class="ic agents"><use href="#i-code"/></svg><b>Builder</b><span class="logos"><span><img src="logos/opencode.svg" alt="">OpenCode</span><span><img src="logos/claude.svg" alt="">Claude</span><span><img src="logos/playwright.svg" alt="">Playwright</span></span>
         <span class="ai"><i></i>Generează o variantă pe baza unui tipar.</span></div>
-      <div class="st st--test anim" data-k="slide" style="--d:750ms"><svg class="ic testing"><use href="#i-people"/></svg><b>Lab sintetic</b><span class="logos"><img src="logos/openai.svg" alt="OpenAI" title="OpenAI"><img src="logos/claude.svg" alt="Claude" title="Claude"><img src="logos/gemini.svg" alt="Gemini" title="Gemini"><img src="logos/zai.svg" alt="Z.ai" title="Z.ai"><img src="logos/qwen.svg" alt="Qwen" title="Qwen"><img src="logos/mistral.svg" alt="Mistral" title="Mistral"><img src="logos/meta.svg" alt="Meta Llama" title="Meta Llama"></span>
+      <div class="st st--test anim" data-k="slide" style="--d:750ms"><svg class="ic testing"><use href="#i-people"/></svg><b>Lab sintetic</b><span class="logos"><span><img src="logos/openai.svg" alt="">OpenAI</span><span><img src="logos/claude.svg" alt="">Claude</span><span><img src="logos/gemini.svg" alt="">Gemini</span><span><img src="logos/zai.svg" alt="">Z.ai</span><span><img src="logos/qwen.svg" alt="">Qwen</span><span><img src="logos/mistral.svg" alt="">Mistral</span><span><img src="logos/meta.svg" alt="">Meta Llama</span></span>
         <span class="ai"><i></i>Simulează cumpărători care votează variantele.</span></div>
-      <div class="st st--test anim" data-k="slide" style="--d:900ms"><svg class="ic testing"><use href="#i-shop"/></svg><b>Test live</b><span class="logos"><img src="logos/nodejs.svg" alt="Node.js" title="Node.js"><img src="logos/sqlite.svg" alt="SQLite" title="SQLite"><img src="logos/cloudflare.svg" alt="Cloudflare" title="Cloudflare"></span>
+      <div class="st st--test anim" data-k="slide" style="--d:900ms"><svg class="ic testing"><use href="#i-shop"/></svg><b>Test live</b><span class="logos"><span><img src="logos/nodejs.svg" alt="">Node.js</span><span><img src="logos/sqlite.svg" alt="">SQLite</span><span><img src="logos/cloudflare.svg" alt="">Cloudflare</span></span>
         <span class="ai"><i></i>Oprește singur o variantă cu erori.</span></div>
     </div>
 
@@ -198,12 +199,12 @@
 
     <!-- your four approvals -->
     <div class="anim" data-k="fade" style="--d:1200ms">
-      <div class="line" style="left:319px;top:184px;height:186px"></div>
-      <div class="line" style="left:671px;top:184px;height:186px"></div>
-      <div class="line" style="left:1375px;top:184px;height:186px"></div>
-      <div class="gate" style="left:220px;top:370px"><svg class="ic"><use href="#i-gate"/></svg>Aprobi rivalii</div>
-      <div class="gate" style="left:572px;top:370px"><svg class="ic"><use href="#i-gate"/></svg>Alegi tiparele</div>
-      <div class="gate" style="left:1276px;top:370px"><svg class="ic"><use href="#i-gate"/></svg>Aprobi testul live</div>
+      <div class="line" style="left:319px;top:184px;height:236px"></div>
+      <div class="line" style="left:671px;top:184px;height:236px"></div>
+      <div class="line" style="left:1375px;top:184px;height:236px"></div>
+      <div class="gate" style="left:220px;top:420px"><svg class="ic"><use href="#i-gate"/></svg>Aprobi rivalii</div>
+      <div class="gate" style="left:572px;top:420px"><svg class="ic"><use href="#i-gate"/></svg>Alegi tiparele</div>
+      <div class="gate" style="left:1276px;top:420px"><svg class="ic"><use href="#i-gate"/></svg>Aprobi testul live</div>
     </div>
   </div>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>05</span></div>

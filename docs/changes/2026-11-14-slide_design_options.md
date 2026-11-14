@@ -26,6 +26,7 @@
 - Slide 5, patterns: the agent line now says it finds what rivals have and you do not, then ranks it.
 - Slide 5, builder: the agent line is simpler, it generates a variant from one pattern.
 - Slide 5, synthetic lab: the agent line now says it simulates shoppers who vote on the variants.
+- Slide 5: each logo now has the technology name next to it, two per row; the flow sits a little higher and the approval boxes a little lower so they do not touch the cards.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
