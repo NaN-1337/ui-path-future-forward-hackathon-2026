@@ -54,6 +54,14 @@ async function advanceLocked(runDir, opts) {
     once(`reject:${gate}:${hash(a)}`, { step: 'approval', decision: 'rejected', reason: `You rejected the ${gate} approval, so this run has stopped.`, input: { gate } });
     return { state: 'stopped', rejected: gate };
   };
+  // Owner pressed "Stop run" (console writes runs/<id>/stop.json): end here, whatever step we are in.
+  const stopReq = readJson(runDir, 'stop.json', null);
+  if (stopReq) {
+    const e = readExperiment();
+    if (e.run_id === brief.run_id && ['live', 'paused'].includes(e.status)) writeExperiment({ ...e, status: 'ended', winner: 'control', updated_at: now() });
+    once('stopped_by_owner', { step: 'done', decision: 'stopped_by_owner', level: 'warn', reason: `${stopReq.by || 'The owner'} stopped this run${stopReq.reason ? `: ${stopReq.reason}` : ''}. Nothing more will be built or tested${e.run_id === brief.run_id && e.status !== 'off' ? ', and the live test was ended (everyone sees your current shop)' : ''}.`, input: { at: stopReq.at } });
+    return { state: 'stopped', stopped_by_owner: true };
+  }
   hist('run_started', { event: 'run_started', data: { shop_url: brief.shop_url, lucky: Boolean(brief.options?.lucky) } });
   once('start', { step: 'start', decision: 'start', reason: `Run started for ${brief.shop_url}.`, input: { category: brief.category, country: brief.country } });
   if (!exists(runDir, 'competitors.json')) await discovery.discover(runDir, o);
@@ -108,6 +116,7 @@ async function advanceLocked(runDir, opts) {
   const maxRounds = brief.options?.max_revise_rounds ?? 1;
   const selected = pats.filter((p) => a2.items.includes(p.id));
   async function processPattern(p) {
+    if (exists(runDir, 'stop.json')) return; // owner stopped the run: start nothing new
     const vid = variantIdFor(p);
     if (p.needs_facts) {
       once(`facts:${vid}`, { step: 'build', decision: 'needs_facts', variant_id: vid, reason: `We need verified shop facts before building ${p.title}.`, input: { pattern: p.id }, data: { facts_note: p.facts_note } });

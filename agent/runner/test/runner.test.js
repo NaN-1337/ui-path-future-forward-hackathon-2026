@@ -226,3 +226,16 @@ test('a revise round that fails keeps the last working version, logs it once and
   assert.equal((await advance(dir)).waiting, 'winner');
   unique(dir);
 });
+
+test('stop.json stops the run at any step, ends a live test and is logged once', async () => {
+  const dir = await ready({}, ['p1']); await advance(dir);
+  const vid = readLog(dir).find((e) => e.decision === 'verified').variant_id;
+  approve(dir, 'golive', [vid]); await advance(dir);
+  assert.equal(readExperiment().status, 'live');
+  writeJson(dir, 'stop.json', { by: 'owner', at: now(), reason: 'technical issue' });
+  assert.equal((await advance(dir)).state, 'stopped');
+  assert.equal(readExperiment().status, 'ended');
+  await advance(dir);
+  assert.equal(readLog(dir).filter((e) => e.decision === 'stopped_by_owner').length, 1);
+  unique(dir);
+});
