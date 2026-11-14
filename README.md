@@ -115,7 +115,7 @@ LLMs are reached only through OpenRouter; every call and scrape is cached by its
 Built for the UiPath Future Forward Hackathon 2026 by:
 
 - **Vlad-Nicolae Badii**
-- **Eduard Niță** — console design system (`console/DESIGN.md`)
+- **Eduard Niță**
 - **Alex Vlăduț**
 - **Robert Năstase**
 
