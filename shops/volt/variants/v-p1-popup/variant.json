@@ -1,0 +1,1 @@
+{"id": "v-p1-popup", "pattern_id": "p1", "title": "Fereastră ofertă Black Friday", "slots": {"global.body_end": "popup.html"}, "css": "style.css", "js": "script.js"}
