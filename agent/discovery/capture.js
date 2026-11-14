@@ -3,6 +3,9 @@
 // extra pages are <page>-<n>.png/.json with `index: n`; the first stays <page>.png. Our shop follows the same settings.
 // Per page: Firecrawl scrape (screenshot + markdown + links), falling back to local Playwright; our shop is Playwright only.
 // Blocked / failed pages are recorded (status + error, raw provider text in the top-level `debug`) and logged as decisions; this function never throws on a page.
+// When the heuristics find no page of a type (or only a doubtful category), the agentic finder (finder.js) looks for it: structured
+// data, sitemap / robots.txt, Firecrawl map, an LLM pick from the page's links, and finally a browser that clicks the cart icon or the
+// first product card. How a page was found goes into the capture's `note` ("Found by navigation (confidence 0.85): …") and the log.
 // Speed: sites are captured in parallel (pages of one site stay sequential, ≤ 1 request/s per host); a site that fails on its home page,
 // on 2 pages, or that runs past its time budget is dropped for the rest of the run with a short reason, so one slow shop cannot hold the others.
 import fs from 'node:fs';
@@ -12,7 +15,8 @@ import { readJson, writeJson } from '../../lib/contracts.js';
 import { isOffline, cacheDir, cached, OfflineMiss } from '../../lib/cache.js';
 import * as fire from './firecrawl.js';
 import * as browser from './browser.js';
-import { normalizeLinks, findCart, rankCategories, rankProducts, productSignals } from './links.js';
+import { normalizeLinks, findCart, rankCategories, rankProducts, categoryConfidence } from './links.js';
+import { findPage, siteBudget, foundNote, foundLine, probeProduct } from './finder.js';
 import { categoryInEnglish } from './discover.js';
 import { VIEWPORT, hostOf, originOf, MAX_MARKDOWN, clip, politely, countNet, describeDismissed } from './util.js';
 
@@ -90,31 +94,7 @@ const SITE_BUDGET_MS = Number(process.env.CAPTURE_SITE_BUDGET_MS || 180000); // 
 const TIMEOUT_RE = /\b408\b|timed? ?out|timeout|aborted/i;
 const FALLBACK_NAV_MS = 15000; // local-browser retry after a Firecrawl timeout: the site is slow, do not wait the full 25 s again
 const MAX_PROBES = 8;
-const PROBE_VERSION = 3;
-const PROBE_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ab-research-bot';
-
-/**
- * One plain GET of a product candidate (cached, polite, 8 s timeout, first 800 KB) to check it is a product page before a
- * capture is spent on it. -> { product: true | false | null } ; null (could not tell: blocked, timeout, offline miss) = capture as before.
- */
-export async function probeProduct(url, opts = {}) {
-  if (/^(localhost|127\.|\[::1\])/.test(new URL(url).hostname)) return { product: null };
-  try {
-    return await cached('discovery-probe', { v: PROBE_VERSION, url }, async () => {
-      await politely(hostOf(url));
-      countNet('probe');
-      try {
-        const res = await fetch(url, { headers: { 'user-agent': PROBE_UA, accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(8000) });
-        if (!res.ok || !/html/i.test(res.headers.get('content-type') || '')) return { product: null, code: res.status };
-        const html = (await res.text()).slice(0, 800000);
-        return { ...productSignals(html), code: res.status };
-      } catch (e) { return { product: null, error: String(e?.message || e).slice(0, 120) }; }
-    }, { ...opts, shouldCache: (v) => v.product !== null });
-  } catch (e) {
-    if (e instanceof OfflineMiss) return { product: null };
-    throw e;
-  }
-}
+export { probeProduct }; // moved to finder.js (same cache namespace and key)
 
 async function captureSite(runDir, site, brief, opts, log, state) {
   const isSelf = site.id === 'self';
@@ -142,7 +122,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   const skipNote = () => `Not tried: ${halt}`;
   const attempt = async (page, url, extra = {}) => {
     const r = await getPage(runDir, site, page, url, brief, opts, log, state, extra);
-    if (r.status !== 'ok' && !r.notFound) { failures++; lastCause = stripTail(r.error).replace(/^.*?(?:The shop's \w+ page|The shop's address)\s*/i, '').slice(0, 80) || lastCause; }
+    if (r.status !== 'ok' && !r.notFound && !r.nothingToClick) { failures++; lastCause = stripTail(r.error).replace(/^.*?(?:The shop's \w+ page|The shop's address)\s*/i, '').slice(0, 80) || lastCause; }
     return r;
   };
   // Abroad competitors: rank links with the category in English (cached from discovery), not only the brief's language.
@@ -160,12 +140,25 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   }
   const homeLinks = normalizeLinks(home.url, home.links);
   const nav = new Set(homeLinks);
+  // The agentic finder: one wall-time / LLM budget for the whole site; never for our own shop (its pages are known).
+  const budget = siteBudget();
+  const find = async (kind, extra) => {
+    if (isSelf || checkHalt()) return null;
+    const f = await findPage(kind, { site, home, brief, catWords, opts, log, budget, ...extra });
+    if (f.result) log({ step: 'capture', decision: 'page_found', reason: foundLine(site.id, kind, f), data: { site: site.id, page: kind, found_by: f.found_by, confidence: f.confidence, validated: f.validated ?? null, url: f.url, tried: f.tried } });
+    else log({ step: 'capture', decision: 'page_not_found', level: 'warn', reason: `${site.id}: the agent could not find a ${kind} page either (${f.tried.slice(-3).join('; ') || 'nothing to try'}).`, data: { site: site.id, page: kind, tried: f.tried } });
+    return f;
+  };
 
   // 2. categories: N distinct ones (try N+1 candidates, at least 2; map as a last resort when the home page shows none)
   const needCategory = want('category') || want('product') || (isSelf && want('cart'));
   const nCat = want('category') ? cfg.per.category : 1;
   let cats = needCategory ? rankCategories(homeLinks, catWords) : [];
+  // A candidate that looks like a product page (an id in the path, /p/ …) is tried only after the real-looking categories.
+  cats = [...cats.filter((u) => categoryConfidence(u, catWords) >= 0.4), ...cats.filter((u) => categoryConfidence(u, catWords) < 0.4)];
+  let mapDone = false;
   if (needCategory && !cats.length && !isSelf && fire.hasFirecrawl()) {
+    mapDone = true;
     try {
       const m = await fire.map(site.url, intl ? 'collections' : brief.category, opts);
       cats = rankCategories(normalizeLinks(home.url, m.links), catWords);
@@ -177,10 +170,24 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   let tried = 0;
   for (const url of cats) {
     if (categories.length >= nCat || tried >= Math.max(2, nCat + 1) || checkHalt()) break;
+    if (!categories.length && categoryConfidence(url, catWords) < 0.4) break; // only doubtful ones left: let the finder look first
     tried++;
     const r = await attempt('category', url, { index: categories.length + 1, quiet: !want('category') });
     if (r.status === 'ok') categories.push(r);
     else if ((lastCatFail = r)) log({ step: 'capture', decision: 'try_next_category', level: 'warn', reason: `${site.id}: category page ${url}: ${stripTail(r.error).replace(/^The shop's category page /, '')}; trying another.`, data: { site: site.id, ...(r.debug && { debug: r.debug }) } });
+  }
+  // Finder: no category (none linked, only doubtful ones, or none could be read).
+  let catFound = null;
+  if (needCategory && !categories.length && !checkHalt()) {
+    catFound = await find('category', { attempt: (u, extra) => attempt('category', u, { ...extra, index: 1, quiet: !want('category') }), exclude: cats.slice(0, tried), mapDone });
+    if (catFound?.result) categories.push(catFound.result);
+    // the doubtful heuristic candidates, as before, when the finder found nothing
+    for (const url of catFound?.result ? [] : cats.filter((u) => categoryConfidence(u, catWords) < 0.4)) {
+      if (categories.length || tried >= Math.max(2, nCat + 1) || checkHalt()) break;
+      tried++;
+      const r = await attempt('category', url, { index: 1, quiet: !want('category') });
+      if (r.status === 'ok') categories.push(r); else lastCatFail = r;
+    }
   }
   if (want('category')) {
     for (let i = 1; i <= nCat; i++) {
@@ -223,6 +230,11 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     if (r.status === 'ok') products.push(r);
     else if ((lastProdFail = r)) log({ step: 'capture', decision: 'try_next_product', level: 'warn', reason: `${site.id}: product page ${url}: ${stripTail(r.error).replace(/^The shop's product page /, '')}; trying another.`, data: { site: site.id, ...(r.debug && { debug: r.debug }) } });
   }
+  // Finder: no product page captured from the heuristic candidates (none linked, all articles / listings, or unreadable).
+  if (needProduct && !products.length && !checkHalt()) {
+    const f = await find('product', { category: categories[0] || null, attempt: (u, extra) => attempt('product', u, { ...extra, index: 1, quiet: !want('product') }), exclude: productLinks.slice(0, probes) });
+    if (f?.result) products.push(f.result);
+  }
   if (want('product')) {
     for (let i = 1; i <= nProd; i++) {
       const key = slotKey('product', i);
@@ -239,12 +251,20 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     pages.cart = (await writeSkipped(runDir, site, 'cart', origin, 'failed', skipNote(), home.captured_at)).status;
   } else if (want('cart')) {
     const probes = intl || site.abroad ? ['/cart', '/bag', '/basket'] : ['/cart', '/cos', '/cos-de-cumparaturi'];
-    const cartCandidates = findCart(homeLinks) ? [findCart(homeLinks)] : probes.map((p) => origin + p).slice(0, isSelf ? 1 : 3);
+    const linked = findCart(homeLinks);
     let cart;
+    // No cart link on the home page: the finder first (icon-only links, robots.txt, an LLM pick, clicking the cart icon), then the usual paths.
+    if (!linked && !isSelf) {
+      const f = await find('cart', { attempt: (u, extra) => attempt('cart', u, extra) });
+      if (f?.result) cart = f.result;
+    }
+    const cartCandidates = cart ? [] : linked ? [linked] : probes.map((p) => origin + p).slice(0, isSelf ? 1 : 3);
     for (const cartUrl of cartCandidates) {
+      if (checkHalt()) break;
       cart = await attempt('cart', cartUrl, isSelf && products[0] ? { addToCartFrom: products[0].url } : {});
       if (cart.status === 'ok' || !/HTTP 404/.test(cart.error || '')) break;
     }
+    if (!cart) cart = { ...(await writeSkipped(runDir, site, 'cart', origin, 'failed', skipNote(), home.captured_at)), error: skipNote() };
     pages.cart = cart.status;
     if (cart.status !== 'ok') log({ step: 'capture', decision: 'cart_unavailable', level: 'warn', reason: `${site.id}: ${stripTail(cart.error)}; an empty or blocked cart is acceptable, continuing.`, data: { site: site.id, ...(cart.debug && { debug: cart.debug }) } });
   }
@@ -263,9 +283,10 @@ async function captureSite(runDir, site, brief, opts, log, state) {
  * Capture one page with the fallback chain; writes captures/<site>/<page>[-<n>].json (+ .png when ok),
  * nothing when `quiet` (a page type fetched only for its links).
  */
-async function getPage(runDir, site, page, url, brief, opts, log, state, { index = 1, quiet = false, ...extra } = {}) {
+async function getPage(runDir, site, page, url, brief, opts, log, state, { index = 1, quiet = false, found = null, ...extra } = {}) {
   const isSelf = site.id === 'self';
-  const direct = isSelf || /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname); // Firecrawl cannot reach local servers
+  // Firecrawl cannot reach local servers; a click-through (finder navigation) needs the local browser.
+  const direct = isSelf || /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname) || Boolean(extra.click);
   const attempts = [];
   const fcWasDown = Boolean(state.fcDown); // already announced: do not repeat per page
   let res = null;
@@ -299,7 +320,7 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
       // Firecrawl timed out: the site is slow, the local retry gets a shorter navigation limit (15 s instead of 25 s).
       const slow = attempts.some((a) => a.method === 'firecrawl' && TIMEOUT_RE.test(`${a.status} ${a.error || ''}`));
       const r = await browser.capture(url, { ...opts, key, refresh: isSelf ? !opts.offline : opts.refresh, ...(slow && { navTimeout: FALLBACK_NAV_MS }), ...extra });
-      attempts.push({ method: 'playwright', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl });
+      attempts.push({ method: 'playwright', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl, nothingToClick: r.nothing_to_click });
       if (r.status === 'ok') { res = r; method = 'playwright'; }
     } catch (e) { attempts.push({ method: 'playwright', status: 'failed', error: errMsg(e) }); }
   }
@@ -321,16 +342,19 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
       removeStale(runDir, `${rel}.png`);
       removeStale(runDir, `${rel}-popup.png`);
     }
-    return { status, error, debug, rawText, url, links: [], markdown: '', captured_at: at, notFound: attempts.some((a) => [404, 410].includes(a.code)) };
+    return { status, error, debug, rawText, url, links: [], markdown: '', captured_at: at, notFound: attempts.some((a) => [404, 410].includes(a.code)), nothingToClick: attempts.some((a) => a.nothingToClick) };
   }
 
-  if (quiet) return { status: 'ok', url, links: res.links, markdown: res.markdown, title: res.title, captured_at: res.captured_at };
+  // A click-through that navigated (cart icon -> /checkout/cart, product card -> its page) is recorded under the page it reached.
+  const pageUrl = extra.click && res.clicked?.navigated && res.finalUrl ? res.finalUrl : url;
+  const extras = { shot: res.screenshot, ...(res.clicked && { clicked: res.clicked, validation: res.validation }) };
+  if (quiet) return { status: 'ok', url: pageUrl, links: res.links, markdown: res.markdown, title: res.title, captured_at: res.captured_at, ...extras };
   const src = path.join(cacheDir('screenshots'), res.screenshot);
   const dest = path.join(runDir, `${rel}.png`);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.copyFileSync(src, dest);
   const record = {
-    site: site.id, page, url, captured_at: res.captured_at, method, status: 'ok',
+    site: site.id, page, url: pageUrl, captured_at: res.captured_at, method, status: 'ok',
     title: res.title || '', screenshot: `${rel}.png`,
     viewport: { width: res.size?.width || VIEWPORT.width, height: res.size?.height || VIEWPORT.height },
     markdown: clip(res.markdown, MAX_MARKDOWN),
@@ -357,9 +381,13 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
     notes.unshift(`${intlTag}It redirected to ${res.finalUrl}; this is the page a visitor from there sees.`);
     log({ step: 'capture', decision: 'geo_redirect', level: 'warn', reason: `${site.id}/${page}: international site redirected ${url} to ${res.finalUrl}; captured that page.`, data: { site: site.id, page } });
   }
+  // How the page was found when the link heuristics could not (finder.js), until the schema has `found_by` / `confidence`.
+  // A click-through whose page passed the cart / product check is surer than one that could not be checked.
+  const f = found && found.by === 'navigation' ? { ...found, validated: res.validation?.[page] ?? null, confidence: res.validation?.[page] === true ? Math.max(found.confidence, 0.85) : found.confidence } : found;
+  if (f) notes.unshift(`${foundNote(f)}${extra.click && res.clicked && !res.clicked.navigated ? ' The cart opened as a drawer over that page; the screenshot shows the drawer.' : ''}`);
   if (notes.length) record.note = notes.join(' ').slice(0, 600);
   writeJson(runDir, `${rel}.json`, record);
-  return { status: 'ok', url, links: res.links, markdown: res.markdown, title: res.title, captured_at: res.captured_at };
+  return { status: 'ok', url: pageUrl, links: res.links, markdown: res.markdown, title: res.title, captured_at: res.captured_at, ...extras };
 }
 
 function outline(res) {

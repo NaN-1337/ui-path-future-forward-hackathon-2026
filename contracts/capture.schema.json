@@ -95,6 +95,29 @@
     "debug": {
       "type": "string",
       "description": "Raw provider/browser error text for debugging; the owner sees `error`"
+    },
+    "found_by": {
+      "enum": [
+        "heuristic",
+        "jsonld",
+        "sitemap",
+        "map",
+        "llm",
+        "navigation"
+      ],
+      "description": "How the page was found when the fast heuristics were not enough"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "validated": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Did the cheap page check (product/listing/cart signals) pass; null = could not tell"
     }
   }
 }

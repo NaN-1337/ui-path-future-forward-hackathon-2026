@@ -57,6 +57,7 @@ Every run appends events for its shop through `lib/history.js` (runner only): ru
 ## Capture extras
 - `popup` (top-level): a popup captured before it was dismissed — `{ screenshot: '<page>-popup.png', kind, text }`. The patterns stage extracts popup patterns from that image (the main screenshot is clean).
 - `debug` (top-level): raw provider/browser error text; the owner sees the short `error`. Older captures may have these under `structure.popup` / `structure.debug`.
+- Page finding (agent/discovery/finder.js): fast heuristics first; when they miss, JSON-LD → sitemap/robots.txt → Firecrawl map → a vision-model pick (≤2 calls per page type) → clicking like a person (cart icon, first product card); each candidate gets a cheap page check before a capture is spent; ≤20 s per site. Captures record found_by / confidence / validated.
 - Capture limits: Firecrawl 30 s per page (request abort 40 s), browser 25 s; sites in parallel (DISCOVERY_CONCURRENCY, default 12), pages within a site sequential at ≥1.1 s; a site is given up after its home fails, 2 failed pages (404s don't count) or 180 s (CAPTURE_SITE_BUDGET_MS).
 
 ## Stopping a run — runs/<id>/stop.json

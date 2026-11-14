@@ -2,7 +2,11 @@
 import { fold, hostOf } from './util.js';
 
 const SKIP_PATH = /(news|journal|stories|articles?|advice|conseils|ratgeber|login|logare|autentificare|account|cont(ul)?(-meu)?$|register|inregistrare|wishlist|favorite|contact|blog|stiri|about|despre|termen|conditii|politic|faq|intrebari|newsletter|cookie|gdpr|confidential|retur|livrare|plata|garantie|ghid|cariere|magazine$|stores|sitemap|search|cauta|javascript|mailto|tel:|\.(pdf|jpe?g|png|webp|svg|gif|zip|xml|css|js)(\?|$))/i;
-const CART_PATH = /(^|\/)(cart|cos|cosul-meu|cos-de-cumparaturi|shopping-cart|basket|checkout\/cart)(\.html?)?(\/|$)/i;
+// Cart pages by name, in the languages our shops and their competitors use (rei.com /ShoppingCart, Magento /checkout/cart, /cos-cumparaturi …).
+const CART_PATH = /(^|\/)(cart|cos|cosul-meu|cosul-tau|cosul-de-cumparaturi|cos-de-cumparaturi|cos-cumparaturi|shopping-?cart|shopping-?bag|shopping-?basket|basket|view-?cart|my-?cart|checkout\/cart|panier|warenkorb|carrito|carrello|winkelwagen|winkelmand|koszyk|kosik|kosar)(\.(html?|php|aspx?))?(\/|$)/i;
+export const CART_PATH_SOURCE = CART_PATH.source;
+/** True when the URL's path names a cart page. */
+export const isCartPath = (u) => { try { return CART_PATH.test(new URL(u).pathname); } catch { return false; } };
 const PRODUCT_HINT = /\/(p|produs|produse|product|products|pd|item|articol)\/[^/]+/i;
 const CATEGORY_HINT = /\/(c|cat|category|categorie|categorii|collections?|colectii|shop)\/[^/]+/i;
 // Shop-prefixed deep paths are product pages on many platforms (WooCommerce: /magazin/<cat>/<sub>/<product>/).
@@ -51,10 +55,27 @@ export function normalizeLinks(base, links) {
 
 const segs = (u) => new URL(u).pathname.split('/').filter(Boolean);
 const lastSeg = (u) => segs(u).at(-1) || '';
-const isProductish = (u) => PRODUCT_HINT.test(new URL(u).pathname) || SHOP_DEEP.test(new URL(u).pathname) || /\.html?$/.test(new URL(u).pathname) || /-\d{4,}(\/|$)/.test(new URL(u).pathname) || /\/\d{5,}(\/|$)/.test(new URL(u).pathname);
+export const isProductish = (u) => PRODUCT_HINT.test(new URL(u).pathname) || SHOP_DEEP.test(new URL(u).pathname) || /\.html?$/.test(new URL(u).pathname) || /-\d{4,}(\/|$)/.test(new URL(u).pathname) || /\/\d{5,}(\/|$)/.test(new URL(u).pathname);
 
 export function findCart(links) {
   return links.find((u) => CART_PATH.test(new URL(u).pathname)) || null;
+}
+
+/**
+ * How sure the link heuristics are that a ranked category candidate is a category (0–1): the brief's category words in the
+ * path 0.9, a /c/ /category/ /collections/ path 0.75, a plain path 0.5, a path that looks like a product page 0.2.
+ * Below 0.4 the agentic finder (finder.js) looks for a better one.
+ */
+export function categoryConfidence(u, category = '') {
+  if (!u) return 0;
+  const kw = [...new Set(fold(category).split(/[^a-z0-9]+/).filter((w) => w.length >= 4).map((w) => w.slice(0, 5)))];
+  const p = fold(new URL(u).pathname);
+  // A product id in the path (-4247378.html, /12345/), a /p/ path or a very long slug: a product page, whatever words it holds.
+  const product = PRODUCT_HINT.test(p) || SHOP_PRODUCT.test(p) || /-\d{4,}(\.html?)?(\/|$)/.test(p) || /\/\d{5,}(\/|$)/.test(p) || lastSeg(u).length >= 50;
+  if (product && !CATEGORY_HINT.test(p)) return 0.2;
+  if (kw.some((w) => p.includes(w))) return 0.9;
+  if (CATEGORY_HINT.test(p)) return 0.75;
+  return 0.5;
 }
 
 /** Best category-page candidates, best first. `category` is the brief's free-text category. */
