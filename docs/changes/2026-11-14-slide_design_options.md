@@ -27,6 +27,7 @@
 - Slide 5, builder: the agent line is simpler, it generates a variant from one pattern.
 - Slide 5, synthetic lab: the agent line now says it simulates shoppers who vote on the variants.
 - Slide 5: each logo now has the technology name next to it, two per row; the flow sits a little higher and the approval boxes a little lower so they do not touch the cards.
+- Slide 5 title is now "Arhitectura din spate."
 
 ## Why
 The team needs to pick a slide look before writing the final story.
