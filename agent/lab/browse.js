@@ -26,7 +26,8 @@ const shopPhrase = (ctx) => (ctx.country && ctx.country !== 'RO' ? `a small onli
 
 export const BROWSE_VERSION = 'browse-v3';
 export const MAX_STEPS = Number(process.env.LAB_BROWSE_MAX_STEPS || 8);
-export const BROWSER_CONCURRENCY = Math.max(1, Math.min(3, Number(process.env.LAB_BROWSE_CONCURRENCY || 3)));
+// Sessions only ever hit our own shop, so we can run several at once; capped to keep the VPS responsive.
+export const BROWSER_CONCURRENCY = Math.max(1, Math.min(10, Number(process.env.LAB_BROWSE_CONCURRENCY || 6)));
 const DWELL_MS = Number(process.env.LAB_BROWSE_DWELL_MS || 1500);
 const MAX_ELEMENTS = 45;
 export const TOOLS = ['scroll', 'click', 'open_product', 'add_to_cart', 'go_back', 'view_cart', 'leave'];

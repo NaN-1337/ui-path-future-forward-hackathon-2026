@@ -33,7 +33,7 @@ export const personaModel = (opts = {}) => opts.model || process.env.PERSONA_MOD
 export const browseSessions = (opts = {}) => Number(opts.browseSessions ?? process.env.BROWSE_SESSIONS ?? 12);
 const SUMMARY_MODEL = () => process.env.LAB_SUMMARY_MODEL || DEFAULT_MODEL;
 const SEED = process.env.LAB_SEED || 'lab-v1';
-const CONCURRENCY = Number(process.env.LAB_CONCURRENCY || 8);
+const CONCURRENCY = Number(process.env.LAB_CONCURRENCY || 16);
 /** Timing/counters of the last aa()/score() call in this process (not written to run files; used by tests). */
 export const lastStats = {};
 

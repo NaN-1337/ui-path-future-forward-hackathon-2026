@@ -146,10 +146,16 @@ test('lock rejects a live owner and reclaims a stale pid', () => {
   acquireLock(dir)(); assert.ok(!fs.existsSync(path.join(dir, 'runner.lock')));
 });
 
-test('build concurrency is bounded at two', async () => {
+test('all selected ideas build in parallel; BUILD_CONCURRENCY caps it', async () => {
   const dir = await ready({ slowBuild: 30 }, ['p1', 'p2', 'p4']);
   await advance(dir);
-  assert.deepEqual(readJson(dir, 'runner/test-builds.json'), { active: 0, max: 2 });
+  assert.deepEqual(readJson(dir, 'runner/test-builds.json'), { active: 0, max: 3 });
+  process.env.BUILD_CONCURRENCY = '2';
+  try {
+    const capped = await ready({ slowBuild: 30 }, ['p1', 'p2', 'p4']);
+    await advance(capped);
+    assert.deepEqual(readJson(capped, 'runner/test-builds.json'), { active: 0, max: 2 });
+  } finally { delete process.env.BUILD_CONCURRENCY; }
 });
 test('watch polls new approvals and SIGTERM releases its lock', async () => {
   const dir = setup();

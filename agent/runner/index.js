@@ -153,7 +153,9 @@ async function advanceLocked(runDir, opts) {
   }
   let next = 0;
   const worker = async () => { while (next < selected.length) await processPattern(selected[next++]); };
-  const workers = await Promise.allSettled([worker(), worker()]);
+  // Every selected idea builds and is scored at the same time (each build has its own private shop + browser).
+  const parallel = Math.max(1, Math.min(selected.length, Number(process.env.BUILD_CONCURRENCY || 6)));
+  const workers = await Promise.allSettled(Array.from({ length: parallel }, () => worker()));
   const failure = workers.find((r) => r.status === 'rejected');
   if (failure) throw failure.reason;
   const a3 = approvals().golive;
