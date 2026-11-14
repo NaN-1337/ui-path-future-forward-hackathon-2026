@@ -10,6 +10,7 @@
 - The design system extracted from the console is now in `design/DESIGN.md`, and the slides follow it with local fonts, square line icons and role colours.
 - The deck has its own slide engine (`slides/deck.js`, `slides/motion.css`). Moving between a white slide and a dark one plays a pixel wipe; slides on the same ground crossfade. Headline words rise in turn, the orange stop lands last, and the rest of the slide builds in reading order. Swipe, tap or use the arrow keys; `#n` opens slide n.
 - New slide 2C explains an A/B test with one documented shop test: Muc-Off's bicycle page, shown as large A and B screenshots, with +106% sales for B. The source and caveats are in `slides/shots/ab/SOURCES.md`.
+- The team name is set to Team 1337, and the hackathon line is gone from the title slides.
 - Dark slides now use navy `#0e2e44` instead of Deep Blue, which looked grey (Dark Blue was tried and was too light). One variable, `--ground`, sets it, and muted text, lines and slots follow it.
 
 ## Why
