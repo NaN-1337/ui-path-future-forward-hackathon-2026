@@ -223,6 +223,7 @@ async function main() {
     env: {
       ...process.env,
       CONSOLE_PORT: String(PORT),
+      CONSOLE_FEATURES: "vercel", // the e2e still covers the hidden Vercel screens
       RUNS_DIR: runsDir,
       CACHE_DIR: path.join(tmpRoot, 'cache'),
       CONSOLE_CACHE_DIR: path.join(tmpRoot, 'console-cache'),

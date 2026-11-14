@@ -5,7 +5,7 @@ const esc = (s) =>
 export const PRODUCT_NAME = 'Splitpath';
 
 export function renderShell({ shopUrl, publicShopUrl }) {
-  const config = JSON.stringify({ shopUrl, publicShopUrl, product: PRODUCT_NAME }).replace(/</g, '\\u003c');
+  const config = JSON.stringify({ shopUrl, publicShopUrl, product: PRODUCT_NAME, features: (process.env.CONSOLE_FEATURES || '').split(',').map((f) => f.trim()).filter(Boolean) }).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="en">
 <head>

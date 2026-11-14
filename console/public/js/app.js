@@ -1,3 +1,4 @@
+import { FEATURES } from './features.js';
 // Console client: one store, a router, polling and in-place rendering. No framework, no build step.
 import { morphInto, esc } from './dom.js';
 import { ICONS, statusIcon, duration, GATE_COPY } from './ui.js';
@@ -103,7 +104,7 @@ function parseRoute() {
   const q = new URLSearchParams(location.search);
   if (p === '/runs') return { name: 'runs' };
   if (p === '/new') return { name: 'new' };
-  if (p === '/connections') return { name: 'connections' };
+  if (p === '/connections') return FEATURES.vercel ? { name: 'connections' } : { name: 'shops' };
   if (p === '/history') {
     const shop = q.get('shop');
     return { name: 'history', shopId: shop && SHOP_ID.test(shop) ? shop : S.ui.historyShop || 'poteca' };

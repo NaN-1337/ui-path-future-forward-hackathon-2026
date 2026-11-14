@@ -1,3 +1,4 @@
+import { FEATURES } from '../features.js';
 // App chrome (sidebar, top bar) and the run page: header, pipeline, "your turn" banner, the selected stage view, activity rail.
 import { esc, attr } from '../dom.js';
 import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, ICONS, num, pixels, variantName, chip } from '../ui.js';
@@ -49,7 +50,7 @@ export function renderSidebar(S) {
       ${item('/new', 'New run', r.name === 'new', ICONS.plus)}
       ${item('/runs', 'Runs', r.name === 'runs', ICONS.activity)}
       ${item(`/history${S.ui.historyShop ? `?shop=${encodeURIComponent(S.ui.historyShop)}` : ''}`, 'History', r.name === 'history', ICONS.history)}
-      ${item('/connections', 'Connections', r.name === 'connections', ICONS.plug)}
+      ${FEATURES.vercel ? item('/connections', 'Connections', r.name === 'connections', ICONS.plug) : ''}
       ${item(`/how${run ? `?run=${encodeURIComponent(run.run_id)}` : ''}`, 'How it works', r.name === 'how', ICONS.file)}
     </nav>
     ${

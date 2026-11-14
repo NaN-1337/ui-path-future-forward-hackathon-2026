@@ -1,3 +1,4 @@
+import { FEATURES } from '../features.js';
 // Shops: the landing page. One row per shop (the shops on this server, then external sites), with what it already has,
 // its health, and where its latest run is: the pipeline as a mini stepper, "Needs you", live status, last winner.
 import { esc, attr } from '../dom.js';
@@ -123,7 +124,8 @@ export function renderShops(S) {
       <div class="block__head"><h2 class="h2" id="shops-ext">Other sites</h2><span class="muted">${esc(ANALYSIS_NOTE)}</span></div>
       ${d.external.length ? `<div class="shoplist">${d.external.map(shopRow).join('')}</div>` : ''}
       ${
-        !d.vercel?.connected
+        !FEATURES.vercel ? ''
+        : !d.vercel?.connected
           ? `<div class="card connect-hint"><span class="connect-hint__icon">${ICONS.plug}</span><p>Your shop lives on Vercel? <a class="link" href="/connections" data-nav>Connect Vercel</a> and its projects show up here.</p></div>`
           : d.vercel.error
             ? `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>Could not list your Vercel projects: ${esc(d.vercel.error)}</span></div>`

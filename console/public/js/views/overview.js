@@ -1,3 +1,4 @@
+import { FEATURES } from '../features.js';
 // "Start a run" (the onboarding card with the shop picker) and the runs table.
 import { esc, attr } from '../dom.js';
 import { statusPill, statusIcon, dateTime, host, money, headline, ICONS, pixels, GATE_COPY, chip, TYPE_NAMES } from '../ui.js';
@@ -56,6 +57,7 @@ function hasText(s) {
 }
 
 function vercelPicker(S) {
+  if (!FEATURES.vercel) return '';
   const c = S.connections?.vercel;
   if (!c?.connected) return `<p class="muted small picker-more">Your shop is on Vercel? <a class="link" href="/connections" data-nav>Connect Vercel</a> to pick it from your projects.</p>`;
   const v = S.vercel;
