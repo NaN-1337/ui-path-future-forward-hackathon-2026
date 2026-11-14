@@ -15,6 +15,7 @@
 - The deck is now in Romanian, with a friendly and slightly funny tone, and has 4 slides: the opener (SplitPath, the agentic A/B testing platform), what an A/B test is (Muc-Off), why it matters (slow, hard, expensive, the market size and what is missing), and the close, without the repo link. The 20 design options moved to `slides/options.html`. Sources for the figures are in `slides/SOURCES.md`.
 - On the A/B slide, the unchanged top of each page dims after the screenshots appear, so the part that changed (category menu in A, products in B) stays lit. The purple outline around B is gone.
 - Romanian letters now render in the deck's own fonts. The design-system font files hold basic Latin only, so ă, ș and ț fell back to a system font. `slides/fonts/` adds the Latin Extended part of Poppins and Inter (Fontsource, OFL licence), loaded through `unicode-range` in `slides/deck.css`. Two headlines were rebalanced because the real letters are wider.
+- Shorter headlines and plainer Romanian: "A sau B? Decid clienții.", "Merge, dar durează cât o renovare.", "Tu dai OK. Agenții fac restul." The descriptions say one thing each, in everyday words.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
