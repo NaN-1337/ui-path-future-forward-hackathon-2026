@@ -47,19 +47,20 @@ export const host = (url) => {
 };
 
 // ---------- names ----------
+// Log steps that are pipeline steps use the pipeline's names (Competitors, Captures, Patterns, Variants, Lab, Live test).
 export const STEP_NAMES = {
   start: 'Start',
-  discovery: 'Discover',
+  discovery: 'Competitors',
   research: 'Research',
   approval: 'Approval',
-  capture: 'Capture',
+  capture: 'Captures',
   patterns: 'Patterns',
-  build: 'Build',
+  build: 'Variants',
   lab: 'Lab',
   decide: 'Decide',
   revise: 'Revise',
   golive: 'Go live',
-  live: 'Live',
+  live: 'Live test',
   winner: 'Winner',
   done: 'Done',
   error: 'Error',

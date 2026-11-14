@@ -1,0 +1,33 @@
+/* components/fold.css | owner: design system. Collapsible cards: the "Details" toggle (.fold-btn, on top of .btn--quiet .btn--sm)
+   and the part it opens (.fold-body). Markup comes from js/fold.js (foldButton, foldBody). Rules: console/DESIGN.md. */
+.fold-btn {
+  flex: none;
+  min-height: var(--control-sm);
+  white-space: nowrap;
+}
+.fold-btn .ic {
+  width: 12px;
+  height: 12px;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.fold-btn[aria-expanded='true'] {
+  color: var(--ink);
+}
+.fold-btn[aria-expanded='true'] .ic {
+  transform: rotate(90deg);
+}
+/* The opened part settles in once when it opens (display none -> block restarts the animation); polling never repeats it. */
+.fold-body:not([hidden]) {
+  animation: fold-in var(--dur-fast) var(--ease-out);
+}
+@keyframes fold-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (max-width: 760px) {
+  .fold-btn {
+    min-height: 40px;
+  }
+}

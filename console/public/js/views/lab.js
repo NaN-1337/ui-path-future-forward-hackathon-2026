@@ -7,6 +7,7 @@ import { esc } from '../dom.js';
 import { statusIcon, chip, prob, money, DECISION_COPY, ICONS, PAGE_NAMES, modelName, confidenceLevel, dateTime } from '../ui.js';
 import { viewHead, shot, controlShot, variantShot, hasFile } from './stages.js';
 import { xp } from '../explain.js';
+import { foldButton, foldBody } from '../fold.js';
 
 const PICK = {
   variant: { cls: 'variant', label: 'New version' },
@@ -184,7 +185,8 @@ const flagList = (r, v, keys = v.flags) =>
 /** "Who judged this run": the run's shopper panel (lab/personas/pool.json), its groups and what it was built from. */
 function panelCard(run, S) {
   const p = S.personas?.[run.run_id];
-  const head = (meta) => `<div class="lab-panel__head"><h3 class="h3">Who judged this run${xp('shopper-panel')}</h3>${meta ? `<p class="lab-panel__meta">${meta}</p>` : ''}</div>`;
+  const key = `lab-panel:${run.run_id}`;
+  const head = (meta, fold = '') => `<div class="lab-panel__head"><h3 class="h3">Who judged this run${xp('shopper-panel')}</h3>${meta ? `<p class="lab-panel__meta">${meta}</p>` : ''}${fold}</div>`;
   if (!p || (p.loading && !p.segments?.length)) return `<div class="card lab-panel" data-key="lab-panel">${head('')}<div class="loader-row">${statusIcon('running', { size: 'sm' })}<span>Reading the shopper panel…</span></div></div>`;
   const segs = p.segments || [];
   const fallback = p.source !== 'run';
@@ -194,12 +196,14 @@ function panelCard(run, S) {
       ? `reused${p.reused_from?.generated_at ? ` from ${esc(dateTime(p.reused_from.generated_at))}` : ''}: same inputs, no new calls`
       : `generated${p.model ? ` by ${esc(modelName(p.model))}` : ''}${p.cost_usd ? ` for ${esc(money(p.cost_usd))}` : ''}`;
   const meta = `${p.count || p.personas?.length || 0} shoppers${p.shop_name || p.shop_id ? ` for <b>${esc(p.shop_name || p.shop_id)}</b>` : ''} in ${segs.length} ${segs.length === 1 ? 'group' : 'groups'} · ${made}`;
-  return `<div class="card lab-panel" data-key="lab-panel" data-panel-source="${esc(p.source || '')}" data-xp-host>
-    ${head(meta)}
-    ${segs.length ? `<ul class="lab-segs" aria-label="Shopper groups">${segs
+  // Folded: who and how many. Details: the groups and what the panel was built from.
+  const more = `${segs.length ? `<ul class="lab-segs" aria-label="Shopper groups">${segs
       .map((g) => `<li class="lab-seg" data-segment="${esc(g.id)}"><p class="lab-seg__name"><span>${esc(g.label)}</span>${g.personas ? `<span class="lab-seg__n">${g.personas} ${g.personas === 1 ? 'shopper' : 'shoppers'}</span>` : ''}</p>${g.description && g.description !== g.label ? `<p class="lab-seg__desc" title="${esc(g.description)}">${esc(g.description)}</p>` : ''}</li>`)
       .join('')}</ul>` : '<p class="muted small">No shopper groups recorded.</p>'}
-    ${p.inputs?.length ? `<details class="lab-panel__inputs"><summary>Built from ${p.inputs.length} ${p.inputs.length === 1 ? 'input' : 'inputs'}</summary><ul>${p.inputs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${p.inputs?.length ? `<div class="lab-panel__inputs"><p class="lab-kicker">Built from ${p.inputs.length} ${p.inputs.length === 1 ? 'input' : 'inputs'}</p><ul>${p.inputs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`;
+  return `<div class="card lab-panel" data-key="lab-panel" data-panel-source="${esc(p.source || '')}" data-xp-host>
+    ${head(meta, foldButton(key, { name: 'the shopper groups' }))}
+    ${foldBody(key, more, { cls: 'lab-panel__more' })}
   </div>`;
 }
 
@@ -224,53 +228,51 @@ function aaCard(run, S) {
   const p = aa.picks || {};
   const counts = p.neither === aa.persona_count ? `All ${aa.persona_count} saw no difference` : `${p.neither ?? 0} of ${total} saw no difference, ${p.control ?? 0} picked the original, ${p.variant ?? 0} the copy`;
   const flags = v.flags.filter((f) => f === 'low_relevance' || f === 'stale_panel' || f === 'families_disagree' || f === 'few_valid_votes');
-  return `<div class="card aa aa--calib${ok && !flags.length ? '' : ' aa--warn'}" data-key="lab-aa">
-    <div class="aa__text">
-      ${kicker}
-      <h3 class="h3">${statusIcon(ok ? 'done' : 'warn', { size: 'sm' })} ${title}${xp('aa')}</h3>
-      <p>We showed every shopper your current page twice. A fair panel sees no difference, so this tells you whether the lab leans one way. It is not a score for any variant.</p>
-      <p class="aa__result"><b>Result: ${esc(counts)}.</b> ${v.v3 ? `Confidence ${prob(c)} (0.50 = even split).` : 'Confidence not computed (scored before the lab measured it).'} ${ok ? 'The lab shows no lean.' : 'The lab leans one way, so read the variant results with caution.'}</p>
-      ${flagList(aa, v, flags)}
-    </div>
+  const key = `lab-aa:${run.run_id}`;
+  const more = `<p>We showed every shopper your current page twice. A fair panel sees no difference, so this tells you whether the lab leans one way. It is not a score for any variant.</p>
     <div class="aa__grid">
       <p class="lab-kicker">Same page vs same page · ${total} shoppers</p>
       ${grid(sortTiles(tiles(aa, votes, S.personas?.[run.run_id])), { interactive: false, names: AA_PICK, labels: false })}${legend(aa, AA_PICK)}
+    </div>`;
+  return `<div class="card aa aa--calib aa--fold${ok && !flags.length ? '' : ' aa--warn'}" data-key="lab-aa">
+    <div class="aa__text">
+      <div class="aa__top">${kicker}${foldButton(key, { name: 'the fairness check' })}</div>
+      <h3 class="h3">${statusIcon(ok ? 'done' : 'warn', { size: 'sm' })} ${title}${xp('aa')}</h3>
+      <p class="aa__result"><b>Result: ${esc(counts)}.</b> ${v.v3 ? `Confidence ${prob(c)} (0.50 = even split).` : 'Confidence not computed (scored before the lab measured it).'} ${ok ? 'The lab shows no lean.' : 'The lab leans one way, so read the variant results with caution.'}</p>
+      ${flagList(aa, v, flags)}
     </div>
+    ${foldBody(key, more, { cls: 'aa__more' })}
   </div>`;
 }
 
-function verdictBlock(r, v, { shown, earlier }) {
+function verdictBlock(r, v, { shown, earlier }, key) {
   const dc = DECISION_COPY[shown];
-  const p = r.picks || { variant: 0, control: 0, neither: 0 };
   const t = r.thresholds || { drop: 0.2, promote: 0.8 };
   const lvl = confidenceLevel(v.decisionInput);
   const conf = v.v3
-    ? `<p class="lab-conf">Confidence: <b>${lvl}</b> (${prob(v.decisionInput)})${xp('labconfidence')}${v.browsed ? ` <span class="muted small">votes ${prob(v.confidence)}, with browsing ${prob(v.decisionInput)}</span>` : ''}</p>${meter(v.decisionInput, t)}`
-    : `<p class="lab-conf">Confidence: <b>not computed</b>${xp('labconfidence')}</p><p class="muted small">Scored before the lab measured it. The old score counted every answer as an independent shopper, so it is not a real chance and is not shown.</p>`;
+    ? `<p class="lab-conf">Confidence: <b>${lvl}</b> (${prob(v.decisionInput)})${xp('labconfidence')}</p>`
+    : `<p class="lab-conf">Confidence: <b>not computed</b>${xp('labconfidence')}</p>`;
+  // Details: the confidence on its scale with the drop and promote lines, and what the score is made of.
+  const fams0 = (r.models || []).filter((m) => m.personas > 0).length;
+  const details = `${v.v3 ? `${meter(v.decisionInput, t)}${v.browsed ? `<p class="muted small">Votes alone ${prob(v.confidence)}; with the browsing sessions ${prob(v.decisionInput)}.</p>` : ''}` : '<p class="muted small">Scored before the lab measured confidence. The old score counted every answer as an independent shopper, so it is not a real chance and is not shown.</p>'}
+      <p class="muted small lab-meta">${r.persona_count} valid votes${fams0 > 1 ? ` from ${fams0} AI model families` : ` from one AI model (${esc(modelName(r.model))})`}${r.invalid_votes ? `, ${r.invalid_votes} invalid` : ''}${r.cost_usd != null ? ` · cost ${money(r.cost_usd)}` : ''}.</p>`;
   const budget = shown === 'ask' && r.decision === 'revise' ? ['The revise budget for this variant is used up, so you decide.'] : [];
   if (earlier) budget.push(`When this run was scored, the agent decided “${decisionLabel(earlier)}” with the old rules. Re-scored from the same votes with the current rules, the lab says “${decisionLabel(shown)}”.`);
   const why = [...budget, ...(v.reasons.length ? v.reasons : [`${dc?.words || ''} (Scored before lab v3: this decision used the old score alone.)`])];
-  const fams = (r.models || []).filter((m) => m.personas > 0).length;
   return `<div class="lab-verdict">
     <div class="lab-verdict__num">
       <span class="bignum">${fmtBig(v.effect)}<small>/10</small></span>
       <span class="bignum__label">average rating gain of the new version${xp('verdict')}</span>
       ${v.ratings ? `<p class="lab-ratings">Your shop <b>${fmtRating(v.ratings.control)}/10</b> · New version <b>${fmtRating(v.ratings.variant)}/10</b></p>` : ''}
-      <ul class="lab-facts">
-        <li><b>${p.variant ?? 0}</b> picked it</li>
-        <li><b>${p.control ?? 0}</b> preferred your shop</li>
-        <li><b>${p.neither ?? 0}</b> saw no difference${r.invalid_votes ? ` · <b>${r.invalid_votes}</b> invalid` : ''}</li>
-      </ul>
     </div>
     <div class="lab-verdict__words">
       ${conf}
       ${flagList(r, v)}${v.flags.length ? xp('labflags') : ''}
       <div class="lab-decision">
-        <div class="lab-decision__head">${dc ? chip(dc.label, dc.tone) : ''}<span>Lab decision</span></div>
+        <div class="lab-decision__head">${dc ? chip(dc.label, dc.tone) : ''}<span>Lab decision</span>${foldButton(key, { name: 'the confidence scale and the votes' })}</div>
         <ul class="lab-reasons">${why.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       </div>
-      <div class="callout callout--agent lab-seven">Synthetic shoppers predict the direction of real tests about 7 times in 10; the live test decides.</div>
-      <div class="muted small lab-meta">${r.persona_count} valid votes${fams > 1 ? ` from ${fams} AI model families` : ` from one AI model (${esc(modelName(r.model))})`}${r.cost_usd != null ? ` · cost ${money(r.cost_usd)}` : ''}.</div>
+      ${foldBody(key, details, { cls: 'lab-verdict__more' })}
     </div>
   </div>`;
 }
@@ -283,7 +285,7 @@ export function renderLab(run, S) {
     'Lab',
     `${n} synthetic shoppers, each with their own budget, needs and habits, compare a screenshot of your current shop with each variant and say where they would rather buy.`,
   );
-  const variantsHead = (count) => `<div class="lab-variants__head"><p class="lab-kicker">Variant results</p><h3 class="h3">${count} ${count === 1 ? 'variant' : 'variants'} tested against your current shop</h3><p class="muted small">Pick a variant tab to see its own shoppers, score and decision.</p></div>`;
+  const variantsHead = (count) => `<div class="lab-variants__head"><p class="lab-kicker">Variant results</p><h3 class="h3">${count} ${count === 1 ? 'variant' : 'variants'} tested against your current shop</h3></div>`;
   if (!ph.length) return `<section class="view view--lab">${head}${panelCard(run, S)}${aaCard(run, S)}<div class="lab-variants">${variantsHead(0)}<div class="card empty-card"><p class="muted">Variants show up here once they are built.</p></div></div></section>`;
 
   const sel = ui.labVariant && run.phases[ui.labVariant] ? ui.labVariant : (ph.find((p) => p.phase === 'voting') || ph.find((p) => run.lab.results[p.variant_id]) || ph[0]).variant_id;
@@ -320,8 +322,7 @@ export function renderLab(run, S) {
 
   const resultHead = `<div class="lab-result__head">
     <p class="lab-kicker">Variant result${roundsAll.length > 1 && r ? ` · round ${r.revision + 1} of ${roundsAll.length}` : ''}</p>
-    <h3 class="h2">${esc(p.title)} · ${esc(pageWord(page))} page</h3>
-    <p class="muted small">Your current ${esc(pageWord(page))} page compared with this variant, desktop screenshots.</p>
+    <h3 class="h2">${esc(p.title)}</h3>
   </div>`;
 
   let body;
@@ -346,7 +347,7 @@ export function renderLab(run, S) {
           ${personaCard(selTile)}
         </div>
       </div>
-      ${verdictBlock(r, v, decision)}
+      ${verdictBlock(r, v, decision, `lab-verdict:${run.run_id}:${sel}:${r.revision}`)}
     </div>
     <div class="card">
       <div class="card__head"><h3 class="h3">What shoppers saw</h3><span class="muted">${esc(PAGE_NAMES[page] || page)} page, desktop</span></div>

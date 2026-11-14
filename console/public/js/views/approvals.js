@@ -3,6 +3,7 @@ import { esc, attr } from '../dom.js';
 import { GATE_COPY, statusIcon, chip, host, DECISION_COPY, ICONS, headline, labScoreHtml } from '../ui.js';
 import { patternRow, siteKindChip, evidenceList, abroadChip, leftOutList, slotKeys, slotLabel, scoreLine, preselectedIds } from './stages.js';
 import { xp } from '../explain.js';
+import { foldButton, foldBody } from '../fold.js';
 import { HELP } from './run.js';
 import { armCards, resultsNote, liveArms, noiseNote } from './live.js';
 import { evenSplit, isValidSplit, splitSentence } from '../split.js';
@@ -43,16 +44,20 @@ function competitorsBody(run, form, ui = {}) {
   <div class="pick-list">${sites
     .map((s) => {
       const on = form.items.includes(s.id);
-      return `<label class="pick-card${on ? ' is-checked' : ''}" data-key="${esc(s.id)}">
-        <input type="checkbox" name="items" value="${esc(s.id)}" data-gate-item="competitors"${attr('checked', on)}>
-        <span class="pick-mark" aria-hidden="true"></span>
-        <span class="pick-card__body">
-          <span class="pick-card__title"><b>${esc(s.name)}</b><span class="muted">${esc(host(s.url))}</span>${s.kind !== 'competitor' ? siteKindChip(s) : ''}${abroadChip(s)}${typeof s.score === 'number' && s.kind !== 'inspiration' ? `<span class="muted small">${Math.round(s.score * 100)}% match</span>${s.id === firstScored ? xp('match-score') : ''}` : ''}</span>
-          <span class="pick-card__text">${s.kind === 'inspiration' ? '<b>Why:</b> ' : ''}${esc(s.reason)}</span>
-          ${s.kind !== 'inspiration' ? scoreLine(run, s, { tag: 'span' }) : ''}
-          ${s.kind === 'inspiration' ? evidenceList(s, { open: false }) : ''}
-        </span>
-      </label>`;
+      // The tick, name, match and reason are the label; the match spelled out (or an inspiration shop's evidence) is under Details.
+      const more = s.kind !== 'inspiration' ? scoreLine(run, s) : evidenceList(s);
+      const key = `site:${run.run_id}:${s.id}`;
+      return `<div class="pick-card${on ? ' is-checked' : ''}" data-key="${esc(s.id)}">
+        <label class="pick-card__pick">
+          <input type="checkbox" name="items" value="${esc(s.id)}" data-gate-item="competitors"${attr('checked', on)}>
+          <span class="pick-mark" aria-hidden="true"></span>
+          <span class="pick-card__body">
+            <span class="pick-card__title"><b>${esc(s.name)}</b><span class="muted">${esc(host(s.url))}</span>${s.kind !== 'competitor' ? siteKindChip(s) : ''}${abroadChip(s)}${typeof s.score === 'number' && s.kind !== 'inspiration' ? `<span class="muted small">${Math.round(s.score * 100)}% match</span>${s.id === firstScored ? xp('match-score') : ''}` : ''}</span>
+            <span class="pick-card__text">${s.kind === 'inspiration' ? '<b>Why:</b> ' : ''}${esc(s.reason)}</span>
+          </span>
+        </label>
+        ${more ? `${foldButton(key, { name: s.name, where: 'gate' })}${foldBody(key, more, { where: 'gate', cls: 'pick-card__more' })}` : ''}
+      </div>`;
     })
     .join('')}</div>
   ${leftOutList(run, { canAdd: true, addingBack: ui.addingBack, open: Boolean(ui.leftOutOpen) })}`;
@@ -65,7 +70,7 @@ function patternsBody(run, form) {
   const pre = new Set(preselectedIds(run));
   return `<p class="panel__lede">${xp('gate-patterns')}Each idea you pick becomes one variant of your shop. The agent builds it, checks it and lets shoppers compare it with your current shop. Ideas that need facts you don’t have, like real reviews, can’t be picked: we won’t invent them.</p>
   <p class="panel__pre muted small" data-xp-host>${ICONS.agent}<span>Pre-selected: the top ${pre.size} ideas by score that can be built. Change any tick.</span>${xp('preselected')}</p>
-  <div class="patterns patterns--pick" data-gallery="patterns-pick">${shown.map((p, i) => patternRow(run, p, { selectable: true, checked: form.items.includes(p.id), compact: true, preselected: pre.has(p.id), explain: i === 0 })).join('')}</div>
+  <div class="patterns patterns--pick" data-gallery="patterns-pick">${shown.map((p, i) => patternRow(run, p, { selectable: true, checked: form.items.includes(p.id), preselected: pre.has(p.id), explain: i === 0, where: 'gate' })).join('')}</div>
   ${pats.length > 8 ? `<button type="button" class="btn btn--ghost block-btn" data-action="gate-show-all">${form.showAll ? 'Show top 8' : `Show all ${pats.length} ideas`}</button>` : ''}
   <p class="panel__count${n > 4 ? ' is-warn' : ''}" data-count>${n} picked. ${n > 4 ? 'More than 4 takes longer and costs more.' : n < 3 ? 'We suggest 3–4.' : 'Good choice.'}</p>`;
 }

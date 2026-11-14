@@ -40,6 +40,24 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.site__end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.site__more:not([hidden]) {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}
+.site__more .stg-score,
+.site__more .site__ev {
+  margin-top: 0;
+}
+.site__more .site__ev {
+  padding-top: 0;
+  border-top: 0;
+}
 .site__cap {
   display: flex;
   gap: 8px;
@@ -116,18 +134,57 @@ tr.is-blocked th {
 .patterns {
   padding: 0;
 }
+/* One idea: rank | essentials | first evidence crop + Details. Details opens a full-width row underneath (.pattern__more). */
 .pattern {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  gap: 16px;
-  padding: 18px 20px;
+  grid-template-columns: 36px minmax(0, 1fr) 180px;
+  grid-template-areas: 'rank main side' '. more more';
+  column-gap: 16px;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--line-soft);
 }
 .pattern:last-child {
   border-bottom: 0;
 }
+.pattern > .pick {
+  grid-area: pick;
+}
+.pattern__rank {
+  grid-area: rank;
+}
+.pattern__main {
+  grid-area: main;
+  min-width: 0;
+}
+.pattern__side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.pattern__side .shot {
+  width: 100%;
+}
+.pattern__more {
+  grid-area: more;
+  min-width: 0;
+}
+.pattern__more:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-soft);
+}
+.pattern__more > * {
+  margin: 0;
+}
 .patterns--pick .pattern {
-  grid-template-columns: 28px 30px minmax(0, 1fr);
+  grid-template-columns: 28px 30px minmax(0, 1fr) 150px;
+  grid-template-areas: 'pick rank main side' '. . more more';
   padding: 14px 0;
 }
 .patterns--pick .pattern__ev {
@@ -139,7 +196,9 @@ tr.is-blocked th {
 .patterns--pick .pattern.is-checked {
   box-shadow: inset 3px 0 0 var(--deep-blue);
 }
-.pattern.is-blocked .pattern__main > :not(.pattern__facts) {
+.pattern.is-blocked .pattern__rank,
+.pattern.is-blocked .pattern__title,
+.pattern.is-blocked .pattern__side .shot {
   opacity: 0.7;
 }
 .pattern__rank {
@@ -159,6 +218,31 @@ tr.is-blocked th {
 .pattern__title .h4 {
   margin-right: 4px;
 }
+/* The essentials under the title: how common, the score, pre-selected or blocked. */
+.pattern__sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-6);
+  margin-top: var(--space-3);
+}
+.pattern__sum .fold-btn {
+  margin-left: auto;
+}
+.pattern__score b {
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+.pattern__needs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
 .pattern__desc {
   margin: 6px 0 0;
   font-size: var(--text-md);
@@ -176,12 +260,6 @@ tr.is-blocked th {
 .pattern__facts .si {
   margin-top: 3px;
 }
-.pattern__metrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-top: 10px;
-}
 .metric {
   display: flex;
   flex-direction: column;
@@ -196,7 +274,6 @@ tr.is-blocked th {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 220px));
   gap: 10px;
-  margin-top: 12px;
 }
 .pick {
   position: relative;
@@ -226,6 +303,7 @@ tr.is-blocked th {
 }
 .pick:has(input:checked)::before,
 .is-checked > .pick-mark,
+.pick-card.is-checked .pick-mark,
 .is-checked .golive-row__pick .pick-mark,
 .pattern.is-checked .pick::before {
   background-color: var(--deep-blue);
@@ -239,7 +317,7 @@ tr.is-blocked th {
   background: repeating-linear-gradient(45deg, var(--bright-white) 0 3px, var(--line-soft) 3px 5px);
 }
 .pick:focus-within::before,
-.pick-card:focus-within .pick-mark,
+.pick-card__pick:focus-within .pick-mark,
 .golive-row__pick:focus-within .pick-mark,
 .arm--pick:focus-within .pick-mark {
   outline: 2px solid var(--deep-blue);
@@ -314,6 +392,20 @@ tr.is-blocked th {
   gap: 6px 10px;
   margin-bottom: 6px;
 }
+.attempt__head .fold-btn {
+  margin-left: auto;
+}
+.attempt__sum {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ok-ink);
+}
+.attempt__sum.is-failed {
+  color: var(--fail-ink);
+}
+.attempt__more:not([hidden]) {
+  padding-top: var(--space-1);
+}
 .attempt__said {
   margin: 8px 0 0;
   font-size: var(--text-sm);
@@ -371,13 +463,26 @@ tr.is-blocked th {
 @media (max-width: 760px) {
   .pattern {
     grid-template-columns: 28px minmax(0, 1fr);
-  }
-  .pattern__ev,
-  .patterns--pick .pattern__ev {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: 'rank main' '. side' '. more';
+    padding: 14px 16px;
   }
   .patterns--pick .pattern {
     grid-template-columns: 28px 26px minmax(0, 1fr);
+    grid-template-areas: 'pick rank main' '. . side' '. . more';
+  }
+  .pattern__side {
+    align-items: flex-start;
+    margin-top: var(--space-3);
+  }
+  .pattern__side:empty {
+    display: none;
+  }
+  .pattern__side .shot {
+    width: 160px;
+  }
+  .pattern__ev,
+  .patterns--pick .pattern__ev {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 /* ---------- variant detail: tabs and code ---------- */
@@ -594,9 +699,6 @@ tr.is-blocked th {
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--line);
 }
 .stg-score--pattern .stg-sum {
   margin: 0;
@@ -616,6 +718,7 @@ tr.is-blocked th {
 }
 .pick-card .stg-score {
   display: block;
+  margin: 0;
 }
 
 /* ---------- Variants table: the lab score cell ---------- */

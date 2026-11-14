@@ -1,5 +1,5 @@
 /* pages/live.css | owner: page: Live test (js/views/live.js.)
-   Classes owned here: .live-top, .live-summary, .live-updated, .qr-card, .arms, .arm, .ci, .tag, .noise, .panel, .ev.
+   Classes owned here: .live-top, .live-summary, .live-updated, .qr-card, .arms, .arm (+ __foot, __more, __note, __pickarea: folded live cards), .ci, .tag, .noise, .panel, .ev.
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 /* ---------- live ---------- */
 .live-top {
@@ -30,20 +30,6 @@
   font-size: var(--text-xl);
   letter-spacing: -0.04em;
 }
-.live-summary__cta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-soft);
-}
-.live-summary__cta p {
-  margin: 0;
-  font-weight: 700;
-}
 .live-updated {
   display: flex;
   align-items: center;
@@ -72,9 +58,11 @@
   width: max-content;
   margin-top: 4px;
 }
+/* Each card keeps its own height, so opening one card's Details never moves or stretches the others. */
 .arms {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  align-items: start;
   gap: 16px;
 }
 .arm {
@@ -103,6 +91,13 @@
   position: absolute;
   left: 16px;
   top: 20px;
+}
+/* Winner panel: the top of the card is the radio's label; the visitors line and Details sit outside it. */
+.arm__pickarea {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
 }
 .arm--pick.is-checked {
   border-color: var(--deep-blue);
@@ -165,13 +160,6 @@
 .arm--control .ci__dot {
   background: var(--deep-blue);
 }
-.ci__ticks {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 3px;
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
-}
 .arm__stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -202,13 +190,35 @@
 .arm__head {
   flex-wrap: wrap;
 }
-.arm__rate .bignum__sub {
-  font-size: var(--text-sm);
-  color: var(--ink-muted);
-}
 .arm__range {
   margin: -4px 0 0;
   font-size: var(--text-sm);
+}
+.arm__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}
+.arm__visitors {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.arm__visitors b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.arm__more:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.arm__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 .arm__range b {
   font-variant-numeric: tabular-nums;
@@ -220,15 +230,6 @@
   border-color: var(--warn-mark);
   background: var(--warn-tint);
   color: var(--warn-ink);
-}
-.arms__key {
-  margin: 12px 0 0;
-  max-width: 100ch;
-  font-size: var(--text-sm);
-  color: var(--ink-muted);
-}
-.arms__key b {
-  color: var(--ink);
 }
 .noise {
   margin: 12px 0 0;

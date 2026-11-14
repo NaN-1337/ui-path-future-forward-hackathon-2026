@@ -100,13 +100,15 @@ export const TOPICS = {
     label: 'the pipeline',
     card: () => ({
       title: 'The pipeline',
-      what: 'The seven steps the agent works through for this run, left to right. Click a step to see what it produced.',
+      what: 'The seven steps the agent works through for this run, left to right, and the way to move between them: each step opens the page with the same name. The underlined step is the one on screen.',
       how: [['Runner', 'agent/runner decides the next step from the files the last step wrote']],
       read: [
+        'Competitors → Captures → Patterns → Variants → Lab → Live test → Winner. Winner opens the Live test page, where you pick it.',
         'Grey square: not started. Moving pixels: working on it. Green tick: done. Red cross: failed.',
         'Orange “!”: waiting for one of your four approvals. Nothing moves until you answer.',
-        'The small line under each step counts what it made so far, like “3 of 5 shops” or “2/3 built”.',
-        'Build and Lab loop: a failed check means a retry, a split vote means a revise round.',
+        'The small line under each step counts what it made so far, like “3/5 shops” or “2/3 built”.',
+        'Variants and Lab loop: a failed check means a retry, a split vote means a revise round.',
+        'Research (lucky runs) and the Activity log are not steps: they sit in the run header.',
       ],
       files: ['log.jsonl', 'approvals.json', 'brief.json'],
     }),
@@ -119,12 +121,12 @@ export const TOPICS = {
       const m = runModels(run);
       return {
         title: 'Run numbers',
-        what: 'Three numbers that tell you how big this run is: how long it has taken, what the AI calls cost, and how many synthetic shoppers vote in the lab.',
+        what: 'Which run this is and how big it is so far: when it started, how long it has taken and what the AI calls cost. How many shoppers vote is on the Lab page.',
         how: [['OpenRouter', 'every model call goes through it and reports its price']],
         read: [
           `Elapsed: time since the run started (${dateTime(run.startedAt)}). It stops when the run ends.`,
           `LLM spend ${money(c.total)}: finding shops ${money(c.discovery)}, patterns ${money(c.patterns)}, building ${money(c.build)}, lab ${money(c.lab)}. Answers are cached, so asking the same question again costs nothing.`,
-          `Shoppers: ${n} synthetic shoppers, each one ${named(m.lab, DEFAULT_MODELS.lab)} call per comparison. 20 is quick and cheap; 100 is for the final run.`,
+          `Run: the folder under runs/ that holds every file of this run. This run asked for ${n} lab shoppers, each one ${named(m.lab, DEFAULT_MODELS.lab)} call per comparison.`,
         ],
         files: filesThat(run, ['brief.json', 'log.jsonl', /^variants\/[^/]+\.json$/, /^lab\/v-[^/]+\.json$/]),
       };
@@ -156,6 +158,7 @@ export const TOPICS = {
         'Orange row: it is waiting for you right now.',
         'Amber: a warning, like a blocked site or a check that failed and will be retried. Red: an error that stopped a step.',
         'Details shows the exact input and data behind each line.',
+        'Activity log, in the run header, has the full list with filters and the run’s files.',
       ],
       files: filesThat(run, ['log.jsonl', 'approvals.json']),
     }),
@@ -170,11 +173,11 @@ export const TOPICS = {
         title: 'Competitor shops',
         what: `Shops that sell what you sell, to the same kind of customer. The agent kept the ${sites.length || 'few'} closest and wrote down why each one fits.`,
         how: [
-          ['Discover', `Exa web search (${k.searches} ${k.searches === 1 ? 'search' : 'searches'}) and Exa find-similar on the shops you named (${k.similar})`],
+          ['Competitors', `Exa web search (${k.searches} ${k.searches === 1 ? 'search' : 'searches'}) and Exa find-similar on the shops you named (${k.similar})`],
           ['Judge', `${named(m.judge, DEFAULT_MODELS.judge)} scores each candidate on shop type, category and language`],
         ],
         read: [
-          'Match %: what it sells vs your catalog, its price level, shop type and size, plus how often and how high searches found it. The line under each shop spells it out.',
+          'Match %: what it sells vs your catalog, its price level, shop type and size, plus how often and how high searches found it. Details on each shop spells it out.',
           'Abroad: a shop in your niche from another country, scored in its own pool on what it sells, never on language or domain.',
           `Up to ${run.brief?.options?.max_competitors || 5} competitors; shops you named are always in. Reference only: a big retailer kept for ideas, on top of the limit.`,
           'You pick which shops the agent learns from. That is approval 1 of 4.',
@@ -188,7 +191,7 @@ export const TOPICS = {
     card: (run) => ({
       title: 'Filtered out',
       what: 'Sites the agent looked at and set aside, with the reason. It keeps the list so you can check it did not throw away a real competitor.',
-      how: [['Discover', 'rules first, then the judge model']],
+      how: [['Competitors', 'rules first, then the judge model']],
       read: [
         'Filtered: dropped by a rule before scoring, for example a foreign domain or a job board.',
         'Rejected: the judge said it is not a shop like yours.',
@@ -203,7 +206,7 @@ export const TOPICS = {
     card: (run) => ({
       title: 'How the agent searched',
       what: 'The exact searches the agent ran, and how many results each returned.',
-      how: [['Discover', 'Exa: search by meaning, not just keywords']],
+      how: [['Competitors', 'Exa: search by meaning, not just keywords']],
       read: ['Search: a query built from your category and country.', 'Similar to: “find sites like this one”, run on each competitor you named.'],
       files: filesThat(run, ['log.jsonl']),
     }),
@@ -219,7 +222,7 @@ export const TOPICS = {
         title: 'Captures',
         what: `Full-page screenshots of the same pages on your shop and on each competitor you approved: ${captureText(run)}. Click one to browse them all.`,
         how: [
-          ['Capture', `Firecrawl (up to 30 s per page), with a local headless browser as the fallback (up to 25 s)${methods ? `. This run: ${methods} pages` : ''}`],
+          ['Captures', `Firecrawl (up to 30 s per page), with a local headless browser as the fallback (up to 25 s)${methods ? `. This run: ${methods} pages` : ''}`],
           ['Pace', 'all shops are captured at the same time; the pages of one shop go one after another, a little over a second apart, so no site is hammered'],
         ],
         read: [
@@ -242,7 +245,12 @@ export const TOPICS = {
         title: 'Patterns',
         what: 'Things competitors show shoppers that your shop doesn’t, like a delivery banner or benefit icons. Each comes with crops of where the agent saw it.',
         how: [['Patterns', `${named(m.vision, DEFAULT_MODELS.vision)} looks at every screenshot and marks patterns from a fixed list, then compares with an audit of your own pages`]],
-        read: ['Rank 1 is the best bet: common, visible and easy to build. The line under each idea shows how its score adds up.', 'Evidence crops are cut from the competitor screenshots, so you can check the agent is not imagining it.', '“Seen before” means an earlier run on this shop tried the idea; that result moves it up or down.'],
+        read: [
+          'Rank 1 is the best bet: common, visible and easy to build. Each card shows how common it is, its score and one evidence crop.',
+          'Details opens the rest: what the idea is, the other evidence crops, how the score adds up, and what earlier runs or research say about it.',
+          'Evidence crops are cut from the competitor screenshots, so you can check the agent is not imagining it.',
+          '“Seen before” (under Details) means an earlier run on this shop tried the idea; that result moves it up or down.',
+        ],
         files: filesThat(run, ['patterns.json', /^patterns\/evidence\/.+\.png$/]),
       };
     },
@@ -255,8 +263,8 @@ export const TOPICS = {
       how: [['Patterns', 'scores each gap; the runner sorts by score']],
       read: [
         'How common: the share of captured competitors that have it (a shop abroad counts half). 100% means every one does.',
-        'Visibility: where it sits. “Above the fold” is seen by every visitor without scrolling, and scores highest.',
-        'Build effort: how hard it is for the builder. Easy ideas are cheaper, fail less and score higher.',
+        'Score: the number the ranking sorts by. Details shows how it adds up, including where the idea sits on the page (visible) and how hard it is to build (cheap to build).',
+        'Pre-selected: one of the top 3 ideas you can build, ticked for you in the approval.',
         'Needs facts: it would need numbers your shop hasn’t given us, like real reviews or stock counts. We never invent them, so it can’t be picked until facts.json has them.',
       ],
       files: filesThat(run, ['patterns.json']),
@@ -273,7 +281,7 @@ export const TOPICS = {
         title: 'Variants and their checks',
         what: 'Each idea you picked, built into your shop as a separate version behind a feature flag. Your current shop stays untouched.',
         how: [
-          ['Build', `OpenCode coding agent on ${m.build[0] ? modelName(m.build[0]) : named(null, DEFAULT_MODELS.build)}`],
+          ['Variants', `OpenCode coding agent on ${m.build[0] ? modelName(m.build[0]) : named(null, DEFAULT_MODELS.build)}`],
           ['Checks', 'Playwright opens the variant in headless Chrome and tests it'],
         ],
         read: [
@@ -297,10 +305,10 @@ export const TOPICS = {
       return {
         title: 'Retries and model escalation',
         what: 'Every build attempt for this variant in this round, with the checks it passed or failed. This is the agent deciding its next step from a result.',
-        how: [['Build', `starts on ${modelName(DEFAULT_MODELS.build)}; after a failure it retries with the error, and moves up to ${modelName(m.build[1] || DEFAULT_MODELS.escalate)} when the cheap model keeps failing`]],
+        how: [['Variants', `starts on ${modelName(DEFAULT_MODELS.build)}; after a failure it retries with the error, and moves up to ${modelName(m.build[1] || DEFAULT_MODELS.escalate)} when the cheap model keeps failing`]],
         read: [
-          'A teal model tag on an attempt marks an escalation: the agent chose to pay for a stronger model.',
-          '“Builder said” is the coding agent’s own summary of what it changed.',
+          'Each row: the attempt, when it started, the model (teal when the agent escalated to a stronger one), its cost and which checks failed.',
+          'Details shows every check with its message, the escalation decision and “Builder said”: the coding agent’s own summary of what it changed.',
           `Across this run: ${k.attempts} ${k.attempts === 1 ? 'attempt' : 'attempts'}, ${k.retries} ${k.retries === 1 ? 'retry' : 'retries'}, ${k.escalations} ${k.escalations === 1 ? 'escalation' : 'escalations'}.`,
         ],
         files: filesThat(run, [vid && `variants/${vid}.json`, vid && new RegExp(`^variants/logs/${vid}-.*\\.prompt\\.md$`)]),
@@ -328,7 +336,7 @@ export const TOPICS = {
       return {
         title: 'Code and GitHub',
         what: 'The real files the builder wrote for this variant. The shop reads them from its variants folder and drops them into fixed slots on the page.',
-        how: [['Build', 'OpenCode writes the folder'], ['Publish', `each verified build is pushed to GitHub, branch ${run.where?.branch || `variants/${run.run_id}`}`]],
+        how: [['Variants', 'OpenCode writes the folder'], ['Publish', `each verified build is pushed to GitHub, branch ${run.where?.branch || `variants/${run.run_id}`}`]],
         read: [
           'variant.json says which slot each snippet goes into.',
           'Every CSS rule starts with html[data-variant=…], so it can’t leak into your current shop.',
@@ -358,6 +366,7 @@ export const TOPICS = {
             : 'It runs once, right after you pick the ideas.',
           'Confidence near 0.50 = no built-in lean. Every shopper saying “no difference” is the best possible result.',
           'A warning here is about the panel, not a variant: it applies to every variant these shoppers score.',
+          'Details shows one square per shopper: what each one answered for the two identical pages.',
         ],
         files: filesThat(run, ['lab/aa.json', /^lab\/votes\/aa.*\.jsonl$/, 'lab/personas/pool.json']),
       };
@@ -396,6 +405,7 @@ export const TOPICS = {
           `Promote needs all four: confidence ${t.promote.toFixed(2)} or more, an effect of +${t.min_effect} or more, more shoppers picking it than your shop, and at least 25% picking it.`,
           `Drop: confidence ${t.drop.toFixed(2)} or less, or an effect of −0.5 or worse with more shoppers picking your shop.`,
           'Anything else: revise once with the shoppers’ objections, then it is your call.',
+          'Details under the decision shows the confidence on its scale (the drop and promote lines) and how many valid votes from which AI models went in.',
           'Both pages rated 2.5/10 or less: neither is relevant to these shoppers, so the lab asks you instead of deciding.',
           'Synthetic shoppers predict the direction of real tests about 7 times in 10. The live test with real visitors decides.',
         ],
@@ -456,6 +466,7 @@ export const TOPICS = {
           ? [['Lab', p.reused ? `reused the stored panel${p.reused_from?.file ? ` (${p.reused_from.file})` : ''}: same inputs, so no new calls` : `generated by ${p.model ? modelName(p.model) : 'a model'} from the inputs listed${p.cost_usd != null ? `, for ${money(p.cost_usd)}` : ''}`]]
           : [['Lab', 'one fixed pool for every shop (older runs)']],
         read: [
+          'The line says how many shoppers, for which shop, in how many groups, and how the panel was made. Details lists the groups and the inputs.',
           'Each group is a kind of customer your shop sees; every shopper belongs to one. The count shows how many shoppers each group has.',
           'Inputs: what the panel was built from. When they change (a new catalog, a new brief), the next run builds a new panel.',
           'The same panel judges the fairness check and every variant in this run.',
@@ -504,7 +515,7 @@ export const TOPICS = {
       const nf = noiseFloor(S.results?.arms);
       return {
         title: 'Live cards',
-        what: 'One card per version in the live test, counted from real visitors.',
+        what: 'One card per version in the live test, counted from real visitors. Each shows the add-to-cart rate, its likely range and the visitors; Details adds page views, add-to-cart count, traffic share and the difference from your shop.',
         how: [['Shop', `GET /api/results reads ${run.where?.eventsDb || 'the events database'}`], ['Console', 'asks again every few seconds']],
         read: [
           'Visitors: people who saw this version, each counted once.',
@@ -571,7 +582,7 @@ export const TOPICS = {
     card: () => ({
       title: 'I’m feeling lucky',
       what: 'Starts the same run, but also learns from top-performing shops outside your niche and from published conversion research.',
-      how: [['Discover', 'adds up to 3 “inspiration” shops, chosen on evidence that they convert well, and writes research.json'], ['Patterns', 'ideas new to your niche or backed by research rank higher']],
+      how: [['Competitors', 'adds up to 3 “inspiration” shops, chosen on evidence that they convert well, and writes research.json'], ['Patterns', 'ideas new to your niche or backed by research rank higher']],
       read: ['You still approve every inspiration shop, like any competitor.', 'Each idea shows where it came from: your niche, new for your niche, or research.'],
       files: ['brief.json'],
     }),
@@ -582,7 +593,7 @@ export const TOPICS = {
     card: () => ({
       title: 'About your shop',
       what: 'What the agent needs to find the right competitors: what you sell, where, at what price level, and shops you already know.',
-      how: [['Discover', 'builds its searches from these and grades every candidate against them']],
+      how: [['Competitors', 'builds its searches from these and grades every candidate against them']],
       read: ['Picking a shop above fills these in. Change anything.', 'Competitors you know are always on the list, and the agent looks for shops like them.', 'Run name: the folder under runs/. Made from the shop’s name if you leave it empty.'],
       files: ['brief.json'],
     }),
@@ -685,7 +696,7 @@ export const TOPICS = {
     noRun: true,
     card: (run) => ({
       title: 'How it works',
-      what: 'The whole loop on one page. Pick a run in the top bar and every step shows that run’s real numbers, models and costs.',
+      what: 'The whole loop on one page. Pick a run in the box at the top and every step shows that run’s real numbers, models and costs.',
       how: [['Console', 'reads the picked run’s files: the same ones every step writes']],
       read: ['Teal: the agent works. Purple: testing with shoppers. Black: you decide.', 'The four person marks are your approvals. Nothing moves past one without you.'],
       source: run ? `runs/${run.run_id}/` : 'the run you pick',
@@ -717,6 +728,35 @@ export const TOPICS = {
       files: ['brief.json'],
     }),
   },
+  'runs-nav': {
+    label: 'runs in the sidebar',
+    noRun: true,
+    card: () => ({
+      title: 'Runs',
+      what: 'Every run, grouped by shop, so you can jump between them. It folds away with the Runs item; when folded, the orange number counts the runs waiting for you.',
+      how: [['Console', 'reads each run folder (brief.json, log.jsonl, approvals.json) every 3 seconds']],
+      read: [
+        'Orange “!”: the run waits for one of your approvals; the line says which (pick shops, pick ideas, approve go-live, pick winner).',
+        'Moving pixels: the agent is working on the step named after “Running”. Green tick: done. Red cross: failed, open it to resume.',
+        'Order: what needs you first, then running, then finished; newest first. The highlighted run is the one on screen.',
+        'View all runs opens the full list with costs and actions.',
+      ],
+      source: 'runs/<run>/ on the server',
+    }),
+  },
+  'run-views': {
+    label: 'research and the activity log',
+    card: (run) => ({
+      title: 'Research and the Activity log',
+      what: 'Two views of this run that are not steps of the pipeline, so they are not in it.',
+      how: [['Console', 'opens them like a step; the pipeline takes you back']],
+      read: [
+        run?.research ? 'Research: the published studies “I’m feeling lucky” read, and which ideas they back.' : 'Research: only in “I’m feeling lucky” runs, so it is not shown for this one.',
+        'Activity log: every decision the agent logged and every file this run wrote, with filters.',
+      ],
+      files: filesThat(run, ['log.jsonl', run?.research ? 'research.json' : null].filter(Boolean)),
+    }),
+  },
   'latest-runs': {
     label: 'your latest runs',
     noRun: true,
@@ -724,7 +764,7 @@ export const TOPICS = {
       title: 'Your latest runs',
       what: 'The six most recent runs: which shop, when it started, where it is now and what it needs from you.',
       how: [['Console', 'reads runs/<run>/ for each run (log.jsonl, approvals.json)']],
-      read: ['Review: the run waits for one of your four approvals.', 'Resume: the run stopped (failed or paused); it picks up where it left off.', 'All runs are under Runs in the sidebar.'],
+      read: ['Review: the run waits for one of your four approvals.', 'Resume: the run stopped (failed or paused); it picks up where it left off.', 'Every run is also under Runs, the last item in the sidebar.'],
       files: ['log.jsonl'],
     }),
   },
@@ -735,7 +775,7 @@ export const TOPICS = {
       title: 'Competitors to propose',
       what: 'How many competitor shops the agent puts on the list for you to approve, from 1 to 10. More shops give more evidence for each idea but take longer to capture and cost more to read.',
       how: [
-        ['Discover', 'Exa search + a judge model score every candidate; the list is filled best first'],
+        ['Competitors', 'Exa search + a judge model score every candidate; the list is filled best first'],
         ['Rules', 'Shops you named are always in. One big marketplace may be added on top, as a reference only'],
       ],
       read: ['5 is a good default. Use 3 for a quick look, 7–10 when your niche is crowded.', 'Every candidate that does not make the list is still shown, with why, under “Left out by the agent”. You can add one back.'],
@@ -749,7 +789,7 @@ export const TOPICS = {
       title: 'Shops from other countries',
       what: 'Lets the agent also propose shops in your niche from other countries and languages. They often show ideas your local rivals do not have yet.',
       how: [
-        ['Discover', 'two extra searches beyond your country, and “find similar” without a country filter'],
+        ['Competitors', 'two extra searches beyond your country, and “find similar” without a country filter'],
         ['Score', 'foreign shops are ranked in their own pool, on what they sell and how often searches found them: never marked down for language or domain'],
       ],
       read: [`They take at most about 40% of the places (${Math.round(0.4 * (Number(S?.ui?.newRun?.max_competitors) || 5))} of ${Number(S?.ui?.newRun?.max_competitors) || 5}), unless there are not enough local shops.`, 'In the patterns step an idea seen abroad counts half as much as one seen at a local competitor.', 'Off: only shops in your country and language, as before.'],
@@ -763,7 +803,7 @@ export const TOPICS = {
       title: 'Pages to capture',
       what: 'Which pages the agent screenshots on your shop and on every competitor you approve, and how many category and product pages per shop.',
       how: [
-        ['Capture', 'Firecrawl, with a local headless browser as fallback; extra pages are other categories or products linked from the home page or the first category'],
+        ['Captures', 'Firecrawl, with a local headless browser as fallback; extra pages are other categories or products linked from the home page or the first category'],
         ['Patterns', 'a vision model reads every page, so each extra page adds vision cost'],
       ],
       read: ['Default: home, category, product and cart, one each.', 'Two or three product pages help when products differ a lot; an idea seen on several pages of one shop still counts once for that shop.', 'The estimate under the options updates as you change them.'],
@@ -795,14 +835,14 @@ export const TOPICS = {
     label: 'match score',
     card: (run) => ({
       title: 'Match score',
-      what: 'How closely a shop matches yours, from 0 to 100%. The line under each shop says what went into it.',
+      what: 'How closely a shop matches yours, from 0 to 100%. Details on each shop says what went into it.',
       how: [
         ['Judge', `${named(runModels(run).judge, DEFAULT_MODELS.judge)} compares each shop with your catalog: how much of your range it sells, its price level, what kind of shop it is and how big`],
         ['Local shops', 'match = 60% relevance + 25% search + 15% a domain from your country'],
         ['Shops abroad', 'match = 75% relevance + 25% search: no language or domain term'],
       ],
       read: [
-        'The numbers line spells out the sum with this shop’s own values, like “0.60·0.85 relevance + 0.25·0.70 search + 0.15·1 local domain = 0.86”.',
+        'Under Details, the numbers line spells out the sum with this shop’s own values, like “0.60·0.85 relevance + 0.25·0.70 search + 0.15·1 local domain = 0.86”.',
         'Relevance = half “how much of your range it sells”, a fifth price level, a fifth shop type (specialist first), a tenth size.',
         'Search = how many different searches found it and how high it ranked.',
         'Equal scores are broken by range, then searches, then search rank: never at random. Shops you named are always in.',
@@ -816,7 +856,7 @@ export const TOPICS = {
     card: (run) => ({
       title: 'Popups and banners',
       what: 'Before each screenshot the agent closes what covers the page: cookie banners, newsletter or discount popups, chat bubbles, country selectors and open menus. It only clicks buttons inside those overlays, so it never opens a menu by accident.',
-      how: [['Capture', 'a small script in the page (Firecrawl actions or the local browser), then the Escape key'], ['Patterns', 'reads the saved popup screenshot as well as the clean page, so a popup still counts as an idea']],
+      how: [['Captures', 'a small script in the page (Firecrawl actions or the local browser), then the Escape key'], ['Patterns', 'reads the saved popup screenshot as well as the clean page, so a popup still counts as an idea']],
       read: [
         'A newsletter or discount popup is itself a conversion idea, so it is saved as its own screenshot before it is closed. It shows as an extra tile under the page, like “Home · popup”, and comes right after the page in the gallery.',
         'The page screenshot stays clean. The line under it says what was closed.',
@@ -833,7 +873,7 @@ export const TOPICS = {
       return {
         title: 'Left out by the agent',
         what: `Every site the agent looked at and did not propose (${lo.length}), with why. Nothing is thrown away silently.`,
-        how: [['Discover', 'rules first, then the judge model, then the limit of competitors']],
+        how: [['Competitors', 'rules first, then the judge model, then the limit of competitors']],
         read: [
           `Filtered (${n('filtered')}): set aside by a rule before scoring: not a shop, a marketplace abroad, another country’s copy of a listed shop, or found by too few searches.`,
           `Not a match (${n('rejected')}): the judge said it does not sell what you sell, or is not an online shop.`,
@@ -849,7 +889,7 @@ export const TOPICS = {
     card: (run) => ({
       title: 'Extra pages per shop',
       what: `This run asked for more than one page of some types: ${captureText(run)}. Extra pages are other categories or products linked from the home page or the first category.`,
-      how: [['Capture', 'each extra page is checked to be a real product page first (a price, an add-to-cart button or product data on the page), then captured like the first']],
+      how: [['Captures', 'each extra page is checked to be a real product page first (a price, an add-to-cart button or product data on the page), then captured like the first']],
       read: ['Product 2 is captured as product-2.png next to product.png.', 'A shop with fewer distinct pages shows the extra ones as not found; that is fine.', 'An idea seen on several pages of one shop counts once for that shop.'],
       files: filesThat(run, [/^captures\/self\/product-2\.png$/, /^captures\/self\/category-2\.png$/, 'brief.json']),
     }),
@@ -858,7 +898,7 @@ export const TOPICS = {
     label: 'how the score adds up',
     card: (run) => ({
       title: 'How the score adds up',
-      what: 'The arithmetic behind an idea’s rank, with its own numbers. Higher score, higher rank.',
+      what: 'The arithmetic behind an idea’s rank, with its own numbers. Higher score, higher rank. Details on the card spells out the sum.',
       how: [['Patterns', 'score = 0.40·how common + 0.25·visible + 0.20·cheap to build + 0.15 base, then × 0.6 if it needs facts, × 0.2 if you already have it, and × what earlier runs learned']],
       read: [
         'How common: the share of approved competitors showing it (a shop abroad counts half). 0.75 means 3 in 4.',
@@ -889,7 +929,7 @@ export const TOPICS = {
     card: (run) => ({
       title: 'Approval 1: the shops to learn from',
       what: 'Tick the shops the agent should capture and learn from. It never copies their text or images.',
-      how: [['Console', 'saves your ticks, name and note to approvals.json'], ['Capture', 'screenshots the same pages on your shop and on each ticked shop']],
+      how: [['Console', 'saves your ticks, name and note to approvals.json'], ['Captures', 'screenshots the same pages on your shop and on each ticked shop']],
       read: [
         'Ticked to start: every competitor the agent proposed. Reference-only marketplaces start unticked.',
         'Match % and the numbers line under each shop show how it scored.',
@@ -904,7 +944,7 @@ export const TOPICS = {
     card: (run) => ({
       title: 'Approval 2: the ideas to build',
       what: 'Each idea you tick becomes one variant of your shop: built, checked, then judged by synthetic shoppers against your current shop.',
-      how: [['Build', 'a coding agent writes each idea behind a feature flag'], ['Lab', 'shoppers compare it with your current page']],
+      how: [['Variants', 'a coding agent writes each idea behind a feature flag'], ['Lab', 'shoppers compare it with your current page']],
       read: ['Ideas are in score order; the numbers line under each one shows the sum.', 'Greyed out: the idea needs facts your shop hasn’t given us.', 'Stop the run ends it here. Nothing is built.'],
       files: filesThat(run, ['patterns.json', 'approvals.json']),
     }),
@@ -965,7 +1005,7 @@ export const TOPICS = {
     card: (run) => ({
       title: 'Research',
       what: 'Conversion practices found in published studies, benchmarks and case studies, each with its sources. Only in “I’m feeling lucky” runs.',
-      how: [['Discover', 'Exa search for studies and benchmarks about shops like yours; a model keeps practices with evidence and rates how strong it is'], ['Patterns', 'an idea backed by a finding gets up to +0.15 on its score']],
+      how: [['Competitors', 'Exa search for studies and benchmarks about shops like yours; a model keeps practices with evidence and rates how strong it is'], ['Patterns', 'an idea backed by a finding gets up to +0.15 on its score']],
       read: [
         'Strong: a controlled study or a large benchmark. Moderate: a case study. Weak: expert opinion.',
         '“Backs these ideas” links to the patterns that cite the finding.',
@@ -982,7 +1022,7 @@ export const TOPICS = {
       return {
         title: 'Screenshot viewer',
         what: 'Every screenshot of the group you opened, in reading order: site by site and page by page, or before and after for a variant.',
-        how: [['Capture / Build / Lab', 'full-page screenshots saved in the run folder; nothing is fetched from the shops again']],
+        how: [['Captures / Variants / Lab', 'full-page screenshots saved in the run folder; nothing is fetched from the shops again']],
         read: [
           '← and → move, or click the left or right half of the image. On a phone, swipe.',
           'Z or a double-click shows the actual size. Esc closes.',
@@ -995,10 +1035,10 @@ export const TOPICS = {
     },
   },
   log: {
-    label: 'the agent log',
+    label: 'the activity log',
     card: (run) => ({
-      title: 'Agent log',
-      what: 'The full record of the run: every agent decision with its reason, and your approvals. Filter it by step, variant or kind.',
+      title: 'Activity log',
+      what: 'The full record of the run: every agent decision with its reason, and your approvals, plus every file the run wrote. Filter it by step, variant or kind. The Agent activity rail shows the same entries live.',
       how: [['Runner', 'appends to log.jsonl; it never rewrites history']],
       read: ['Each line has a time, a step, a decision and a plain-language reason.', 'Details shows the exact input and data the agent logged.'],
       files: filesThat(run, ['log.jsonl']),

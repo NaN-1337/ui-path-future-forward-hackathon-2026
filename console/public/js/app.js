@@ -16,6 +16,7 @@ import { renderHow } from './views/how.js';
 import { setExplain, renderXpCard, xpBar, TOPICS } from './explain.js';
 import { galleryFrom, renderLightbox, afterRender as galleryAfterRender, installGallery } from './gallery.js';
 import { followDecision } from './follow.js';
+import { toggleFold } from './fold.js';
 
 const store = (() => {
   try {
@@ -84,6 +85,8 @@ const S = {
     feedFollow: true,
     feedSeen: {},
     railHidden: remembered('splitpath.rail', '') === 'hidden',
+    // Runs in the sidebar: open unless the owner folded the list (remembered per browser).
+    runsNav: remembered('splitpath.runsNav', 'open') !== 'closed',
     navOpen: false,
     panel: null,
     panelError: '',
@@ -974,6 +977,15 @@ const ACTIONS = {
   },
   'toggle-nav': () => {
     S.ui.navOpen = !S.ui.navOpen;
+    render();
+  },
+  'toggle-runs-nav': () => {
+    S.ui.runsNav = !S.ui.runsNav;
+    remember('splitpath.runsNav', S.ui.runsNav ? 'open' : 'closed');
+    render();
+  },
+  fold: (el) => {
+    toggleFold(el.dataset.fold);
     render();
   },
   'toggle-rail': () => {

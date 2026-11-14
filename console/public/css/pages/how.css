@@ -8,9 +8,15 @@
 .how__run {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0;
   font-size: var(--text-md);
+}
+/* The run picker (the top bar has no run chooser any more): width only. */
+.how__run .dd {
+  width: 240px;
+  max-width: 100%;
 }
 .how-loop {
   container-type: inline-size;

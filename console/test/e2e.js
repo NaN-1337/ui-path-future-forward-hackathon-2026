@@ -1,6 +1,7 @@
 // Console end-to-end test (Playwright). Starts its own console on CONSOLE_PORT (default 4741) with a temp RUNS_DIR,
 // STAGES=stub and a temp EXPERIMENT_FILE, a mock shop (results API, /healthz, a home page) and a mock Vercel API, then:
-//   0. the Overview (landing): sidebar Overview / Runs / History / How it works; "Connect your shop" with the compact
+//   0. the Overview (landing): sidebar Overview / History / How it works, then Runs (last, opens to the run list; no
+//      Run chooser in the top bar); "Connect your shop" with the compact
 //      shop picker; "Your latest runs"; old /new and /shops links redirect to / (a /new?shop= link still prefills);
 //   1. picks Poteca from "Shops on this server", sets 12 shoppers with the stepper, starts an "I'm feeling lucky" run,
 //   2. completes all four approvals through the approval panels until the run is done,
@@ -14,6 +15,9 @@
 //   5c. a copy of the lucky fixture run (runs/patterns-lucky-history): inspiration sites, Research view, pattern origins;
 //   5d. explain everywhere: every route, an approval panel and the screenshot viewer have callouts that open; a stage
 //      change moves the page (follow the agent) and, right after a click on a step, offers the jump in a toast instead;
+//   6c. open a run from the sidebar Runs list, move between steps with the pipeline (the only step navigation), open
+//      Research and the Activity log from the run header; folded cards: a pattern card and a live card open with
+//      Details and stay open while you move around (screenshots 50-55, desktop and phone);
 //   6. on a copy of the deployed run prod-e2e-202611132215 (PROD_RUN_DIR) with its variant folders copied into a
 //      temp SHOP_VARIANTS_DIR: the variant Code tab and its GitHub links, and the screenshot gallery
 //      (← / →, arrow buttons, click halves, zoom, Esc, swipe on a touch screen).
@@ -263,8 +267,10 @@ async function main() {
     // 0. Overview (the landing page): "Connect your shop" with the compact shop picker, then "Your latest runs"
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
     await page.waitForSelector('.picker--compact .pickshop[data-shop="poteca"]', { timeout: 15000 });
-    const navItems = await page.$$eval('.sidebar .nav:not(.nav--run) .nav__item span', (els) => els.map((e) => e.textContent.trim()));
-    assert.deepEqual(navItems, ['Overview', 'Runs', 'History', 'Connections', 'How it works'], 'sidebar: Overview, Runs, History, (Connections behind CONSOLE_FEATURES=vercel), How it works');
+    const navItems = await page.$$eval('.sidebar .nav > a.nav__item span, .sidebar .nav > .run-nav .run-nav__label', (els) => els.map((e) => e.textContent.trim()));
+    assert.deepEqual(navItems, ['Overview', 'History', 'Connections', 'How it works', 'Runs'], 'sidebar: Overview, History, (Connections behind CONSOLE_FEATURES=vercel), How it works, then Runs last');
+    assert.equal(await page.locator('.topbar .dd, #run-switch, .switcher').count(), 0, 'no Run chooser in the top bar');
+    assert.equal(await page.locator('.sidebar .nav--run').count(), 0, 'no per-run step items in the sidebar');
     assert.ok((await page.locator('.onboard').innerText()).includes('Connect your shop'));
     assert.ok((await page.locator('#latest-runs').innerText()).includes('Your latest runs'));
     assert.ok((await page.locator('.picker--compact .pickshop').count()) >= 6, 'the registry shops are in the compact picker');
@@ -411,7 +417,12 @@ async function main() {
     await page.waitForSelector('.toast', { state: 'detached', timeout: 8000 }).catch(() => {});
     await page.evaluate(() => document.querySelector('[data-panel="competitors"] [data-left-out-row="d.test"]')?.scrollIntoView({ block: 'center' }));
     await shot(page, '03b-approval-left-out-added-back');
-    // Match score spelled out on the card, and explain mode inside the panel (its own callouts, numbered from 1)
+    // Match score spelled out under Details on the card, and explain mode inside the panel (its own callouts, numbered from 1)
+    for (const id of [compsFix.sites[0].id, compsFix.sites[2].id]) {
+      await page.click(`[data-panel="competitors"] .pick-card[data-key="${id}"] [data-action="fold"]`);
+      await page.waitForSelector(`[data-panel="competitors"] .pick-card[data-key="${id}"] [data-score-sum]`);
+    }
+    assert.equal(await page.locator(`[data-panel="competitors"] .pick-card[data-key="${compsFix.sites[1].id}"] [data-score-sum]`).count(), 0, 'a folded shop shows no sum');
     const sum0 = await page.locator(`[data-panel="competitors"] .pick-card[data-key="${compsFix.sites[0].id}"] [data-score-sum]`).innerText();
     assert.match(sum0.replace(/\s+/g, ' '), /0\.60·0\.85 relevance \+ 0\.25·0\.7 search \+ 0\.15·1 local domain = 0\.86/, `competitor score breakdown: ${sum0}`);
     assert.match((await page.locator(`[data-panel="competitors"] .pick-card[data-key="${compsFix.sites[2].id}"] [data-score-sum]`).innerText()).replace(/\s+/g, ' '), /0\.75·0\.8 relevance \+ 0\.25·0\.4 search = 0\.70/, 'abroad pool: no domain term');
@@ -442,11 +453,16 @@ async function main() {
     await page.waitForSelector('[data-panel="patterns"]');
     assert.equal(await page.locator('[data-panel="patterns"] .pattern.is-blocked input[disabled]').count(), 1, 'The needs_facts idea cannot be picked');
     assert.equal(await page.inputValue('#appr-by'), 'judge-demo', 'Approver name is remembered');
-    const imgsOk = await page.evaluate(() => [...document.querySelectorAll('[data-panel="patterns"] .pattern__ev img')].every((i) => i.complete && i.naturalWidth > 0));
+    const imgsOk = await page.evaluate(() => [...document.querySelectorAll('[data-panel="patterns"] .pattern__side img')].every((i) => i.complete && i.naturalWidth > 0));
     assert.ok(imgsOk, 'Evidence crops load');
     await shot(page, '04-approval-patterns');
-    // Each idea shows how its score adds up; the agent's ticks are the top 3 buildable ideas, said on the cards
-    assert.ok((await page.locator('[data-panel="patterns"] [data-pattern-score]').count()) >= 3, 'score sum on each pattern card');
+    // Folded cards show the score; Details spells out how it adds up. The agent's ticks are the top 3 buildable ideas.
+    assert.ok((await page.locator('[data-panel="patterns"] [data-pattern-total]').count()) >= 3, 'score on each pattern card');
+    assert.equal(await page.locator('[data-panel="patterns"] [data-pattern-score]').count(), 0, 'folded: no sums');
+    const firstPat = page.locator('[data-panel="patterns"] .pattern').first();
+    await firstPat.locator('[data-action="fold"]').click();
+    await page.waitForSelector('[data-panel="patterns"] .pattern [data-pattern-score]');
+    assert.equal(await firstPat.locator('[data-action="fold"]').getAttribute('aria-expanded'), 'true');
     assert.match(await page.locator('[data-panel="patterns"] [data-pattern-score]').first().innerText(), /0\.40·[\d.]+ how common[\s\S]*0\.15 base[\s\S]*=\s*\d\.\d\d/);
     const pre = await page.$$eval('[data-panel="patterns"] .pattern:has([data-preselected])', (els) => els.map((e) => e.dataset.key));
     const ticked = await page.$$eval('[data-panel="patterns"] input[data-gate-item="patterns"]:checked', (els) => els.map((e) => e.value));
@@ -467,7 +483,7 @@ async function main() {
     await page.keyboard.press('Escape');
     await page.waitForSelector('[data-panel]', { state: 'detached' });
     assert.equal(await page.isChecked('#follow-agent'), true, 'Follow the agent is on by default');
-    await page.click('.pnode[data-key="discover"] button');
+    await page.click('.pnode[data-key="discover"] a');
     await page.waitForURL(`**/runs/${runId}/competitors`);
     await page.click('.turn [data-gate="patterns"]');
     await page.waitForSelector('[data-panel="patterns"]');
@@ -539,6 +555,8 @@ async function main() {
 
     // 4b. Lab: who judged this run (the run's own shopper panel), honest numbers, explain on the panel
     await page.goto(`${BASE_URL}/runs/${runId}/lab`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.lab-panel[data-panel-source="run"] [data-action="fold"]', { timeout: 10000 });
+    await page.click('.lab-panel [data-action="fold"]');
     await page.waitForSelector('.lab-panel[data-panel-source="run"] .lab-seg', { timeout: 10000 });
     const panelText = await page.locator('.lab-panel').innerText();
     assert.match(panelText, /12 shoppers for Poteca in 4 groups/);
@@ -612,7 +630,7 @@ async function main() {
       exp.updated_at = new Date().toISOString();
       fs.writeFileSync(expFile, JSON.stringify(exp, null, 2));
     }
-    await page.click('.pnode[data-key="live"] button');
+    await page.click('.pnode[data-key="live"] a');
     await page.waitForSelector('.arm .bignum');
     await page.waitForFunction(() => document.querySelectorAll('.arm.is-paused').length >= 1, null, { timeout: 8000 });
     await page.waitForFunction(() => !document.querySelector('.view--live .skel'), null, { timeout: 8000 }); // the results skeleton is gone
@@ -621,8 +639,19 @@ async function main() {
     const liveText = await page.locator('.view--live').innerText();
     assert.match(liveText, /Likely between \d+\.\d% and \d+\.\d%/, 'Each live card states its range in plain words');
     assert.match(liveText, /With \d+ visitors per version, differences under \d+\.\d points are noise/, 'The live view warns about noise');
-    for (const t of ['Visitors', 'Page views', 'Added to cart', 'How to read the cards']) assert.ok(liveText.includes(t), `Live view should explain "${t}"`);
+    assert.match(liveText, /\d+ visitors/, 'visitors on each folded card');
+    assert.ok(!/Page views|How to read the cards/.test(liveText), 'folded live cards: no page views, no reading key (it is in Explain)');
     await scrollTo(page, '.arms');
+    await shot(page, '54-live-cards-collapsed-desktop');
+    // A live card opens with Details: page views, add-to-cart count, traffic, the difference from your shop.
+    const ctrlCard = page.locator('.view--live .arm[data-key="control"]');
+    await ctrlCard.locator('[data-action="fold"]').click();
+    await page.waitForSelector('.view--live .arm[data-key="control"] .arm__stats');
+    const cardText = await ctrlCard.innerText();
+    for (const t of ['Page views', 'Added to cart', 'Traffic', 'vs current shop', 'Baseline']) assert.ok(cardText.includes(t), `opened live card shows "${t}"`);
+    assert.equal(await ctrlCard.locator('[data-action="fold"]').getAttribute('aria-expanded'), 'true');
+    assert.equal(await page.locator('.view--live .arm .arm__stats').count(), 1, 'only that card opened');
+    await shot(page, '55-live-cards-expanded-desktop');
     await shot(page, '07b-live-cards');
 
     // The winning variant's folder, as the builder leaves it, so the runner can make it permanent (adopt).
@@ -631,7 +660,7 @@ async function main() {
     fs.writeFileSync(path.join(variantsDir, 'v-p1-banner', 'banner.html'), '<div class="e2e-banner">Free delivery over 350 RON</div>');
     await page.click('.turn [data-gate="winner"]');
     await page.waitForSelector('[data-panel="winner"] .arm--pick');
-    await page.click('[data-panel="winner"] .arm--pick[data-key="v-p1-banner"]');
+    await page.click('[data-panel="winner"] .arm--pick[data-key="v-p1-banner"] .arm__pickarea');
     assert.equal(await page.isChecked('#winner-adopt'), true, '"Make it permanent" is on by default');
     assert.match(await page.locator('.adopt').innerText(), /becomes part of your shop for every visitor/);
     await page.evaluate(() => document.querySelector('[data-panel="winner"] .adopt')?.scrollIntoView({ block: 'center' }));
@@ -748,7 +777,7 @@ async function main() {
     await page.waitForSelector('.loop__grid');
     await page.waitForSelector('.how__run');
     const how = await page.locator('.page--how').innerText();
-    for (const t of ['Discover', 'Capture', 'Patterns', 'Build', 'Lab', 'Live', 'Winner', 'Your approval 4 of 4', 'Where things live', 'variants/' + runId, 'Lab confidence', 'Shopper panel', 'grouped', 'Confidence interval', 'Needs facts', 'This run']) {
+    for (const t of ['Competitors', 'Captures', 'Patterns', 'Variants', 'Lab', 'Live test', 'Winner', 'Your approval 4 of 4', 'Where things live', 'variants/' + runId, 'Lab confidence', 'Shopper panel', 'grouped', 'Confidence interval', 'Needs facts', 'This run']) {
       assert.ok(how.includes(t), `How it works should mention "${t}"`);
     }
     assert.equal(await page.locator('.loop__gate').count(), 4, 'The four approvals are marked on the loop');
@@ -758,9 +787,60 @@ async function main() {
     await page.goto(`${BASE_URL}/runs/${runId}`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#run-status-badge[data-status="done"]');
 
-    // 7. Agent log with artifacts; file viewer; traversal blocked
-    await page.click('.nav--run a[href$="/log"]');
+    // 6c. Navigation: open the run from the sidebar Runs list, move between steps with the pipeline only.
+    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await page.waitForSelector(`.run-nav__item[href="/runs/${runId}"]`, { timeout: 10000 });
+    assert.equal(await page.getAttribute('.run-nav__head', 'aria-expanded'), 'true', 'Runs is open by default');
+    assert.ok((await page.locator('.run-nav__shop').allInnerTexts()).includes('shop.bdycot.com'), 'runs grouped by shop');
+    await page.click(`.run-nav__item[href="/runs/${runId}"]`);
+    await page.waitForURL(`**/runs/${runId}`);
+    await page.waitForSelector(`.run-nav__item.is-active[href="/runs/${runId}"][aria-current="page"]`);
+    await page.waitForSelector('#run-status-badge[data-status="done"]');
+    await shot(page, '50-sidebar-runs-desktop');
+    for (const [key, view, head] of [['patterns', 'patterns', 'Patterns'], ['build', 'variants', 'Variants'], ['capture', 'capture', 'Captures'], ['discover', 'competitors', 'Competitors']]) {
+      await page.click(`.pnode[data-key="${key}"] a`);
+      await page.waitForURL(`**/runs/${runId}/${view}`);
+      await page.waitForSelector(`.pnode[data-key="${key}"].is-selected a[aria-current="page"]`);
+      assert.equal((await page.locator('.stage .view__head .h2').first().innerText()).trim(), head, `the ${key} node opens "${head}" (pipeline name = page name)`);
+      assert.equal((await page.locator(`.pnode[data-key="${key}"] .pnode__label`).innerText()).trim(), head);
+    }
+    await page.click('.pnode[data-key="patterns"] a');
+    await page.waitForURL(`**/runs/${runId}/patterns`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(page, '51-run-pipeline-nav-desktop');
+    // A pattern card opens with Details and stays open after moving to another step and back.
+    await page.waitForSelector('.patterns .pattern [data-action="fold"]');
+    // The first card was opened in the patterns approval panel: the same card, so it is still open here. Fold it.
+    assert.equal(await page.locator('.patterns .pattern').first().locator('[data-action="fold"]').getAttribute('aria-expanded'), 'true', 'a card opened in the approval panel is open on the page too');
+    const opened = page.locator('.patterns [data-action="fold"][aria-expanded="true"]');
+    for (let n = await opened.count(); n > 0; n = await opened.count()) {
+      await opened.first().click();
+      await page.waitForFunction((left) => document.querySelectorAll('.patterns [data-action="fold"][aria-expanded="true"]').length < left, n);
+    }
+    await page.waitForFunction(() => !document.querySelector('.patterns [data-pattern-score]'));
+    await scrollTo(page, '.patterns');
+    await shot(page, '52-patterns-collapsed-desktop');
+    const pat0 = page.locator('.patterns .pattern').first();
+    await pat0.locator('[data-action="fold"]').click();
+    await page.waitForSelector('.patterns .pattern [data-pattern-score]');
+    assert.ok((await pat0.innerText()).includes('How the score adds up'), 'opened card: the score sum');
+    await scrollTo(page, '.patterns');
+    await shot(page, '53-patterns-expanded-desktop');
+    await page.click('.pnode[data-key="lab"] a');
+    await page.waitForURL(`**/runs/${runId}/lab`);
+    await page.click('.pnode[data-key="patterns"] a');
+    await page.waitForSelector('.patterns .pattern [data-pattern-score]');
+    assert.equal(await page.locator('.patterns .pattern').first().locator('[data-action="fold"]').getAttribute('aria-expanded'), 'true', 'the card is still open after moving away and back');
+    // Keyboard: Details is a button; Enter folds it again.
+    await page.locator('.patterns .pattern').first().locator('[data-action="fold"]').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !document.querySelector('.patterns [data-pattern-score]'));
+
+    // 7. Activity log (from the run header) with artifacts; file viewer; traversal blocked
+    await page.click('.run-views__link[href$="/log"]');
     await page.waitForSelector('.feed--wide');
+    assert.equal(await page.locator('.run-views__link.is-active[href$="/log"]').count(), 1, 'the Activity log link shows it is open');
+    assert.equal(await page.locator('.pnode.is-selected').count(), 0, 'no step selected on the Activity log');
     // "Reload data": a no-cache re-read of the run files, with a tooltip that says so
     assert.match(await page.locator('#reload-tip').textContent(), /Re-reads every file of this run from disk, skipping the console’s caches/);
     const fresh = page.waitForResponse((r) => r.url().includes(`/api/runs/${runId}/state?fresh=1`));
@@ -838,12 +918,14 @@ async function main() {
       const lb = `${BASE_URL}/runs/${LUCKY_ID}`;
       await page.goto(`${lb}/competitors`, { waitUntil: 'networkidle' });
       await page.waitForSelector('.site');
+      await page.locator('.site', { hasText: 'Inspiration' }).first().locator('[data-action="fold"]').click();
+      await page.waitForSelector('.site .site__ev');
       const comp = await page.locator('.stage').innerText();
       assert.ok(comp.includes('Inspiration'), 'Inspiration badge');
-      assert.ok(comp.includes('Evidence ('), 'evidence sources listed');
+      assert.ok(comp.includes('Evidence ('), 'evidence sources listed under Details');
       await scrollTo(page, '.stage');
       await shot(page, '28-lucky-competitors-inspiration');
-      await page.click('.nav--run a[href$="/research"]');
+      await page.click('.run-views__link[href$="/research"]');
       await page.waitForSelector('.finding');
       const res = await page.locator('.view--research').innerText();
       for (const t of ['Strong evidence', 'Backs these ideas']) assert.ok(res.includes(t), `Research shows "${t}"`);
@@ -852,6 +934,12 @@ async function main() {
       await shot(page, '29-research');
       await page.goto(`${lb}/patterns`, { waitUntil: 'networkidle' });
       await page.waitForSelector('.pattern');
+      // History and research sit under Details: open every card on screen.
+      const closed = page.locator('.patterns .pattern [data-action="fold"][aria-expanded="false"]');
+      for (let n = await closed.count(); n > 0; n = await closed.count()) {
+        await closed.first().click();
+        await page.waitForFunction((left) => document.querySelectorAll('.patterns .pattern [data-action="fold"][aria-expanded="false"]').length < left, n);
+      }
       const pats = await page.locator('.patterns').innerText();
       assert.ok(/New for your niche|From research/.test(pats), 'origin badges');
       assert.ok(pats.includes('Seen before'), '"Seen before" chip from the history field');
@@ -980,6 +1068,40 @@ async function main() {
     const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(overflow <= 1, `Phone layout scrolls sideways by ${overflow}px`);
     await phone.screenshot({ path: path.join(SHOTS_DIR, '18-phone-live-test.png') });
+    // Phone: the same navigation and folded cards (screenshots 50-55, phone).
+    const phoneShot = async (name) => {
+      await settle(phone);
+      await phone.screenshot({ path: path.join(SHOTS_DIR, `${name}.png`) });
+      console.log(`  shot ${name}.png`);
+    };
+    await phone.evaluate(() => window.scrollTo(0, 0));
+    await phone.click('[data-action="toggle-nav"]');
+    await phone.waitForSelector('.sidebar.is-open .run-nav__item.is-active');
+    await phone.waitForTimeout(300);
+    await phoneShot('50-sidebar-runs-phone');
+    await phone.click(`.sidebar .run-nav__item[href="/runs/${runId}"]`);
+    await phone.waitForSelector('.sidebar:not(.is-open)');
+    await phone.click('.pnode[data-key="patterns"] a');
+    await phone.waitForURL(`**/runs/${runId}/patterns`);
+    await phone.evaluate(() => window.scrollTo(0, 0));
+    await phoneShot('51-run-pipeline-nav-phone');
+    await phone.evaluate(() => { const el = document.querySelector('.patterns'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
+    await phoneShot('52-patterns-collapsed-phone');
+    await phone.locator('.patterns .pattern').first().locator('[data-action="fold"]').click();
+    await phone.waitForSelector('.patterns [data-pattern-score]');
+    await phone.evaluate(() => { const el = document.querySelector('.patterns'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
+    await phoneShot('53-patterns-expanded-phone');
+    await phone.click('.pnode[data-key="live"] a');
+    await phone.waitForSelector('.view--live .arm .bignum');
+    await phone.evaluate(() => { const el = document.querySelector('.arms'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
+    // The control card was opened on the desktop page; this browser context starts with every card folded.
+    await phoneShot('54-live-cards-collapsed-phone');
+    await phone.locator('.view--live .arm').nth(1).locator('[data-action="fold"]').click();
+    await phone.waitForSelector('.view--live .arm .arm__stats');
+    await phone.evaluate(() => { const el = document.querySelector('.view--live .arm:nth-child(2)') || document.querySelector('.arms'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
+    await phoneShot('55-live-cards-expanded-phone');
+    const overflow3 = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(overflow3 <= 1, `Phone live cards scroll sideways by ${overflow3}px`);
     await phone.goto(BASE_URL, { waitUntil: 'networkidle' });
     await phone.waitForSelector('.onboard');
     await settle(phone);

@@ -5,6 +5,7 @@ import { patternScoreBreakdown, matchBreakdown, n2 } from '../scores.js';
 import { xp } from '../explain.js';
 import { codeBlock, LANG_NAMES } from '../code.js';
 import { sourceItem, strengthChip } from './research.js';
+import { foldButton, foldBody } from '../fold.js';
 
 const PAGES = ['home', 'category', 'product', 'cart'];
 /** The capture slots the run asked for (brief.options.capture), plus any extra captured: home, category, product, product-2, … */
@@ -105,8 +106,8 @@ export function sumHtml(terms, extras, factors, total, adjustment = null) {
   return `${factors.length ? `<span class="stg-sum__p">(</span>${body}<span class="stg-sum__p">)</span>${f}` : body}${adj}<span class="stg-sum__op">=</span><span class="stg-sum__total">${total.toFixed(2)}</span>`;
 }
 
-/** "Score 0.40·0.75 how common + 0.25·1.0 visible + 0.20·0.5 cheap to build + 0.15 base = 0.80" for one pattern. */
-export function patternScoreLine(run, p, { preselected = false, explain = false } = {}) {
+/** "0.40·0.75 how common + 0.25·1.0 visible + 0.20·0.5 cheap to build + 0.15 base = 0.80" for one pattern (under Details). */
+export function patternScoreLine(run, p) {
   const b = patternScoreBreakdown(p, { research: run.research });
   const html = sumHtml(
     b.terms.map((t) => [t.weight, t.key === 'base' ? '' : t.show, t.label]),
@@ -115,7 +116,7 @@ export function patternScoreLine(run, p, { preselected = false, explain = false 
     b.score,
     b.adjustment ? [b.adjustment, b.adjustmentLabel] : null,
   );
-  return `<p class="stg-score stg-score--pattern small" data-pattern-score="${esc(p.id)}"${explain ? ' data-xp-host' : ''}><span class="stg-score__k">Score${explain ? xp('pattern-score') : ''}</span><span class="stg-sum">${html}</span>${preselected ? `<span class="stg-score__pre" data-preselected>${ICONS.agent}Pre-selected: top 3 by score</span>` : ''}</p>`;
+  return `<p class="stg-score stg-score--pattern small" data-pattern-score="${esc(p.id)}"><span class="stg-score__k">How the score adds up</span><span class="stg-sum">${html}</span></p>`;
 }
 
 const LEFT_OUT_STAGE = {
@@ -203,6 +204,10 @@ export function renderCompetitors(run, ui = {}) {
         .map((s) => {
           const picked = a ? a.approved && a.items.includes(s.id) : null;
           const cap = capStatus(s);
+          // Folded: who it is, why it fits, how well it matches, whether you picked it. Details: the match spelled out, and
+          // the evidence for an inspiration shop.
+          const more = `${s.kind !== 'inspiration' ? scoreLine(run, s) : ''}${evidenceList(s)}`;
+          const key = `site:${run.run_id}:${s.id}`;
           return `<article class="card site${picked === false ? ' is-muted' : ''}" data-key="${esc(s.id)}">
             <div class="site__top">
               <h3 class="h3">${esc(s.name)}</h3>
@@ -210,12 +215,11 @@ export function renderCompetitors(run, ui = {}) {
             </div>
             <a class="site__url" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(host(s.url))}${ICONS.external}</a>
             <p class="site__reason">${s.kind === 'inspiration' ? '<b>Why:</b> ' : ''}${esc(s.reason)}</p>
-            ${s.kind !== 'inspiration' ? scoreLine(run, s) : ''}
-            ${evidenceList(s)}
             <div class="site__foot">
               ${typeof s.score === 'number' ? `<span class="meter" title="How closely it matches your shop">${s.id === firstScored ? xp('match-score') : ''}<span class="meter__bar"><i style="width:${Math.round(s.score * 100)}%"></i></span><span>${Math.round(s.score * 100)}% match</span></span>` : '<span></span>'}
-              ${picked === true ? `<span class="tag tag--people">${ICONS.person}Picked by you</span>` : picked === false ? '<span class="tag">Not picked</span>' : ''}
+              <span class="site__end">${picked === true ? `<span class="tag tag--people">${ICONS.person}Picked by you</span>` : picked === false ? '<span class="tag">Not picked</span>' : ''}${more.trim() ? foldButton(key, { name: s.name }) : ''}</span>
             </div>
+            ${more.trim() ? foldBody(key, more, { cls: 'site__more' }) : ''}
             ${cap ? `<div class="site__cap">${statusIcon(cap[0], { size: 'sm' })}<span>${esc(cap[1])}</span></div>` : ''}
           </article>`;
         })
@@ -293,30 +297,32 @@ export function renderCapture(run) {
 }
 
 // ---------- Patterns ----------
-const LEVEL = { 1: 'Low', 2: 'Medium', 3: 'High' };
-const EFFORT = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
-export function patternRow(run, p, { selectable = false, checked = false, compact = false, explain = false, preselected = false } = {}) {
-  const metricsXp = explain ? xp('pattern-metrics') : '';
+/**
+ * One idea. Folded (the default) it shows what you decide on: rank, title, page and type, how common, the score, whether
+ * it is pre-selected or blocked, and one evidence crop. Details opens the description, the other crops, how the score adds
+ * up and what earlier runs or research say. `where` keeps DOM ids apart when the same card is on the page and in the panel.
+ */
+export function patternRow(run, p, { selectable = false, checked = false, explain = false, preselected = false, where = '' } = {}) {
   const picked = run.approvals.patterns?.approved && run.approvals.patterns.items.includes(p.id);
-  const ev = p.evidence.filter((x) => x.crop).slice(0, compact ? 2 : 3);
+  const ev = p.evidence.filter((x) => x.crop);
   const blocked = p.needs_facts;
   const control = selectable
     ? `<label class="pick${blocked ? ' is-disabled' : ''}"><input type="checkbox" name="items" value="${esc(p.id)}" data-gate-item="patterns"${attr('checked', checked && !blocked)}${attr('disabled', blocked)}><span class="sr-only">Pick ${esc(p.title)}</span></label>`
     : '';
-  const origin = p.origin && ORIGIN_COPY[p.origin];
+  // "Niche" is the default origin, so only the two that tell you something get a chip.
+  const origin = p.origin && p.origin !== 'niche' ? ORIGIN_COPY[p.origin] : null;
   const hist = p.history && p.history.outcome && p.history.outcome !== 'new' ? p.history : null;
   const findings = (p.research || []).map((id) => ({ id, f: run.research?.findings?.find((x) => x.id === id) }));
-  return `<article class="pattern${blocked ? ' is-blocked' : ''}${checked ? ' is-checked' : ''}" data-key="${esc(p.id)}" id="pattern-${esc(p.id)}">
-    ${control}
-    <div class="pattern__rank" title="Rank">${p.rank}</div>
-    <div class="pattern__main">
-      <div class="pattern__title"><h3 class="h4">${esc(p.title)}</h3>
-        ${chip(PAGE_NAMES[p.page] || p.page, 'neutral')}${chip(TYPE_NAMES[p.type] || p.type, 'neutral')}
-        ${origin && p.origin !== 'niche' ? chip(origin.label, origin.tone, ` title="${esc(origin.title)}"`) : origin ? chip(origin.label, 'neutral', ` title="${esc(origin.title)}"`) : ''}
-        ${p.we_have ? `<span class="tag tag--done">${ICONS.check}You have it</span>` : ''}
-        ${picked ? `<span class="tag tag--people">${ICONS.person}Picked</span>` : ''}
-      </div>
+  const score = patternScoreBreakdown(p, { research: run.research }).score;
+  const evShot = (x) => {
+    const h = host((run.competitors?.sites || []).find((s) => s.id === x.site)?.url || x.site);
+    return shot(run, x.crop, esc(h), 'shot--ev', { title: `${h} · ${PAGE_NAMES[x.page] || x.page} page · evidence for “${p.title}”` });
+  };
+  const key = `pattern:${run.run_id}:${p.id}`;
+  const needs = /review|rating/i.test(`${p.title} ${p.facts_note}`) ? 'Needs real reviews' : 'Needs real shop facts';
+  const more = `
       <p class="pattern__desc">${esc(p.description)}</p>
+      ${blocked ? `<p class="pattern__facts">${statusIcon('warn', { size: 'xs', label: false })}<span><b>${needs}.</b> We won’t invent them. ${esc(p.facts_note || '')}</span></p>` : ''}
       ${hist ? `<p class="pattern__seen">${chip(`Seen before: ${OUTCOME_COPY[hist.outcome]?.label || hist.outcome}`, OUTCOME_COPY[hist.outcome]?.tone || 'neutral', ' data-seen-before')}<span>${esc(String(hist.note || '').replace(/\s*\(best lab score [0-9.]+\)/g, ''))}</span></p>` : ''}
       ${
         findings.length
@@ -325,23 +331,28 @@ export function patternRow(run, p, { selectable = false, checked = false, compac
               .join('')}</p>`
           : ''
       }
-      ${blocked ? `<p class="pattern__facts">${statusIcon('warn', { size: 'xs', label: false })}<span><b>${/review|rating/i.test(`${p.title} ${p.facts_note}`) ? 'Needs real reviews.' : 'Needs real shop facts.'}</b> We won’t invent them. ${esc(p.facts_note || '')}</span></p>` : ''}
-      <div class="pattern__ev">
-        ${ev
-          .map((x) => {
-            const h = host((run.competitors?.sites || []).find((s) => s.id === x.site)?.url || x.site);
-            return shot(run, x.crop, esc(h), 'shot--ev', { title: `${h} · ${PAGE_NAMES[x.page] || x.page} page · evidence for “${p.title}”` });
-          })
-          .join('')}
+      ${ev.length > 1 ? `<div class="pattern__ev" aria-label="More evidence">${ev.slice(1).map(evShot).join('')}</div>` : ''}
+      ${patternScoreLine(run, p)}`;
+  return `<article class="pattern${blocked ? ' is-blocked' : ''}${checked ? ' is-checked' : ''}${selectable ? ' pattern--pick' : ''}" data-key="${esc(p.id)}" id="${where ? `${where}-` : ''}pattern-${esc(p.id)}">
+    ${control}
+    <div class="pattern__rank" title="Rank">${p.rank}</div>
+    <div class="pattern__main">
+      <div class="pattern__title"><h3 class="h4">${esc(p.title)}</h3>
+        ${chip(PAGE_NAMES[p.page] || p.page, 'neutral')}${chip(TYPE_NAMES[p.type] || p.type, 'neutral')}
+        ${origin ? chip(origin.label, origin.tone, ` title="${esc(origin.title)}"`) : ''}
+        ${p.we_have ? `<span class="tag tag--done">${ICONS.check}You have it</span>` : ''}
+        ${picked ? `<span class="tag tag--people">${ICONS.person}Picked</span>` : ''}
       </div>
-      <div class="pattern__metrics">${metricsXp}
-        <span class="metric"><span class="metric__label">How common</span><span class="meter"><span class="meter__bar"><i style="width:${Math.round(p.frequency * 100)}%"></i></span><span>${pct(p.frequency)} of shops</span></span></span>
-        <span class="metric"><span class="metric__label">Visibility</span><span>${p.visibility === 3 ? 'Above the fold' : LEVEL[p.visibility]}</span></span>
-        <span class="metric"><span class="metric__label">Build effort</span><span>${EFFORT[p.build_cost]}</span></span>
-        ${typeof p.novelty === 'number' ? `<span class="metric" title="1 = no competitor in your niche does it"><span class="metric__label">New in your niche</span><span class="meter"><span class="meter__bar meter__bar--cross"><i style="width:${Math.round(p.novelty * 100)}%"></i></span><span>${pct(p.novelty)}</span></span></span>` : ''}
+      <div class="pattern__sum">
+        <span class="metric">${explain ? xp('pattern-metrics') : ''}<span class="metric__label">How common</span><span class="meter"><span class="meter__bar"><i style="width:${Math.round(p.frequency * 100)}%"></i></span><span>${pct(p.frequency)} of shops</span></span></span>
+        <span class="metric pattern__score" data-pattern-total="${esc(p.id)}"${explain ? ' data-xp-host' : ''}><span class="metric__label">Score${explain ? xp('pattern-score') : ''}</span><b>${score.toFixed(2)}</b></span>
+        ${preselected ? `<span class="stg-score__pre" data-preselected>${ICONS.agent}Pre-selected: top 3 by score</span>` : ''}
+        ${blocked ? `<span class="pattern__needs" data-needs-facts>${statusIcon('warn', { size: 'xs', label: false })}${needs}</span>` : ''}
+        ${foldButton(key, { name: p.title, where })}
       </div>
-      ${patternScoreLine(run, p, { preselected, explain })}
     </div>
+    <div class="pattern__side">${ev[0] ? evShot(ev[0]) : ''}</div>
+    ${foldBody(key, more, { where, cls: 'pattern__more' })}
   </article>`;
 }
 
@@ -362,8 +373,8 @@ export function renderPatterns(run, ui) {
   const present = run.patterns.self_audit?.present_types || [];
   const pre = new Set(preselectedIds(run));
   return `<section class="view">
-    ${viewHead('Patterns', `The agent found ${pats.length} things competitors do that your shop doesn’t, ranked by how common, how visible and how easy they are to build.`, '', 'patterns')}
-    ${present.length ? `<div class="note">${statusIcon('done', { size: 'sm' })}<span>Your shop already has: ${present.map((t) => esc(TYPE_NAMES[t] || t)).join(', ')}. ${esc(run.patterns.self_audit.notes || '')}</span></div>` : ''}
+    ${viewHead('Patterns', `The agent found ${pats.length} things competitors do that your shop doesn’t, ranked by how common, how visible and how easy they are to build. Details on a card shows the evidence and how its score adds up.`, '', 'patterns')}
+    ${present.length ? `<div class="note">${statusIcon('done', { size: 'sm' })}<span>Your shop already has: ${present.map((t) => esc(TYPE_NAMES[t] || t)).join(', ')}.</span></div>` : ''}
     <div class="card patterns" data-gallery="patterns">${shown.map((p, i) => patternRow(run, p, { explain: i === 0, preselected: !run.approvals.patterns && pre.has(p.id) })).join('')}</div>
     ${sorted.length > 8 ? `<button type="button" class="btn btn--ghost block-btn" data-action="toggle-patterns">${ui.patternsAll ? 'Show top 8' : `Show all ${sorted.length} ideas`}</button>` : ''}
   </section>`;
@@ -413,20 +424,30 @@ export function variantShot(run, vid, rev, page) {
   return run.variants[vid]?.screenshots?.[page] || null;
 }
 
+/**
+ * One row per build attempt. Folded: attempt, time, model (teal when the agent escalated), cost and which checks failed.
+ * Details: the check chips with their messages, the escalation decision and what the builder said.
+ */
 function attemptsTimeline(run, v) {
+  const names = Object.fromEntries(CHECKS);
   return `<ol class="attempts">${v.attempts
     .map((a, i) => {
       const prev = v.attempts[i - 1];
-      const failed = a.error || Object.values(a.checks || {}).some((c) => c && c.pass === false);
+      const bad = Object.entries(a.checks || {}).filter(([, c]) => c && c.pass === false).map(([k]) => names[k] || k);
+      const failed = a.error || bad.length;
       const escalated = prev && prev.model && a.model && prev.model !== a.model;
-      return `<li class="attempt${failed ? ' is-failed' : ''}">
+      const key = `attempt:${run.run_id}:${v.variant_id || ''}:${v.revision ?? 0}:${a.n}`;
+      const more = `${escalated ? `<p class="callout callout--agent"><b>Agent decision:</b> attempt ${prev.n} failed a check, so the builder retried on a stronger model, ${esc(modelName(a.model))}, with the failure as feedback.</p>` : ''}
+          ${checkChips(a.checks, { detail: true })}
+          ${a.error && !bad.length ? `<p class="check-fail">${esc(a.error)}</p>` : ''}
+          ${a.agent_said ? `<p class="attempt__said"><span class="muted">Builder said:</span> ${esc(a.agent_said)}</p>` : ''}`;
+      return `<li class="attempt${failed ? ' is-failed' : ''}" data-key="a${a.n}">
         ${statusIcon(failed ? 'failed' : 'done', { size: 'sm' })}
         <div class="attempt__body">
-          <div class="attempt__head"><b>Attempt ${a.n}</b><span class="muted">${esc(clock(a.started_at))}</span>${a.model ? `<span class="tag ${escalated ? 'tag--agent' : ''}">${ICONS.agent}${esc(modelName(a.model))}</span>` : ''}${a.cost_usd != null ? `<span class="muted">${money(a.cost_usd)}</span>` : ''}</div>
-          ${escalated ? `<p class="callout callout--agent"><b>Agent decision:</b> attempt ${prev.n} failed a check, so the builder retried on a stronger model, ${esc(modelName(a.model))}, with the failure as feedback.</p>` : ''}
-          ${checkChips(a.checks, { detail: true })}
-          ${a.error && !Object.values(a.checks || {}).some((c) => c && c.pass === false) ? `<p class="check-fail">${esc(a.error)}</p>` : ''}
-          ${a.agent_said ? `<p class="attempt__said"><span class="muted">Builder said:</span> ${esc(a.agent_said)}</p>` : ''}
+          <div class="attempt__head"><b>Attempt ${a.n}</b><span class="muted">${esc(clock(a.started_at))}</span>${a.model ? `<span class="tag ${escalated ? 'tag--agent' : ''}">${ICONS.agent}${esc(modelName(a.model))}</span>` : ''}${a.cost_usd != null ? `<span class="muted">${money(a.cost_usd)}</span>` : ''}
+            <span class="attempt__sum${failed ? ' is-failed' : ''}">${bad.length ? `Failed: ${esc(bad.join(', '))}` : a.error ? 'Failed' : 'All checks passed'}</span>
+            ${foldButton(key, { name: `attempt ${a.n}` })}</div>
+          ${foldBody(key, more, { cls: 'attempt__more' })}
         </div>
       </li>`;
     })
@@ -464,7 +485,7 @@ export function renderVariants(run, ui, S = { code: {} }) {
   const tab = ui.variantTab === 'code' && v ? 'code' : 'overview';
   const pub = publishFor(run, sel)[0];
   return `<section class="view">
-    ${viewHead('Variants', 'Each idea is built into your shop behind a feature flag, then checked: does it build, can shoppers still add to cart, is it visible, does it work on a phone. A failed check makes the builder try again.', '', 'variants')}
+    ${viewHead('Variants', 'Each idea you picked, built into your shop behind a feature flag and checked before shoppers see it; a failed check makes the builder try again.', '', 'variants')}
     <div class="card table-card">
       <table class="table variants-table">
         <thead><tr><th>Variant</th><th>Checks</th><th>Attempts</th><th>Lab${xp('labscore')}</th><th class="num">Cost</th></tr></thead>

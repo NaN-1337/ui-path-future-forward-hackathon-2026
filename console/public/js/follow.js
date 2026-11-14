@@ -7,8 +7,9 @@ const GATE_VIEW = { competitors: 'competitors', patterns: 'patterns', golive: 'l
 // A gate sits right after its step in the order, so reaching it always counts as moving forward.
 const GATE_AT = { competitors: 0.5, patterns: 2.5, golive: 4.5, winner: 5.5 };
 const GATE_TEXT = { competitors: 'pick the shops to learn from', patterns: 'pick the ideas to build', golive: 'choose what goes live', winner: 'pick the winner' };
-const STARTED = { discover: 'Discovery started', capture: 'Captures started', patterns: 'Pattern search started', build: 'Building started', lab: 'Lab started', live: 'Live test started', winner: 'Winner step started' };
-export const VIEW_LABEL = { competitors: 'Competitors', capture: 'Captures', patterns: 'Patterns', research: 'Research', variants: 'Variants', lab: 'Lab', live: 'Live test', log: 'Agent log' };
+// Toasts name the pipeline step the agent moved to, with the same names as the pipeline and the page heads.
+const STARTED = { discover: 'Competitors started', capture: 'Captures started', patterns: 'Patterns started', build: 'Variants started', lab: 'Lab started', live: 'Live test started', winner: 'Winner started' };
+export const VIEW_LABEL = { competitors: 'Competitors', capture: 'Captures', patterns: 'Patterns', research: 'Research', variants: 'Variants', lab: 'Lab', live: 'Live test', log: 'Activity log' };
 
 /** Where the agent is right now: the approval it waits for, else the first step that is running. null when idle. */
 export function agentFocus(run) {

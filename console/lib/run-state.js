@@ -543,7 +543,7 @@ function classifyFileGroup(relPath) {
   if (relPath.startsWith('variants/') || relPath === 'publish.json') return 'Variants';
   if (relPath.startsWith('lab/')) return 'Lab';
   if (relPath === 'approvals.json') return 'Approvals';
-  if (relPath === 'log.jsonl' || relPath === 'runner.out' || relPath.startsWith('runner/')) return 'Agent log';
+  if (relPath === 'log.jsonl' || relPath === 'runner.out' || relPath.startsWith('runner/')) return 'Activity log';
   return 'Other';
 }
 
@@ -739,13 +739,15 @@ export function computeCost({ log, variants, labResults, aa }) {
   return { discovery: round(discovery), patterns: round(patterns), build: round(build), lab: round(lab), total: round(discovery + patterns + build + lab) };
 }
 
+// [key, name, view]. The name is the name of the page the step opens (one naming everywhere: pipeline, page heads,
+// Explain, How it works); the key stays the agent's step id.
 const STAGE_DEFS = [
-  ['discover', 'Discover', 'competitors'],
-  ['capture', 'Capture', 'capture'],
+  ['discover', 'Competitors', 'competitors'],
+  ['capture', 'Captures', 'capture'],
   ['patterns', 'Patterns', 'patterns'],
-  ['build', 'Build', 'variants'],
+  ['build', 'Variants', 'variants'],
   ['lab', 'Lab', 'lab'],
-  ['live', 'Live', 'live'],
+  ['live', 'Live test', 'live'],
   ['winner', 'Winner', 'live'],
 ];
 export const GATE_STAGE = { competitors: 'discover', patterns: 'patterns', golive: 'live', winner: 'winner' };
@@ -772,7 +774,7 @@ export function computeStages(ctx) {
   else if (rejected('competitors')) st.discover = 'stopped';
   else if (approved('competitors')) st.discover = 'done';
   else st.discover = busy;
-  count.discover = sites.length ? (approved('competitors') ? `${approvals.competitors.items.length} of ${plural(sites.length, 'shop')}` : plural(sites.length, 'shop')) : '';
+  count.discover = sites.length ? (approved('competitors') ? `${approvals.competitors.items.length}/${plural(sites.length, 'shop')}` : plural(sites.length, 'shop')) : '';
 
   // Capture
   const picked = approved('competitors') ? approvals.competitors.items : [];
@@ -809,7 +811,7 @@ export function computeStages(ctx) {
   else if (buildable.length && buildable.every((p) => p.phase === 'failed')) st.build = 'failed';
   else st.build = ph.length ? 'done' : busy;
   const builtOk = buildable.filter((p) => p.phase === 'voting' || p.phase === 'scored').length;
-  count.build = ph.length ? (st.build === 'done' ? `${builtOk} of ${plural(ph.length, 'variant')}` : `${builtOk}/${ph.length} built`) : '';
+  count.build = ph.length ? `${builtOk}/${ph.length} built` : '';
   if (n('failed')) count.buildNote = `${n('failed')} failed`;
 
   const scored = n('scored');

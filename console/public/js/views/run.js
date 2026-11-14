@@ -1,8 +1,8 @@
 import { FEATURES } from '../features.js';
-// App chrome (sidebar, top bar) and the run page: header, pipeline, "your turn" banner, the selected stage view, activity rail.
+// App chrome (sidebar with the runs list, top bar) and the run page: header (with Research and the Activity log), the
+// pipeline (the step navigation), the "your turn" banner, the selected stage view and the activity rail.
 import { esc, attr } from '../dom.js';
 import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, RUN_STATUS, ICONS, num, pixels, variantName, chip } from '../ui.js';
-import { dropdown } from '../dropdown.js';
 import { renderCompetitors, renderCapture, renderPatterns, renderVariants } from './stages.js';
 import { renderLab } from './lab.js';
 import { renderLive } from './live.js';
@@ -13,6 +13,10 @@ import { xp } from '../explain.js';
 /** The Explain icon (also on the approval panel's own Explain toggle). */
 export const HELP = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><rect x="7.25" y="10.8" width="1.5" height="1.5" fill="currentColor"/></svg>`;
 
+/**
+ * Every view of a run page: [view (URL), name, pipeline step]. The pipeline is the step navigation (one node per step,
+ * named like the page it opens); Research and the Activity log have no step and sit in the run header instead.
+ */
 export const RUN_VIEWS = [
   ['competitors', 'Competitors', 'discover'],
   ['capture', 'Captures', 'capture'],
@@ -21,7 +25,7 @@ export const RUN_VIEWS = [
   ['variants', 'Variants', 'build'],
   ['lab', 'Lab', 'lab'],
   ['live', 'Live test', 'live'],
-  ['log', 'Agent log', null],
+  ['log', 'Activity log', null],
 ];
 const GATE_VIEW = { competitors: 'competitors', patterns: 'patterns', golive: 'lab', winner: 'live' };
 
@@ -35,39 +39,81 @@ export function defaultView(run) {
 }
 
 // ---------- chrome ----------
+/** Runs in the sidebar: what needs you first, then running (or stuck), then finished; newest first inside each. */
+const needsYou = (r) => Boolean(r.pendingGate && r.status !== 'error');
+const runRank = (r) => (needsYou(r) ? 0 : ['running', 'paused', 'error'].includes(r.status) ? 1 : 2);
+const createdAt = (r) => r.brief?.created_at || '';
+/** [status icon state, short line] for one run summary: "Needs you: pick ideas", "Running: Variants", "Done". */
+export function runStatusLine(r) {
+  if (needsYou(r)) return ['waiting', GATE_COPY[r.pendingGate]?.short || r.pendingGate];
+  if (r.status === 'running') return ['running', `Running · ${r.stage?.label || 'working'}`];
+  const [state, text] = RUN_STATUS[r.status] || ['pending', r.status];
+  return [state, text];
+}
+const SIDEBAR_RUNS = 8;
+
+function runsNav(S) {
+  const r = S.route;
+  const open = S.ui.runsNav !== false;
+  const runs = S.runs;
+  const cur = r.name === 'run' ? r.runId : null;
+  const waiting = (runs || []).filter(needsYou).length;
+  const item = (x) => {
+    const [state, text] = runStatusLine(x);
+    const on = x.run_id === cur;
+    return `<li data-key="${esc(x.run_id)}"><a class="run-nav__item${on ? ' is-active' : ''}${state === 'waiting' ? ' is-attn' : ''}" href="/runs/${encodeURIComponent(x.run_id)}" data-nav${on ? ' aria-current="page"' : ''} title="${esc(`${x.run_id} · ${state === 'waiting' ? `Needs you: ${text.toLowerCase()}` : text}`)}">
+      ${statusIcon(state, { size: 'xs', label: false })}<span class="run-nav__text"><span class="run-nav__status">${esc(text)}</span><span class="run-nav__when">${esc(dateTime(createdAt(x)))}${x.lucky ? ' · lucky' : ''}</span></span></a></li>`;
+  };
+  let list = '';
+  if (runs && !runs.length) list = '<p class="run-nav__empty">No runs yet. Start one from Overview.</p>';
+  else if (runs) {
+    const sorted = [...runs].sort((a, b) => runRank(a) - runRank(b) || createdAt(b).localeCompare(createdAt(a)));
+    const shown = sorted.slice(0, SIDEBAR_RUNS);
+    const current = cur && !shown.some((x) => x.run_id === cur) ? sorted.find((x) => x.run_id === cur) : null;
+    if (current) shown.push(current);
+    const groups = new Map();
+    for (const x of shown) {
+      const h = host(x.brief.shop_url);
+      if (!groups.has(h)) groups.set(h, []);
+      groups.get(h).push(x);
+    }
+    list = `<ul class="run-nav__groups">${[...groups]
+      .map(([h, xs], i) => `<li class="run-nav__group" data-key="g-${esc(h)}"><p class="run-nav__shop" id="run-nav-g${i}" title="${esc(h)}">${esc(h)}</p><ul class="run-nav__list" aria-labelledby="run-nav-g${i}">${xs.map(item).join('')}</ul></li>`)
+      .join('')}</ul>`;
+  }
+  const all = runs && runs.length > 0 ? `View all runs${runs.length > SIDEBAR_RUNS ? ` (${runs.length})` : ''}` : 'View all runs';
+  // While the list is open the run (or "View all runs") is highlighted; folded, the Runs item itself is.
+  const here = !open && (r.name === 'run' || r.name === 'runs');
+  return `<div class="run-nav${open ? ' is-open' : ''}">
+    <div class="run-nav__top">
+      <button type="button" class="nav__item run-nav__head${here ? ' is-active' : ''}" data-action="toggle-runs-nav" aria-expanded="${open}" aria-controls="run-nav-body">
+        ${ICONS.activity}<span class="run-nav__label">Runs</span>${!open && waiting ? `<span class="run-nav__count" title="${waiting} ${waiting === 1 ? 'run needs' : 'runs need'} you">${waiting}</span>` : ''}${ICONS.chevron}
+      </button>${xp('runs-nav')}
+    </div>
+    <div class="run-nav__body" id="run-nav-body"${open ? '' : ' hidden'}>
+      ${list}
+      <a class="run-nav__all${r.name === 'runs' ? ' is-active' : ''}" href="/runs" data-nav${r.name === 'runs' ? ' aria-current="page"' : ''}>${esc(all)}${ICONS.chevron}</a>
+    </div>
+  </div>`;
+}
+
 export function renderSidebar(S) {
   const r = S.route;
   const run = r.name === 'run' || (r.name === 'how' && S.run && S.run.run_id === r.runId) ? S.run : null;
-  const view = r.name === 'run' ? S.view : null;
   const item = (href, label, active, icon = '') =>
     `<a class="nav__item${active ? ' is-active' : ''}" href="${href}" data-nav${active ? ' aria-current="page"' : ''}>${icon}<span>${esc(label)}</span></a>`;
-  const stageState = (key) => run?.stages.find((s) => s.key === key)?.state || 'pending';
   return `<aside class="sidebar${S.ui.navOpen ? ' is-open' : ''}" aria-label="Main"><div class="sidebar__inner">
     <a class="brand" href="/" data-nav aria-label="${esc(S.config.product)} home">
       <span class="brand__mark" aria-hidden="true"><i></i><i></i></span>
       <span class="brand__name">${esc(S.config.product)}</span>
     </a>
-    <nav class="nav">
+    <nav class="nav" aria-label="Pages">
       ${item('/', 'Overview', r.name === 'overview', ICONS.shop)}
-      ${item('/runs', 'Runs', r.name === 'runs', ICONS.activity)}
       ${item(`/history${S.ui.historyShop ? `?shop=${encodeURIComponent(S.ui.historyShop)}` : ''}`, 'History', r.name === 'history', ICONS.history)}
       ${FEATURES.vercel ? item('/connections', 'Connections', r.name === 'connections', ICONS.plug) : ''}
       ${item(`/how${run ? `?run=${encodeURIComponent(run.run_id)}` : ''}`, 'How it works', r.name === 'how', ICONS.file)}
+      ${runsNav(S)}
     </nav>
-    ${
-      run
-        ? `<div class="nav__run">
-            <p class="nav__run-label"><span>${esc(host(run.brief.shop_url))}</span><span class="nav__run-id">${esc(run.run_id)}</span></p>
-            <nav class="nav nav--run" aria-label="This run">
-              ${RUN_VIEWS.filter(([v]) => v !== 'research' || run.research)
-                .map(([v, label, stage]) =>
-                  item(`/runs/${encodeURIComponent(run.run_id)}/${v}`, label, view === v, stage ? statusIcon(stageState(stage === 'live' && stageState('winner') === 'waiting' ? 'winner' : stage), { size: 'xs' }) : v === 'research' ? ICONS.research : ICONS.activity),
-                )
-                .join('')}
-            </nav>
-          </div>`
-        : ''
-    }
     <div class="sidebar__foot">
       ${pixels([[1, 4], [2, 4], [2, 3], [3, 3], [3, 2], [4, 2], [4, 1]], 'px--side')}
       <p class="sidebar__who">${ICONS.person}<span>You are <b>${esc(S.ui.by)}</b></span></p>
@@ -75,8 +121,8 @@ export function renderSidebar(S) {
   </div></aside>`;
 }
 
-/** Run switcher options: grouped by shop, newest first inside a shop; the hint says what the run needs. */
-function runOptions(runs) {
+/** Run picker options (How it works): grouped by shop, newest first inside a shop; the hint says what the run needs. */
+export function runOptions(runs, { none = 'Choose a run' } = {}) {
   if (!runs.length) return [{ value: '', label: 'No runs yet' }];
   const byShop = new Map();
   for (const r of runs) {
@@ -84,28 +130,20 @@ function runOptions(runs) {
     if (!byShop.has(h)) byShop.set(h, []);
     byShop.get(h).push(r);
   }
-  const when = (r) => r.brief.created_at || '';
-  const opts = [{ value: '', label: 'Choose a run' }];
-  for (const [h, list] of byShop) {
-    for (const r of list.sort((a, b) => when(b).localeCompare(when(a)))) {
-      const status = r.pendingGate && r.status !== 'error' ? `Needs you: ${GATE_COPY[r.pendingGate].short}` : RUN_STATUS[r.status]?.[1] || r.status;
-      opts.push({ value: r.run_id, label: r.run_id, hint: [status, dateTime(when(r))].filter(Boolean).join(' · '), group: h, button: r.run_id });
+  const opts = none ? [{ value: '', label: none }] : [];
+  for (const [h, xs] of byShop) {
+    for (const r of xs.sort((a, b) => createdAt(b).localeCompare(createdAt(a)))) {
+      opts.push({ value: r.run_id, label: r.run_id, hint: [needsYou(r) ? `Needs you: ${runStatusLine(r)[1].toLowerCase()}` : runStatusLine(r)[1], dateTime(createdAt(r))].filter(Boolean).join(' · '), group: h, button: r.run_id });
     }
   }
   return opts;
 }
 
 export function renderTopbar(S) {
-  const runs = S.runs || [];
-  const cur = S.route.name === 'run' || S.route.name === 'how' ? S.route.runId || '' : '';
   const actions = S.actionRequired || [];
   const first = actions[0];
   return `<header class="topbar">
     <button type="button" class="icon-btn topbar__menu" data-action="toggle-nav" aria-label="Menu">${ICONS.menu}</button>
-    <div class="switcher">
-      <span class="switcher__label" id="run-switch-l">Run</span>
-      ${dropdown({ id: 'run-switch', label: 'Switch run', labelledby: 'run-switch-l', value: cur, size: 'sm', attrs: 'data-action="switch-run"', options: runOptions(runs) })}
-    </div>
     <div class="topbar__right">
       <button type="button" class="xp-toggle${S.ui.explain ? ' is-on' : ''}" data-action="toggle-explain" aria-pressed="${S.ui.explain}" title="Explain what each part of the screen is (press ?)">${HELP}<span>Explain</span><kbd>?</kbd></button>
       ${
@@ -171,21 +209,34 @@ function banner(run) {
   </div>`;
 }
 
+/** The pipeline: what the agent is doing, and the only step navigation. Each node opens the page of the same name. */
 function pipeline(run, view) {
-  return `<nav class="pipeline" aria-label="What the agent is doing">
+  const href = (v) => `/runs/${encodeURIComponent(run.run_id)}/${v}`;
+  return `<nav class="pipeline" aria-label="Steps of this run">
     ${xp('pipeline', { corner: true })}
     <ol>${run.stages
-      .map(
-        (s, i) => `<li class="pnode pnode--${s.state}${s.view === view && s.key !== 'winner' ? ' is-selected' : ''}${i && run.stages[i - 1].state === 'done' ? ' after-done' : ''}" data-key="${s.key}">
-          <button type="button" data-action="goto" data-view="${s.view}" aria-label="${esc(s.label)}: ${esc(s.state)}">
-            ${statusIcon(s.state)}
-            <span class="pnode__label">${esc(s.label)}</span>
-            <span class="pnode__count">${esc((s.key === 'winner' && run.approvals.winner?.approved ? variantName(run, run.approvals.winner.items[0]) : s.count) || (s.state === 'pending' ? 'Not started' : s.state === 'waiting' ? 'Your turn' : s.state === 'running' ? 'Working…' : ''))}</span>
+      .map((s, i) => {
+        const on = s.view === view && s.key !== 'winner';
+        const count = (s.key === 'winner' && run.approvals.winner?.approved ? variantName(run, run.approvals.winner.items[0]) : s.count) || (s.state === 'pending' ? 'Not started' : s.state === 'waiting' ? 'Your turn' : s.state === 'running' ? 'Working…' : '');
+        return `<li class="pnode pnode--${s.state}${on ? ' is-selected' : ''}${i && run.stages[i - 1].state === 'done' ? ' after-done' : ''}" data-key="${s.key}">
+          <a class="pnode__link" href="${href(s.view)}" data-nav${on ? ' aria-current="page"' : ''} aria-label="${esc(s.label)}: ${esc(statusWord(s.state))}${count ? `, ${esc(count)}` : ''}">
+            <span class="pnode__label" title="${esc(s.label)}">${esc(s.label)}</span>
+            <span class="pnode__count">${statusIcon(s.state, { size: 'xs', label: false })}<span title="${esc(count)}">${esc(count)}</span></span>
             ${s.note ? `<span class="pnode__note${/blocked|failed|kill/.test(s.note) ? ' pnode__note--warn' : ''}">${esc(s.note)}</span>` : ''}
-          </button>
-        </li>`,
-      )
+          </a>
+        </li>`;
+      })
       .join('')}</ol>
+  </nav>`;
+}
+const statusWord = (state) => ({ pending: 'not started', running: 'working', waiting: 'needs you', done: 'done', failed: 'failed', stopped: 'stopped', paused: 'paused' })[state] || state;
+
+/** Views of a run that are not a step: Research (lucky runs) and the Activity log. */
+function runViews(run, view) {
+  const link = (v, label, icon) =>
+    `<a class="run-views__link${view === v ? ' is-active' : ''}" href="/runs/${encodeURIComponent(run.run_id)}/${v}" data-nav${view === v ? ' aria-current="page"' : ''}>${icon}<span>${esc(label)}</span></a>`;
+  return `<nav class="run-views" aria-label="More about this run">
+    ${run.research ? link('research', 'Research', ICONS.research) : ''}${link('log', 'Activity log', ICONS.file)}${xp('run-views')}
   </nav>`;
 }
 
@@ -203,8 +254,6 @@ function runHeader(run, view, ui) {
       <div><dt>Started</dt><dd>${esc(dateTime(run.startedAt))}</dd></div>
       <div><dt>Elapsed</dt><dd data-elapsed-from="${esc(run.startedAt)}"${run.endedAt ? ` data-elapsed-to="${esc(run.endedAt)}"` : ''}>${duration((run.endedAt ? new Date(run.endedAt) : new Date()) - new Date(run.startedAt))}</dd></div>
       <div title="Discovery ${money(run.cost.discovery)}, building ${money(run.cost.build)}, lab ${money(run.cost.lab)}"><dt>LLM spend</dt><dd>${money(run.cost.total)}</dd></div>
-      <div><dt>Shoppers</dt><dd>${b.options?.persona_count || 20}</dd></div>
-
     </dl></div>
     <div class="runhead__actions">
       ${
@@ -218,6 +267,7 @@ function runHeader(run, view, ui) {
       ${run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : ''}
       ${view !== 'log' ? `<button type="button" class="btn btn--quiet btn--sm rail-toggle" data-action="toggle-rail" aria-pressed="${!ui.railHidden}">${ICONS.activity}${ui.railHidden ? 'Show activity' : 'Hide activity'}</button>` : ''}
     </div>
+    ${runViews(run, view)}
   </header>`;
 }
 

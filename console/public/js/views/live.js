@@ -3,6 +3,7 @@ import { esc } from '../dom.js';
 import { statusIcon, pct, num, variantName, ICONS, clock, chip, skeleton } from '../ui.js';
 import { viewHead } from './stages.js';
 import { xp, noiseFloor } from '../explain.js';
+import { foldButton, foldBody } from '../fold.js';
 
 /** Arms in a stable order (control first), joined with weights and kill-switch flags. */
 export function liveArms(run, results) {
@@ -20,6 +21,11 @@ export function liveArms(run, results) {
   });
 }
 
+/**
+ * One card per live arm. Folded (the default): name, leading/paused/winner state, the add-to-cart rate, its likely range
+ * (bar and words) and visitors. Details: page views, add-to-cart count, traffic share, the difference from your shop and
+ * how to read the range. In the winner panel the card's top is the radio label; Details sits outside it.
+ */
 export function armCards(run, results, { selectable = false, selected = null } = {}) {
   const arms = liveArms(run, results);
   const maxHi = Math.max(0.05, ...arms.map((a) => a.ci_high || a.rate || 0));
@@ -29,36 +35,38 @@ export function armCards(run, results, { selectable = false, selected = null } =
   const winner = run.approvals.winner?.approved ? run.approvals.winner.items[0] : null;
   const nf = noiseFloor(arms);
   const early = !nf || nf.pts == null || nf.gap < nf.pts;
+  const where = selectable ? 'pick' : '';
   return `<div class="arms" data-key="arms-${selectable ? 'pick' : 'view'}">${selectable ? '' : xp('arms', { corner: true })}${arms
     .map((a) => {
       const diff = a.id !== 'control' && ctrl?.visitors && a.visitors ? (a.rate - ctrl.rate) * 100 : null;
       const pos = (x) => `${Math.min(100, ((x || 0) / scale) * 100).toFixed(1)}%`;
       const leading = best && best.id === a.id && arms.length > 1 && a.visitors;
-      const inner = `
+      const key = `arm:${run.run_id}:${a.id}`;
+      const top = `
         <div class="arm__head">
           <span class="arm__name">${a.id === 'control' ? '<span class="arm__swatch arm__swatch--control"></span>' : '<span class="arm__swatch"></span>'}${esc(a.name)}</span>
           ${a.paused ? `<span class="tag tag--fail">${ICONS.pause}Paused by kill switch</span>` : winner === a.id ? `<span class="tag tag--people">${ICONS.check}Winner</span>` : leading ? `<span class="tag${early ? ' tag--early' : ''}" title="${early ? 'Highest so far, but the lead is smaller than the noise. More visitors could change it.' : 'Highest so far, by more than the noise level.'}">${early ? 'Leading, too early' : 'Leading'}</span>` : ''}
         </div>
-        <div class="arm__rate"><span class="bignum">${a.visitors ? pct(a.rate, 1) : '–'}</span><span class="bignum__label">add-to-cart rate</span>${a.visitors ? `<span class="bignum__sub">${num(a.add_to_cart ?? 0)} of ${num(a.visitors)} visitors added to cart</span>` : ''}</div>
+        <div class="arm__rate"><span class="bignum">${a.visitors ? pct(a.rate, 1) : '–'}</span><span class="bignum__label">add-to-cart rate</span></div>
         <div class="ci" role="img" aria-label="${a.visitors ? `Likely between ${pct(a.ci_low, 1)} and ${pct(a.ci_high, 1)}` : 'No visitors yet'}">
           <div class="ci__track">${a.visitors ? `<span class="ci__band" style="left:${pos(a.ci_low)};width:calc(${pos(a.ci_high)} - ${pos(a.ci_low)})"></span><i class="ci__dot" style="left:${pos(a.rate)}"></i>` : ''}</div>
-          <div class="ci__ticks"><span>0%</span><span>${pct(scale)}</span></div>
         </div>
-        <p class="arm__range">${a.visitors ? `Likely between <b>${pct(a.ci_low, 1)}</b> and <b>${pct(a.ci_high, 1)}</b>` : 'The likely range shows once visitors arrive'}<span class="muted"> (95% range)</span></p>
+        <p class="arm__range">${a.visitors ? `Likely between <b>${pct(a.ci_low, 1)}</b> and <b>${pct(a.ci_high, 1)}</b>` : 'The likely range shows once visitors arrive'}</p>`;
+      const foot = `<div class="arm__foot"><span class="arm__visitors"><b>${num(a.visitors ?? 0)}</b> ${(a.visitors ?? 0) === 1 ? 'visitor' : 'visitors'}</span>${foldButton(key, { name: a.name, where })}</div>`;
+      const more = `
         <dl class="arm__stats">
-          <div title="People who saw this version, each counted once"><dt>Visitors</dt><dd>${num(a.visitors ?? 0)}</dd></div>
           <div title="Pages those visitors opened; one visitor can make many views"><dt>Page views</dt><dd>${num(a.views ?? 0)}</dd></div>
           <div title="Visitors who put at least one item in the cart"><dt>Added to cart</dt><dd>${num(a.add_to_cart ?? 0)}</dd></div>
           <div title="Share of new visitors sent to this version"><dt>Traffic</dt><dd>${pct(a.share)}</dd></div>
           <div class="arm__vs" title="Difference in add-to-cart rate from your current shop, in percentage points"><dt>vs current shop</dt><dd>${a.id === 'control' ? 'Baseline' : diff == null ? '–' : `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} points`}</dd></div>
-        </dl>`;
+        </dl>
+        <p class="arm__note">${a.visitors ? `${num(a.add_to_cart ?? 0)} of ${num(a.visitors)} visitors added to cart. The bar runs from 0% to ${pct(scale)}: the dot is the rate so far, the band the 95% range the true rate is likely in.` : 'No visitors yet.'}${a.paused ? ' The kill switch paused this version: new visitors no longer see it.' : ''}</p>`;
       const cls = `arm${a.id === 'control' ? ' arm--control' : ''}${a.paused ? ' is-paused' : ''}${selected === a.id ? ' is-checked' : ''}`;
       return selectable
-        ? `<label class="${cls} arm--pick" data-key="${esc(a.id)}"><input type="radio" name="winner" value="${esc(a.id)}" data-gate-item="winner"${selected === a.id ? ' checked' : ''}><span class="pick-mark" aria-hidden="true"></span>${inner}</label>`
-        : `<article class="${cls}" data-key="${esc(a.id)}">${inner}</article>`;
+        ? `<div class="${cls} arm--pick" data-key="${esc(a.id)}"><label class="arm__pickarea"><input type="radio" name="winner" value="${esc(a.id)}" data-gate-item="winner"${selected === a.id ? ' checked' : ''}><span class="pick-mark" aria-hidden="true"></span>${top}</label>${foot}${foldBody(key, more, { where, cls: 'arm__more' })}</div>`
+        : `<article class="${cls}" data-key="${esc(a.id)}">${top}${foot}${foldBody(key, more, { where, cls: 'arm__more' })}</article>`;
     })
-    .join('')}</div>
-  <p class="arms__key"><b>How to read the cards.</b> Visitors are people, each counted once; page views are the pages they opened. Added to cart counts visitors who put at least one item in the cart. The rate is added to cart ÷ visitors, and the bar shows where the true rate likely is.</p>`;
+    .join('')}</div>`;
 }
 
 /** Plain-words warning about noise: how big a difference has to be before it means anything. */
@@ -77,9 +85,9 @@ export function noiseNote(run, results) {
 
 export function resultsNote(results, ended = false) {
   if (!results) return skeleton({ lines: 1, title: false });
-  if (ended && results.reachable) return `<p class="muted small live-updated">The test has ended. These are the final numbers. Primary metric: add to cart.</p>`;
+  if (ended && results.reachable) return `<p class="muted small live-updated">The test has ended. These are the final numbers.</p>`;
   if (!results.reachable) return `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>We can’t reach the shop at ${esc(results.url?.replace(/\/api.*$/, '') || '')} right now (${esc(results.error || 'no answer')}). The numbers update as soon as it answers.</span></div>`;
-  return `<p class="muted small live-updated">${statusIcon('running', { size: 'xs', label: false })}Updates every few seconds. Last update ${esc(clock(results.updated_at || new Date().toISOString()))}. Primary metric: add to cart.</p>`;
+  return `<p class="muted small live-updated">${statusIcon('running', { size: 'xs', label: false })}Updates every few seconds. Last update ${esc(clock(results.updated_at || new Date().toISOString()))}.</p>`;
 }
 
 export function renderLive(run, S) {
@@ -108,7 +116,6 @@ export function renderLive(run, S) {
         </div>
         ${resultsNote(results, status === 'ended')}
         ${noiseNote(run, results)}
-        ${run.pendingGate === 'winner' ? `<div class="live-summary__cta"><p>Seen enough? End the test and keep the version that works best.${xp('winner')}</p><button type="button" class="uip-cta btn-cta" data-action="open-gate" data-gate="winner">Pick winner</button></div>` : ''}
       </div>
       <div class="card qr-card">
         <img src="/api/qr.svg?run=${encodeURIComponent(run.run_id || run.brief?.run_id || "")}" width="132" height="132" alt="QR code for ${esc(pub)}">

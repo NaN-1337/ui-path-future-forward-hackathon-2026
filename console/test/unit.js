@@ -1040,10 +1040,35 @@ test('navigation: /new and /shops redirect to the Overview (/), keeping ?shop= /
   }
   const run = await import('../public/js/views/run.js').catch(() => null);
   if (run?.renderSidebar) {
-    const html = run.renderSidebar({ route: { name: 'overview' }, ui: { by: 'owner', navOpen: false }, config: { product: 'Splitpath' }, run: null });
+    const runs = [
+      { run_id: 'old', status: 'done', pendingGate: null, brief: { shop_url: 'http://a.test', created_at: '2026-11-10T10:00:00Z' }, stage: { label: 'Winner' } },
+      { run_id: 'busy', status: 'running', pendingGate: null, brief: { shop_url: 'http://b.test', created_at: '2026-11-12T10:00:00Z' }, stage: { label: 'Variants' } },
+      { run_id: 'wait', status: 'waiting', pendingGate: 'patterns', brief: { shop_url: 'http://a.test', created_at: '2026-11-11T10:00:00Z' }, stage: { label: 'Patterns' } },
+    ];
+    const S = { route: { name: 'run', runId: 'old' }, ui: { by: 'owner', navOpen: false }, config: { product: 'Splitpath' }, run: null, runs };
+    const html = run.renderSidebar(S);
     const labels = [...html.matchAll(/<span>([^<]+)<\/span><\/a>/g)].map((m) => m[1]);
-    assert.deepEqual(labels.filter((l) => l !== 'Connections'), ['Overview', 'Runs', 'History', 'How it works']);
+    assert.deepEqual(labels.filter((l) => l !== 'Connections'), ['Overview', 'History', 'How it works'], 'pages first');
+    assert.ok(html.indexOf('How it works') < html.indexOf('run-nav__label">Runs<'), 'Runs is the last top-level item');
     assert.ok(!/href="\/new"|>Shops</.test(html), 'no New run / Shops items');
+    assert.ok(!/nav--run|\/runs\/old\/(competitors|capture|log)/.test(html), 'no per-run step items in the sidebar');
+    // Runs open: grouped by shop, what needs you first, the open run highlighted, "View all runs" to /runs.
+    const order = [...html.matchAll(/data-key="(old|busy|wait)"/g)].map((m) => m[1]);
+    assert.deepEqual(order, ['wait', 'old', 'busy'], 'needs-you group first (a.test: wait, then old), then b.test');
+    assert.match(html, /class="run-nav__item is-active"[^>]*href="\/runs\/old"[^>]*aria-current="page"/);
+    assert.match(html, /class="run-nav__item is-attn"[^>]*href="\/runs\/wait"/);
+    assert.match(html, />Pick ideas</);
+    assert.match(html, /Running · Variants/);
+    assert.match(html, /href="\/runs" data-nav>View all runs/);
+    // Folded: the list is hidden, Runs itself is highlighted and counts the runs waiting for you.
+    const folded = run.renderSidebar({ ...S, ui: { ...S.ui, runsNav: false } });
+    assert.match(folded, /aria-expanded="false"/);
+    assert.match(folded, /id="run-nav-body" hidden/);
+    assert.match(folded, /nav__item run-nav__head is-active/);
+    assert.match(folded, /class="run-nav__count"[^>]*>1</);
+    // The top bar has no run chooser any more.
+    const top = run.renderTopbar({ ui: { explain: false }, actionRequired: [], runs });
+    assert.ok(!/run-switch|switcher/.test(top), 'no Run dropdown in the top bar');
   }
 });
 
@@ -1255,7 +1280,7 @@ test('explain mode: every marker in every page, panel and the viewer has a topic
   }
   // Pages without a run: their cards render with no run at all.
   const S = { ui: { xp: null, xpPos: null, newRun: { persona_count: 20, max_competitors: 5 } }, route: { name: 'history', shopId: 'lumina' }, history: { lumina: { events: 12, shop: { name: 'Lumina' }, github_url: 'https://github.com/x/y/tree/history/lumina' } } };
-  for (const k of ['shop-picker', 'shoppers', 'lucky', 'about-shop', 'waiting', 'runs-list', 'history-book', 'history-github', 'history-ideas', 'history-timeline', 'how-page', 'connections', 'gallery']) {
+  for (const k of ['shop-picker', 'shoppers', 'lucky', 'about-shop', 'waiting', 'runs-list', 'runs-nav', 'history-book', 'history-github', 'history-ideas', 'history-timeline', 'how-page', 'connections', 'gallery']) {
     assert.equal(TOPICS[k].noRun, true, `${k} opens without a run`);
     S.ui.xp = k;
     const html = renderXpCard(null, S, { n: 1, total: 3 });
@@ -1286,6 +1311,8 @@ test('explain mode: every marker in every page, panel and the viewer has a topic
 
 test('views: pattern cards carry the score sum and "Pre-selected", competitor cards their match sum, lab cells the honest score', async () => {
   const { patternRow, scoreLine, preselectedIds, renderVariants } = await import('../public/js/views/stages.js');
+  const { toggleFold, resetFolds } = await import('../public/js/fold.js');
+  resetFolds();
   const pats = [
     { id: 'p1', rank: 1, type: 'banner', page: 'home', title: 'Bar', description: 'd', evidence: [], frequency: 0.75, visibility: 3, build_cost: 1, we_have: false, needs_facts: false, score: 0.9 },
     { id: 'p2', rank: 2, type: 'proof', page: 'product', title: 'Reviews', description: 'd', evidence: [], frequency: 1, visibility: 3, build_cost: 2, we_have: false, needs_facts: true, score: 0.6 },
@@ -1295,10 +1322,19 @@ test('views: pattern cards carry the score sum and "Pre-selected", competitor ca
   ];
   const run = { run_id: 'v', brief: { country: 'RO' }, approvals: {}, patterns: { patterns: pats }, competitors: { sites: [] }, log: [], files: [], lab: { results: {}, shots: [] }, phases: {}, variants: {}, captures: {} };
   assert.deepEqual(preselectedIds(run), ['p1', 'p3', 'p5'], 'top 3 by rank, skipping needs-facts and already-have');
-  const html = patternRow(run, pats[0], { preselected: true });
+  // Folded (the default): the total, how common and "Pre-selected"; the sum and the description only under Details.
+  let html = patternRow(run, pats[0], { preselected: true });
+  assert.match(html, /data-pattern-total="p1"[\s\S]*?<b>0\.90<\/b>/);
+  assert.match(html, /Pre-selected: top 3 by score/);
+  assert.match(html, /data-action="fold" data-fold="pattern:v:p1" aria-expanded="false"/);
+  assert.ok(!/data-pattern-score=/.test(html) && !/pattern__desc/.test(html), 'folded: no sum, no description');
+  toggleFold('pattern:v:p1');
+  html = patternRow(run, pats[0], { preselected: true });
+  assert.match(html, /aria-expanded="true"/);
   assert.match(html, /data-pattern-score="p1"/);
   assert.match(html.replace(/<[^>]+>/g, ''), /0\.40·0\.75 how common\+0\.25·1\.0 visible \(above the fold\)\+0\.20·1\.0 cheap to build\+0\.15 base=0\.90/);
-  assert.match(html, /Pre-selected: top 3 by score/);
+  assert.match(patternRow(run, pats[0], { where: 'gate' }), /aria-controls="fold-gate-pattern_v_p1"[\s\S]*id="fold-gate-pattern_v_p1"/, 'panel copy: its own DOM ids, the same open state');
+  resetFolds();
   assert.ok(!/Pre-selected/.test(patternRow(run, pats[1])));
   const site = { id: 's', url: 'https://s.ro', name: 'S', score: 0.86, score_parts: { formula: 'domestic: 0.6·relevance + 0.25·search + 0.15·tld', relevance: 0.85, search: 0.7, tld_match: 1, assortment_overlap: 'most', price_match: 'same', shop_type: 'specialist', size: 'large', search_hits: 2, best_rank: 1 } };
   const line = scoreLine(run, site).replace(/<[^>]+>/g, '');

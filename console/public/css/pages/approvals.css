@@ -1,5 +1,5 @@
 /* pages/approvals.css | owner: page: Approval panel (js/views/approvals.js (+ js/split.js).)
-   Classes owned here: .scrim, .panel, .pick-list, .pick-card, .golive, .golive-row, .weight, .split, .pctbox, .split-tools, .split-total, .split-say, .adopt, .panel__tools, .panel__pre, .panel__lede, .golive-row__lab.
+   Classes owned here: .scrim, .panel, .pick-list, .pick-card (+ __pick, __more), .golive, .golive-row, .weight, .split, .pctbox, .split-tools, .split-total, .split-say, .adopt, .panel__tools, .panel__pre, .panel__lede, .golive-row__lab.
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 /* ---------- approval panel ---------- */
 .scrim {
@@ -93,13 +93,34 @@
   flex-direction: column;
   gap: 8px;
 }
+/* A shop to pick: the label (tick, name, match, reason) | Details; the match spelled out opens underneath. */
 .pick-card {
   position: relative;
-  display: flex;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'pick fold' 'more more';
+  align-items: start;
+  column-gap: 8px;
   padding: 14px 16px;
   border: 1px solid var(--line);
+}
+.pick-card__pick {
+  grid-area: pick;
+  display: flex;
+  gap: 14px;
+  min-width: 0;
   cursor: pointer;
+}
+.pick-card > .fold-btn {
+  grid-area: fold;
+  margin: -6px -8px 0 0;
+}
+.pick-card__more {
+  grid-area: more;
+  min-width: 0;
+}
+.pick-card__more:not([hidden]) {
+  padding: 8px 0 0 32px;
 }
 .pick-card:hover {
   border-color: var(--slate-1);

@@ -1,4 +1,4 @@
-// Agent activity: every log.jsonl entry plus the user's approvals, as a live event stream (rail) and as a full log page.
+// Agent activity: every log.jsonl entry plus the user's approvals, as a live event stream (rail) and as the Activity log page.
 import { esc, attr } from '../dom.js';
 import { STEP_NAMES, GATE_COPY, clock, chip, statusIcon, variantName, modelName, money, ICONS, fileUrl, num, labScore, flagChips } from '../ui.js';
 import { xp } from '../explain.js';
@@ -240,7 +240,7 @@ export function renderLogView(run, ui) {
   return `<section class="view">
     <header class="view__head">
       <div>
-        <h2 class="h2">Agent log${xp('log')}</h2>
+        <h2 class="h2">Activity log${xp('log')}</h2>
         <p class="lede">Every decision the agent made, with its reason, and every file it left behind.</p>
       </div>
       <span class="tip-wrap">
@@ -263,7 +263,7 @@ export function renderLogView(run, ui) {
   </section>`;
 }
 
-const ORDER = ['Brief', 'Competitors', 'Captures', 'Patterns', 'Variants', 'Lab', 'Approvals', 'Agent log', 'Other'];
+const ORDER = ['Brief', 'Competitors', 'Captures', 'Patterns', 'Variants', 'Lab', 'Approvals', 'Activity log', 'Other'];
 const size = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : b > 1e3 ? `${Math.round(b / 1e3)} KB` : `${b} B`);
 export function renderArtifacts(run) {
   const groups = {};
@@ -272,7 +272,7 @@ export function renderArtifacts(run) {
     <div class="card__head"><h3 class="h3">Run files${xp('files')}</h3><span class="muted">${num(run.files.length)} files in runs/${esc(run.run_id)}/</span></div>
     ${ORDER.filter((g) => groups[g])
       .map(
-        (g) => `<details class="art-group"${attr('open', ['Brief', 'Approvals', 'Agent log', 'Competitors'].includes(g))}>
+        (g) => `<details class="art-group"${attr('open', ['Brief', 'Approvals', 'Activity log', 'Competitors'].includes(g))}>
           <summary><span>${esc(g)}</span><span class="muted">${groups[g].length}</span></summary>
           <ul>${groups[g]
             .map(

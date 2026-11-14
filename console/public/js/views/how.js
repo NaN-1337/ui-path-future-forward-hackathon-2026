@@ -3,17 +3,19 @@
 import { esc } from '../dom.js';
 import { headline, statusIcon, ICONS, modelName, money, num, host, variantName, fileUrl, labScore } from '../ui.js';
 import { runModels, runCounts, DEFAULT_MODELS, xp } from '../explain.js';
+import { dropdown } from '../dropdown.js';
+import { runOptions } from './run.js';
 
 const LOOP_SVG = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3M12.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>`;
 
-// The loop, left to right. `gate` = the human approval that comes right after the step.
+// The loop, left to right, with the pipeline's names. `gate` = the human approval that comes right after the step.
 const STEPS = [
-  { key: 'discover', label: 'Discover', tool: 'Exa search', kind: 'agent', gate: { n: 1, label: 'You pick the shops' } },
-  { key: 'capture', label: 'Capture', tool: 'Firecrawl · Playwright', kind: 'agent' },
+  { key: 'discover', label: 'Competitors', tool: 'Exa search', kind: 'agent', gate: { n: 1, label: 'You pick the shops' } },
+  { key: 'capture', label: 'Captures', tool: 'Firecrawl · Playwright', kind: 'agent' },
   { key: 'patterns', label: 'Patterns', tool: 'Gemini vision', kind: 'agent', gate: { n: 2, label: 'You pick the ideas' } },
-  { key: 'build', label: 'Build', tool: 'OpenCode · Claude', kind: 'agent', loop: 'Checks fail? Retry, stronger model' },
+  { key: 'build', label: 'Variants', tool: 'OpenCode · Claude', kind: 'agent', loop: 'Checks fail? Retry, stronger model' },
   { key: 'lab', label: 'Lab', tool: 'GPT-6 Luna shoppers', kind: 'test', gate: { n: 3, label: 'You approve go-live' } },
-  { key: 'live', label: 'Live', tool: 'Your shop · SQLite', kind: 'test', gate: { n: 4, label: 'You pick the winner' } },
+  { key: 'live', label: 'Live test', tool: 'Your shop · SQLite', kind: 'test', gate: { n: 4, label: 'You pick the winner' } },
   { key: 'winner', label: 'Winner', tool: 'Everyone sees it', kind: 'people' },
 ];
 
@@ -47,7 +49,7 @@ function diagram(run) {
     }
   }
   return `<div class="loop" style="--cols:${cols.join(' ')}">
-    <div class="loop__grid" role="list" aria-label="The agent loop: Discover, Capture, Patterns, Build with retries, Lab with revise rounds, Live, Winner. You approve four times.">${cells.join('')}</div>
+    <div class="loop__grid" role="list" aria-label="The agent loop: Competitors, Captures, Patterns, Variants with retries, Lab with revise rounds, Live test, Winner. You approve four times.">${cells.join('')}</div>
     <div class="loop__legend">
       <span><i class="loop__key loop__key--agent"></i>The agent works</span>
       <span><i class="loop__key loop__key--test"></i>Testing with shoppers</span>
@@ -79,7 +81,7 @@ function stepRows(run, S) {
   const rows = [
     {
       key: 'discover',
-      name: 'Discover',
+      name: 'Competitors',
       text: `Searches the web for shops that sell what you sell, in your country and language${run?.brief?.options?.competitors_abroad === false ? '' : ' and, unless you turn it off, in other countries too'}, and has a judge model grade each one against your catalog: how much of your range it sells, its price level, what kind of shop it is and how big. Language and country are read from the page, not the domain ending. Local shops and shops abroad are ranked in two separate pools: a local shop’s match is 60% that relevance, 25% how often and how high searches found it and 15% a domain from your country; a shop abroad is 75% relevance and 25% search, never marked down for language or domain. Ties are broken by range, then searches, never at random. Local shops fill the list first; shops abroad take at most about 40% of the places. Everything it leaves out is listed with why, and you can add a site back.`,
       tools: ['Exa search', 'Exa find-similar', `Judge: ${modelName(m.judge || DEFAULT_MODELS.judge)}`],
       nums: run && sites.length ? [k.searches + k.similar ? `${k.searches + k.similar} Exa calls` : null, `${sites.length} shops proposed`, sites.some((x) => x.abroad) ? `${sites.filter((x) => x.abroad).length} abroad` : null, run.competitors?.left_out ? `${run.competitors.left_out.length} left out, with why` : filtered ? 'filtered list kept in the log' : null, spend(cost.discovery)] : null,
@@ -88,7 +90,7 @@ function stepRows(run, S) {
     { gate: 'competitors', n: 1, text: 'You pick which shops it learns from.' },
     {
       key: 'capture',
-      name: 'Capture',
+      name: 'Captures',
       text: 'Opens the pages you picked when the run started (by default home, category, product and cart, one each; up to three category or product pages per shop) on your shop and each approved competitor, and saves a full-page screenshot plus the page structure. All shops are captured at the same time; the pages of one shop go one after another, a little over a second apart. Each page gets up to 30 seconds with Firecrawl, or 25 seconds in the local browser it falls back to. A shop is given up when its home page fails, after 2 failed pages (a missing page doesn’t count) or after 3 minutes, with a short reason. A product page only counts when it shows real product signals (a price, an add-to-cart button or product data), and links that would change something on the site (add to cart, wishlist) are never followed. Cookie banners, popups, chat bubbles and open menus are closed before each screenshot; a popup that was open is saved first as its own screenshot (“Home · popup”), so the patterns step still learns from it.',
       tools: ['Firecrawl', 'Playwright (headless Chrome)'],
       nums: run && capStage?.count ? [capStage.count, capStage.note || null, Object.entries(k.methods).map(([a, b]) => `${a} ${b}`).join(', ') || null] : null,
@@ -105,7 +107,7 @@ function stepRows(run, S) {
     { gate: 'patterns', n: 2, text: 'You pick 3–4 ideas to build.' },
     {
       key: 'build',
-      name: 'Build',
+      name: 'Variants',
       loop: 'retry',
       text: 'A coding agent writes each idea as a small add-on to your shop behind a feature flag. Four checks must pass: build, shopping, visible and phone. A failure goes back to the coding agent as feedback, on a stronger model when needed.',
       tools: ['OpenCode', ...(m.build.length ? m.build.map(modelName) : [modelName(DEFAULT_MODELS.build), `${modelName(DEFAULT_MODELS.escalate)} on escalation`]), 'Playwright checks'],
@@ -124,7 +126,7 @@ function stepRows(run, S) {
     { gate: 'golive', n: 3, text: 'You choose what goes live and how to split the traffic.' },
     {
       key: 'live',
-      name: 'Live',
+      name: 'Live test',
       text: 'Real visitors are split across the versions you approved; a cookie keeps each one on the same version. The shop logs every page view and add to cart.',
       tools: ['Your shop', 'SQLite events', 'Kill switch'],
       nums: run?.approvals?.golive?.approved ? [`${Object.keys(run.approvals.golive.split || {}).length} versions`, S.results ? `${num(visitors)} visitors` : null] : null,
@@ -220,11 +222,13 @@ export function renderHow(S) {
         <p class="lede">Splitpath is an agent that runs an A/B test for your shop. It does the research, the building and the testing, and checks with you at the four points that matter.</p>
       </div>
       ${
-        run
-          ? `<p class="how__run">${statusIcon(run.status === 'error' ? 'failed' : run.status === 'waiting' ? 'waiting' : run.status, { size: 'sm' })}<span>Showing real numbers from <a class="link" href="/runs/${encodeURIComponent(run.run_id)}" data-nav>${esc(host(run.brief.shop_url))} · ${esc(run.run_id)}</a></span></p>`
-          : runs.length
-            ? `<p class="how__run muted">Pick a run in the top bar to fill this page with its numbers.</p>`
-            : ''
+        runs.length
+          ? `<div class="how__run">
+              ${run ? statusIcon(run.status === 'error' ? 'failed' : run.status === 'waiting' ? 'waiting' : run.status, { size: 'sm' }) : ''}
+              <span id="how-run-l">${run ? `Real numbers from <a class="link" href="/runs/${encodeURIComponent(run.run_id)}" data-nav>${esc(host(run.brief.shop_url))}</a>` : 'Fill this page with the numbers of'}</span>
+              ${dropdown({ id: 'how-run', label: 'Run whose numbers this page shows', labelledby: 'how-run-l', value: run?.run_id || '', size: 'sm', attrs: 'data-action="switch-run"', options: runOptions(runs, { none: run ? null : 'Choose a run' }) })}
+            </div>`
+          : ''
       }
     </header>
     <section class="card how-loop" aria-labelledby="how-loop-title">

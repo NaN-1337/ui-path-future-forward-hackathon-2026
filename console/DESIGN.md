@@ -13,15 +13,15 @@ The look stays as it is: UiPath tokens, square corners, no shadows, Poppins head
 | `public/css/tokens.css`, `base.css`, `shell.css` | design system | propose only |
 | `public/css/components/*.css` | design system | propose only |
 | `public/app.css` (the @import list) | design system | propose only (it may only gain one line for a new page) |
-| `public/js/ui.js`, `dom.js`, `dropdown.js`, `explain.js`, `app.js` | shared | the smallest possible edit, listed in your report |
+| `public/js/ui.js`, `dom.js`, `dropdown.js`, `fold.js`, `explain.js`, `app.js` | shared | the smallest possible edit, listed in your report |
 
 These are the pages, and the views that each CSS file styles:
 
 | CSS | View(s) |
 |---|---|
 | `overview.css` | `overview.js`: Overview (`/`: connect card, waiting runs, latest runs) and Runs; the health line from `shops.js` |
-| `run.css` | `run.js`: run header, pipeline, sidebar run nav |
-| `feed.css` | `feed.js`: activity rail, Agent log |
+| `run.css` | `run.js`: run header (with the Research and Activity log links), pipeline (the step navigation), Runs list in the sidebar |
+| `feed.css` | `feed.js`: activity rail, Activity log |
 | `stages.css` | `stages.js`: Competitors, Captures, Patterns, Variants |
 | `lab.css` | `lab.js` |
 | `live.css` | `live.js` |
@@ -68,6 +68,9 @@ Is a token missing? Propose it. Do not hard-code it.
 
 ## 3. Components: use these, do not rebuild them
 
+**Navigation.** Pages are in the sidebar; Runs is its last item and opens to every run. Inside a run, the pipeline is the only step navigation: each node opens the page of the same name (Competitors, Captures, Patterns, Variants, Lab, Live test, Winner). Views that are not steps (Research, Activity log) are links in the run header. Use these names everywhere a step is named.
+
+
 | Need | Use | Where |
 |---|---|---|
 | Choose one of several | `dropdown({ id, label, value, options, attrs, size })` | `js/dropdown.js`, `components/dropdown.css` |
@@ -83,6 +86,7 @@ Is a token missing? Propose it. Do not hard-code it.
 | Loading | `statusIcon('running')`, `skeleton()`, `.btn.is-busy` | ui.js, loading.css |
 | Code | `.codebox`, `.codeview` | code.css |
 | Explain marker | `xp('topic')` | explain.js |
+| Card with more than its essentials | `foldButton(key, { name, where })` + `foldBody(key, html, { where, cls })` | `js/fold.js`, `components/fold.css` |
 
 **Dropdown.** `dropdown()` is the only select control. Never render a `<select>` and never use `appearance: none` on one. Options are `{ value, label, hint?, group?, button? }`:
 
@@ -125,6 +129,7 @@ Never use a sweeping shimmer gradient, a centred page spinner, or a blank screen
 - **Numbers that belong together** go in one `.stats` row, label over value, with tabular figures. Never put four numbers in four separate cards.
 - **Group by what the user decides on, not by file.** Runs go by shop. Events go by step. Variants go by idea.
 - **Order inside a group:** what needs you first, then running, then done. Within each of those, newest first.
+- **Fold heavy cards.** A card that carries more than what you decide on shows the essentials and a Details button (`fold.js`); the rest opens underneath. Keep the button in one place so opening never moves the card's head. Never fold away what an approval needs to be decided, and keep a card's Explain marker on its folded part. Open/closed is remembered per card for the browser tab.
 - **One level of boxing.** Never put a card inside a card. Inside a card, separate parts with `--line-soft` and spacing.
 - **Empty states** say what will appear here and what makes it appear, in one sentence (`.empty-card`, `.empty`).
 
