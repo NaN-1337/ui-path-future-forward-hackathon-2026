@@ -47,3 +47,9 @@ Every run appends events for its shop through `lib/history.js` (runner only): ru
 - **patterns** attaches `history` to each pattern and ranks with it: adopted ideas count as things the shop has; ideas that lost live or were dropped twice are pushed down with the reason; inconclusive ones may come back with a new design; never-tried ideas get a small novelty bonus — so runs don't loop over the same ideas.
 - **Winner + adopt**: when the winner is a variant and `approvals.winner.adopt` is true (default), the runner copies the variant into the shop's adopted builtins (`<pack>/runtime/adopted/<variant_id>/`, Poteca `shop/data/adopted/`), which the engine renders for everyone like a builtin — the shop's baseline improves run after run. A `reverted` event undoes it.
 - The ledger and adopted folders are mirrored to GitHub on branch `history` (one commit per event batch) when PUBLISH_VARIANTS=1.
+
+## Wider discovery and configurable captures
+- `brief.options.max_competitors` (1–10, default 5) replaces the fixed cap; `competitors_abroad` (default true) lets same-niche shops from other countries/languages through, tagged `abroad: true` with their `country`.
+- `competitors.json.left_out[]`: every candidate not proposed, with `stage` (filtered / rejected / cap), score and why. The console lets the owner add one back (append to `sites`, approved null) before approving.
+- `brief.options.capture`: `pages` (subset of home/category/product/cart) and `per_type` {category, product: 1–3}. Extra pages of a type are `captures/<site>/<page>-<n>.png/.json` with `index: n`.
+- patterns: an idea seen on several pages of the same type of one site still counts once for that site; abroad competitors count 0.5 in how-common (they're the same niche, different market).

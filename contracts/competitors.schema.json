@@ -88,6 +88,58 @@
           },
           "country": {
             "type": "string"
+          },
+          "abroad": {
+            "type": "boolean",
+            "description": "Same niche, other country/language: feeds ideas; counts half in how-common (patterns)"
+          }
+        }
+      }
+    },
+    "left_out": {
+      "type": "array",
+      "description": "Candidates the agent did not propose, with why \u2014 the owner can add one back (console appends it to sites with approved null)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "domain",
+          "url",
+          "why",
+          "stage"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "country": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "filtered",
+              "rejected",
+              "cap"
+            ],
+            "description": "filtered = cheap pre-filter (domain/marketplace), rejected = judged not a match, cap = a match but over max_competitors"
+          },
+          "added_back": {
+            "type": "boolean"
           }
         }
       }

@@ -73,6 +73,53 @@
         "lucky": {
           "type": "boolean",
           "description": "I'm feeling lucky: also learn from top-performing shops outside the niche and from published conversion research"
+        },
+        "max_competitors": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Competitor cap (default 5); references/inspiration are extra"
+        },
+        "competitors_abroad": {
+          "type": "boolean",
+          "description": "Also propose same-niche shops from other countries/languages (default true)"
+        },
+        "capture": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pages": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "home",
+                  "category",
+                  "product",
+                  "cart"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "Page types to capture (default all four)"
+            },
+            "per_type": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "category": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "product": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                }
+              },
+              "description": "How many category/product pages per site (default 1)"
+            }
+          }
         }
       }
     },

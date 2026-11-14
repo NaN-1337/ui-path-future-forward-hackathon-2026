@@ -81,6 +81,12 @@
     "note": {
       "type": "string",
       "description": "Non-error remark about a capture that succeeded (geo-redirect, cookie wall dismissed, empty cart)"
+    },
+    "index": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3,
+      "description": "Nth page of this type (1 = <page>.png/.json, n>1 = <page>-<n>.png/.json)"
     }
   }
 }
