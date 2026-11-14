@@ -112,4 +112,11 @@ LLMs are reached only through OpenRouter; every call and scrape is cached by its
 
 ## Team & credits
 
-Built for the UiPath Future Forward Hackathon 2026 by the team, with Claude Code orchestrating coding agents (Claude, GPT and Gemini models) under the team's direction. Design system by Eduard Niță (`console/DESIGN.md`). Research basis: SimAB (2026), data-driven persona agents (2026) and SimGym (2026) — see `docs/PLAN.md`.
+Built for the UiPath Future Forward Hackathon 2026 by:
+
+- **Vlad-Nicolae Badii**
+- **Eduard Niță** — console design system (`console/DESIGN.md`)
+- **Alex Vlăduț**
+- **Robert Năstase**
+
+with Claude Code orchestrating coding agents (Claude, GPT and Gemini models) under the team's direction. Research basis: SimAB (2026), data-driven persona agents (2026) and SimGym (2026) — see `docs/PLAN.md`.
