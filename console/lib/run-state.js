@@ -455,6 +455,9 @@ export function getPendingGate(log, approvals, { runnerRunning = false } = {}) {
     if (entry.decision === 'wait_approval' && entry.data?.gate) {
       const gate = entry.data.gate;
       if (!approvals || !approvals[gate]) return gate;
+      // The runner can ask again for a gate it already has (e.g. too few competitors could be read → approve a
+      // revised list). A wait logged after the approval means the owner's turn again.
+      if (entry.ts && approvals[gate].at && Date.parse(entry.ts) > Date.parse(approvals[gate].at)) return gate;
       return null;
     }
   }
