@@ -1,13 +1,16 @@
-<section class="p2-offer" data-pattern="p2" aria-labelledby="p2-offer-title">
-  <h2 id="p2-offer-title">Costuri și plată</h2>
-  <dl class="p2-offer__details">
-    <div class="p2-offer__row">
-      <dt>Livrare</dt>
-      <dd><strong>Transport gratuit peste {{shop.free_shipping_threshold}} {{shop.currency}}</strong><span>În rest, {{shop.shipping_cost}} {{shop.currency}}.</span></dd>
-    </div>
-    <div class="p2-offer__row">
-      <dt>Plată</dt>
-      <dd>{{shop.payment_methods.0}}, {{shop.payment_methods.1}}, {{shop.payment_methods.2}}</dd>
-    </div>
-  </dl>
+<section class="p2-offer" data-pattern="p2" aria-label="Ce include prețul">
+  <ul class="p2-offer__list">
+    <li class="p2-offer__item">
+      <svg class="p2-offer__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="12" height="10" rx="1"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+      <div><strong>Transport {{shop.shipping_cost}} {{shop.currency}}</strong><span>Gratuit pentru comenzile peste {{shop.free_shipping_threshold}} {{shop.currency}}.</span></div>
+    </li>
+    <li class="p2-offer__item">
+      <svg class="p2-offer__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
+      <div><strong>Reducerea e deja în preț</strong><span>La produsele {{shop.discounts.0.label}}, prețul redus e pe eticheta din imagine.</span></div>
+    </li>
+    <li class="p2-offer__item">
+      <svg class="p2-offer__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+      <div><strong>Plătești la livrare</strong><span>Ramburs, card bancar sau transfer bancar.</span></div>
+    </li>
+  </ul>
 </section>
