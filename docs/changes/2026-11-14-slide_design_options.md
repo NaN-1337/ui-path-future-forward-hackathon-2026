@@ -29,6 +29,7 @@
 - Slide 5: each logo now has the technology name next to it, two per row; the flow sits a little higher and the approval boxes a little lower so they do not touch the cards.
 - Slide 5 title is now "Arhitectura din spate."
 - New slide 06, "Cel mai tare: se corectează singur": the builder, its 5 checks, the synthetic lab and the decision in a row, with the two loops (a failed check goes back to the builder up to 3 times; an unclear lab result sends the shoppers' objections back for a rewrite), and three strong points from the code: a vision design check, browsing that can veto a vote win, and asking you when the models disagree. The deck now has 9 slides.
+- Slide 5: one technology per row; the lab card shows only OpenAI, Claude, Gemini and Meta Llama.
 
 ## Why
 The team needs to pick a slide look before writing the final story.

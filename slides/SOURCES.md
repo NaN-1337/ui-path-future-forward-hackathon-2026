@@ -31,7 +31,7 @@ Facts come from the code on main (commit c7162bd): `docs/BRIEF.md`, `agent/lab/R
 
 ## Logos on slide 05
 
-`slides/logos/` holds the official logos of the tools and model makers the code uses, shown only to say we use them. They are trademarks of their owners. Files come from Simple Icons (CC0: Playwright, OpenCode, Node.js, SQLite, Cloudflare; brand colours added) and LobeHub Icons (MIT: Exa, Firecrawl, Claude, OpenAI, Gemini, Z.ai, Qwen, Mistral, Meta, OpenRouter). Which stage uses which: discovery Exa, Firecrawl, Playwright; patterns Gemini via OpenRouter; builder OpenCode with Claude, checks in Playwright; lab panel OpenAI, Anthropic, Google, Z.ai (GLM), Qwen, Mistral, Meta (`agent/lab/models.js`); live test Node.js, SQLite, Cloudflare Tunnel.
+`slides/logos/` holds the official logos of the tools and model makers the code uses, shown only to say we use them. They are trademarks of their owners. Files come from Simple Icons (CC0: Playwright, OpenCode, Node.js, SQLite, Cloudflare; brand colours added) and LobeHub Icons (MIT: Exa, Firecrawl, Claude, OpenAI, Gemini, Z.ai, Qwen, Mistral, Meta, OpenRouter). Which stage uses which: discovery Exa, Firecrawl, Playwright; patterns Gemini via OpenRouter; builder OpenCode with Claude, checks in Playwright; lab panel OpenAI, Anthropic, Google, Z.ai (GLM), Qwen, Mistral, Meta (`agent/lab/models.js`; the slide shows only OpenAI, Claude, Gemini and Meta Llama, the files for the other three stay unused); live test Node.js, SQLite, Cloudflare Tunnel.
 
 ## For questions: what is missing on the market
 
