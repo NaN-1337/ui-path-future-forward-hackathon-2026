@@ -1,0 +1,61 @@
+html[data-variant="v-p2-banner"] .p2-bar {
+  background: var(--forest);
+  color: var(--white);
+  font-family: var(--text);
+}
+html[data-variant="v-p2-banner"] .p2-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 10px var(--pad);
+  min-height: 48px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+html[data-variant="v-p2-banner"] .p2-icon {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  color: var(--sun);
+}
+html[data-variant="v-p2-banner"] .p2-text {
+  margin: 0;
+  max-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 20px;
+  row-gap: 2px;
+  line-height: 1.3;
+}
+html[data-variant="v-p2-banner"] .p2-lead {
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--white);
+}
+html[data-variant="v-p2-banner"] .p2-support {
+  font-size: 15px;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--white) 86%, var(--forest));
+}
+@media (max-width: 600px) {
+  html[data-variant="v-p2-banner"] .p2-inner {
+    padding: 10px 20px;
+    align-items: flex-start;
+  }
+  html[data-variant="v-p2-banner"] .p2-icon {
+    margin-top: 1px;
+  }
+  html[data-variant="v-p2-banner"] .p2-text {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  html[data-variant="v-p2-banner"] .p2-lead {
+    font-size: 16px;
+  }
+  html[data-variant="v-p2-banner"] .p2-support {
+    font-size: 14px;
+  }
+}
