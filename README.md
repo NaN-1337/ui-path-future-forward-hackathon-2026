@@ -2,11 +2,11 @@
 
 **UiPath Future Forward Hackathon 2026 · track: Agents in Action**
 
-A small shop doesn't have a conversion team or the traffic to A/B test many ideas. Splitpath does the work of one:
-it studies competitor shops, spots what they do that the shop doesn't, **builds** those ideas into the shop as real
-variants, **tests** them with synthetic shoppers first, and only then puts the survivors in a **live A/B test** with
-real visitors. The owner stays in control at four approvals, and every decision the agent takes is written down with
-its reason.
+A small shop usually has no conversion team and not enough traffic to A/B test many ideas. Splitpath is our attempt
+to help with that: it studies competitor shops, looks for things they do that the shop doesn't, **builds** those ideas
+into the shop as variants, **tests** them with synthetic shoppers first, and only then puts the remaining ones in a
+**live A/B test** with real visitors. The owner approves the four key steps, and the agent writes down each decision
+with its reason.
 
 ![Run page: the agent's pipeline, live activity and the owner's turn](docs/img/run.png)
 
@@ -36,15 +36,15 @@ Shop URL ─▶ Competitors ─▶ Captures ─▶ Patterns ─▶ Variants ─�
 | **Captures** | Full-page screenshots of home, category, product and cart for each shop. Closes cookie banners/popups first (popups are saved separately, they're patterns too), finds pages even when a shop names them oddly (sitemap, structured data, an AI pick, clicking like a person), gives up on blocked sites without stalling the run. | Firecrawl, Playwright |
 | **Patterns** | A vision model marks banners, benefit rows, reviews, offer framing, popups… on every page, with evidence crops. Ranks the gaps your shop has by how common, how visible and how cheap they are — and by what earlier runs on this shop learned. Ideas that need facts the shop can't back (reviews, stock, discounts) are flagged and never built with invented data. **You pick 3–4.** | Gemini 3.8 Flash (vision) |
 | **Variants** | Builds each idea as a variant of the shop with a coding agent, then checks it: builds, shopping still works, visible, fine on a phone, and a design review against the shop's own design. A failed check goes back to the builder with the failure; no improvement → a different approach or model. | OpenCode with Claude Opus 5.5 (Sonnet / GPT-6.1 Sol on retries), Sonnet 5.5 design reviewer |
-| **Lab** | A shopper panel generated **for this shop** (from its catalog, prices and terms) judges each variant twice: a side-by-side screenshot vote by a panel mixed across 7 AI model families, and browsing sessions where shoppers actually use the shop (scroll, open products, add to cart). Promotes only with a meaningful, consistent preference; otherwise revises once with the shoppers' objections, or asks you. A fairness check (identical pages) runs first. | 7 model families via OpenRouter, Playwright |
+| **Lab** | A shopper panel generated **for this shop** (from its catalog, prices and terms) judges each variant twice: a side-by-side screenshot vote by a panel mixed across 7 AI model families, and browsing sessions where shoppers use the shop (scroll, open products, add to cart). Promotes only with a meaningful, consistent preference; otherwise revises once with the shoppers' objections, or asks you. A fairness check (identical pages) runs first. | 7 model families via OpenRouter, Playwright |
 | **Live test** | **You approve what goes live and the traffic split (%).** Real visitors get a version by cookie; views, add-to-cart and checkout are logged; a kill switch pauses a variant if it errors. | our own split + stats (Wilson intervals) |
 | **Winner** | **You pick the winner** and can make it permanent: it becomes part of the shop for everyone, and the next run starts from the improved shop. | |
 
 ![The lab: who judged, the fairness check, and each variant's verdict](docs/img/lab.png)
 
-## Why it's an agent, not a pipeline (Agent design)
+## How the agent decides its next step
 
-The next step always depends on what just happened — all visible on the run's timeline with the reason:
+We tried to make the next step depend on what just happened, rather than a fixed sequence. Each of these shows up on the run's timeline with its reason:
 
 - **Blocked or odd sites:** a site that times out or blocks bots is skipped with a reason; pages are found by other means when the usual URLs don't exist; if fewer than two competitors can be read, the agent asks the owner for replacements.
 - **Build retries driven by check failures:** the failing check's output (e.g. *"Volt's own deal bar covers this block"*, *"title is 8 px too wide on a phone"*, *"design 5/10: …"*) is fed into the next attempt; no improvement → change approach or model.
@@ -53,21 +53,23 @@ The next step always depends on what just happened — all visible on the run's 
 - **Memory across runs:** a per-shop history book (adopted / won / lost live / dropped / inconclusive) changes how ideas are ranked next time, so runs don't loop over the same ideas.
 - **One live test per shop:** a second go-live waits for the first to end instead of mixing visitors.
 
-## Judging criteria → where to look
+## How we approached each judging criterion
 
-| Criterion | Evidence |
-|---|---|
-| **Working result** | One run goes from shop URL to a live split; every step writes inspectable files under `runs/<run_id>/` (validated against JSON Schemas in `contracts/`); variant code is pushed to `variants/<run_id>`; `node scripts/prod-e2e.js` drives the deployed console end to end. |
-| **User value** | Six realistic shops in different verticals, each with patterns it already has; a run ends with tested, on-brand variants and real-visitor numbers, without a conversion team. |
-| **Agent design** | See the section above; every decision is a line in `log.jsonl` with its reason. |
-| **Originality** | The closed loop from competitor (and cross-niche, research-backed) evidence → built variants → synthetic shoppers who vote *and* browse → gated live test → permanent adoption and memory. |
-| **Usability & control** | Four approvals, a **Stop run** button at any step, plain-language explanations, and an **Explain** mode (press `?`) that annotates every number on every screen with what it is, how the agent got it and which file it comes from. |
+A short guide to where you can check each one for yourself; the limits are listed further down.
+
+| Criterion | What we did | Where to check it |
+|---|---|---|
+| **Working result** | A run can go from a shop URL to a live split test. | The files each step writes under `runs/<run_id>/` (checked against the JSON Schemas in `contracts/`); variant code on `variants/<run_id>`; `node scripts/prod-e2e.js` runs the deployed console end to end. |
+| **User value** | We aimed at owners without a conversion team: a run ends with variants that were checked and tested, plus real-visitor numbers. | Six test shops in different verticals, each with some patterns already in place, so the agent has to find real gaps. |
+| **Agent design** | The agent picks its next step from results: retries, revisions, skips, or handing the decision to the owner. | The section above; each decision is a line in `log.jsonl` with its reason. |
+| **Originality** | We combine competitor evidence, built variants, synthetic shoppers who vote *and* browse, a gated live test and a per-shop memory in one loop. | The Lab and Live test steps of a run; the `history` branch. |
+| **Usability & control** | The owner approves four steps and can stop a run at any time; we tried to explain things in plain language. | The **Stop run** button; **Explain** mode (press `?`), which says what a number is, how the agent got it and which file it comes from. |
 
 ![Explain mode inside an approval panel](docs/img/explain.png)
 
 ## What the builder produces
 
-Variants must look like the shop's own designer made them — the builder gets the shop's design tokens and a design brief, and a reviewer scores every build.
+We want variants to fit the shop's existing design. The builder gets the shop's design tokens and a design brief, and a reviewer model scores every build; builds below the bar are marked as such.
 
 ![Before (left) and after a design-reviewed build (right)](docs/img/before-after.png)
 
@@ -119,4 +121,4 @@ Built for the UiPath Future Forward Hackathon 2026 by:
 - **Alex Vlăduț**
 - **Robert Năstase**
 
-with Claude Code orchestrating coding agents (Claude, GPT and Gemini models) under the team's direction. Research basis: SimAB (2026), data-driven persona agents (2026) and SimGym (2026) — see `docs/PLAN.md`.
+Research basis: SimAB (2026), data-driven persona agents (2026) and SimGym (2026) — see `docs/PLAN.md`.
