@@ -271,9 +271,12 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
   let res = null;
   let method = null;
 
-  if (!direct && fire.hasFirecrawl() && !state.fcDown) {
+  // Firecrawl only when it has a free slot (or the page is already cached); otherwise straight to the local browser.
+  const fcCached = !direct && fire.hasFirecrawl() && !state.fcDown && fire.isCachedScrape(url, opts);
+  const fcSlot = !direct && fire.hasFirecrawl() && !state.fcDown && !fcCached && !opts.offline && process.env.OFFLINE !== '1' && fire.tryAcquireSlot();
+  if (fcCached || fcSlot || (!direct && fire.hasFirecrawl() && !state.fcDown && (opts.offline || process.env.OFFLINE === '1'))) {
     try {
-      const r = await fire.scrape(url, opts);
+      const r = await fire.scrape(url, opts).finally(() => { if (fcSlot) fire.releaseSlot(); });
       attempts.push({ method: 'firecrawl', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl });
       if (r.status === 'ok') { res = r; method = 'firecrawl'; }
     } catch (e) {
@@ -284,7 +287,8 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
         log({ step: 'capture', decision: 'firecrawl_disabled', level: 'warn', reason: `Firecrawl is unusable for this run (${state.fcDown}); every remaining page goes straight to the local browser.`, data: { error: state.fcDown } });
       }
     }
-  } else if (!direct) attempts.push({ method: 'firecrawl', status: 'failed', error: state.fcDown || 'FIRECRAWL_API_KEY not set' });
+  } else if (!direct && (state.fcDown || !fire.hasFirecrawl())) attempts.push({ method: 'firecrawl', status: 'failed', error: state.fcDown || 'FIRECRAWL_API_KEY not set' });
+  // (Firecrawl busy: no attempt recorded — the page simply goes to the local browser, no fallback warning.)
 
   const notFound = attempts.length === 1 && [404, 410].includes(attempts[0].code);
   if (!res && !notFound) {

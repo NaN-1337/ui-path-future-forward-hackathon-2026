@@ -10,6 +10,14 @@ import { cropPng, pngInfo, isPng } from './png.js';
 
 const BASE = 'https://api.firecrawl.dev/v2';
 export const hasFirecrawl = () => Boolean(process.env.FIRECRAWL_API_KEY);
+// At most FIRECRAWL_CONCURRENCY live scrapes at once (the plan queues the rest until they time out). A page that
+// would have to wait goes straight to the local browser instead; cache hits never need a slot.
+const FC_LIMIT = Math.max(1, Number(process.env.FIRECRAWL_CONCURRENCY || 3));
+let fcActive = 0;
+export function tryAcquireSlot() { if (fcActive >= FC_LIMIT) return false; fcActive++; return true; }
+export function releaseSlot() { fcActive = Math.max(0, fcActive - 1); }
+const scrapeInput = (url, opts = {}) => ({ v: VERSION, url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT, ...(opts.intl && { location: 'US' }) });
+export const isCachedScrape = (url, opts = {}) => fs.existsSync(path.join(cacheDir('firecrawl'), `${hashKey(scrapeInput(url, opts))}.json`));
 const headers = () => ({ Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, 'content-type': 'application/json' });
 const VERSION = 2; // 2: scoped overlay dismissal (cookie, newsletter, chat, region, drawer) + popup screenshot
 // A slow shop must not hold the run: Firecrawl gives up on the page after 30 s, our request after 40 s, the screenshot download after 15 s.
@@ -24,7 +32,7 @@ const scrollActions = Array.from({ length: 4 }, () => [{ type: 'scroll', directi
  */
 export async function scrape(url, opts = {}) {
   // opts.intl (inspiration sites abroad): ask Firecrawl for a US / English visit. Only then is it part of the cache key.
-  const input = { v: VERSION, url, viewport: VIEWPORT, maxHeight: MAX_SHOT_HEIGHT, ...(opts.intl && { location: 'US' }) };
+  const input = scrapeInput(url, opts);
   const cache_key = hashKey(input);
   const value = await cached('firecrawl', input, async () => {
     if (!hasFirecrawl()) throw new Error('FIRECRAWL_API_KEY not set');
