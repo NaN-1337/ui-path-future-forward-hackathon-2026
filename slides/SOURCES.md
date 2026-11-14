@@ -28,6 +28,10 @@ Facts come from the code on main (commit c7162bd): `docs/BRIEF.md`, `agent/lab/R
   - Data-driven personas: 0.75–0.90. https://arxiv.org/html/2609.01038
 - **~2 minute pe variantă.** Measured on Poteca, 20 votes + 12 sessions (`agent/lab/README.md`).
 
+## Logos on slide 05
+
+`slides/logos/` holds the official logos of the tools and model makers the code uses, shown only to say we use them. They are trademarks of their owners. Files come from Simple Icons (CC0: Playwright, OpenCode, Node.js, SQLite, Cloudflare; brand colours added) and LobeHub Icons (MIT: Exa, Firecrawl, Claude, OpenAI, Gemini, Z.ai, Qwen, Mistral, Meta, OpenRouter). Which stage uses which: discovery Exa, Firecrawl, Playwright; patterns Gemini via OpenRouter; builder OpenCode with Claude, checks in Playwright; lab panel OpenAI, Anthropic, Google, Z.ai (GLM), Qwen, Mistral, Meta (`agent/lab/models.js`); live test Node.js, SQLite, Cloudflare Tunnel.
+
 ## For questions: what is missing on the market
 
 The slide no longer shows this. Some tools cover parts: Coframe generates and tests page variants live; Shopify SimGym and Wingify offer synthetic shoppers. None that we found learns from competitors, changes the live site and simulates shoppers end to end. Phrase it that way if asked.
