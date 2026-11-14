@@ -2,7 +2,7 @@
   "site": "self",
   "page": "home",
   "url": "http://localhost/lumina/",
-  "captured_at": "2026-11-13T22:56:12.623Z",
+  "captured_at": "2026-11-14T01:15:08.282Z",
   "method": "playwright",
   "status": "ok",
   "screenshot": "captures/self/home.png",
@@ -10,5 +10,10 @@
     "width": 1366,
     "height": 900
   },
-  "markdown": "Transport gratuit pentru comenzile de peste 250 RON\nLumina\nÎngrijirea tenului\nCorp și baie\nMachiaj\nCoș 0\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nTenul tău, în cea mai bună lumină.\n\nFormule scurte, ingrediente alese cu rost și texturi pe care abia aștepți să le aplici, dimineața și seara.\n\nDescoperă îngrijirea tenului\nÎngrijirea tenului\n\nSeruri, creme și tonice pentru o rutină simplă, de la demachiere la hidratare.\n\nCorp și baie\n\nTexturi bogate și arome calde pentru pielea de pe tot corpul.\n\nMachiaj\n\nCuloare discretă, finisaje luminoase, nuanțe pentru fiecare zi.\n\nDescoperă colecția\nSer iluminator cu vitamina C 15%\nSer Lumină C15\n\n189 RON\n\nCremă hidratantă cu ceramide\nCremă Catifea\n\n165 RON\n\nTonic calmant\nApă de Trandafir Damasc\n\n89 RON\n\nUlei de curățare în două faze\nUlei Demachiant Calm\n\n119 RON\n\nMască de curățare\nMască cu Argilă Roz\n\n109 RON\n\nLoțiune hidratantă de corp\nLoțiune de Corp Mătase\n\n129 RON\n\nUlei uscat pentru corp și păr\nUlei Uscat Ambră\n\n149 RON\n\nExfoliant de corp\nExfoliant cu Zahăr și Smochine\n\n99 RON\n\nRuj cu finisaj satinat\nRuj Satin\n\n95 RON\n\nFond de ten cu acoperire medie\nFond de Ten Luminos\n\n179 RON\n\nBalsam de buze cu pigment\nBalsam de Buze Nuanțat\n\n59 RON\n\nIluminator cremos\nIluminator Cremă Rouă\n\n115 RON\n\nLumina\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nÎngrijirea tenului\nCorp și baie\nMachiaj\nsalut@lumina.example\n×\n\nSCRISORI DE LA LUMINA\n\n10% reducere la prima comandă\n\nAbonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi.\n\nAdresa de e-mail\nTrimite-mi codul\nNu acum, mulțumesc\n\nTe poți dezabona oricând, cu un clic din orice e-mail."
+  "markdown": "Transport gratuit pentru comenzile de peste 250 RON\nLumina\nÎngrijirea tenului\nCorp și baie\nMachiaj\nCoș 0\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nTenul tău, în cea mai bună lumină.\n\nFormule scurte, ingrediente alese cu rost și texturi pe care abia aștepți să le aplici, dimineața și seara.\n\nDescoperă îngrijirea tenului\nÎngrijirea tenului\n\nSeruri, creme și tonice pentru o rutină simplă, de la demachiere la hidratare.\n\nCorp și baie\n\nTexturi bogate și arome calde pentru pielea de pe tot corpul.\n\nMachiaj\n\nCuloare discretă, finisaje luminoase, nuanțe pentru fiecare zi.\n\nDescoperă colecția\nSer iluminator cu vitamina C 15%\nSer Lumină C15\n\n189 RON\n\nCremă hidratantă cu ceramide\nCremă Catifea\n\n165 RON\n\nTonic calmant\nApă de Trandafir Damasc\n\n89 RON\n\nUlei de curățare în două faze\nUlei Demachiant Calm\n\n119 RON\n\nMască de curățare\nMască cu Argilă Roz\n\n109 RON\n\nLoțiune hidratantă de corp\nLoțiune de Corp Mătase\n\n129 RON\n\nUlei uscat pentru corp și păr\nUlei Uscat Ambră\n\n149 RON\n\nExfoliant de corp\nExfoliant cu Zahăr și Smochine\n\n99 RON\n\nRuj cu finisaj satinat\nRuj Satin\n\n95 RON\n\nFond de ten cu acoperire medie\nFond de Ten Luminos\n\n179 RON\n\nBalsam de buze cu pigment\nBalsam de Buze Nuanțat\n\n59 RON\n\nIluminator cremos\nIluminator Cremă Rouă\n\n115 RON\n\nLumina\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nÎngrijirea tenului\nCorp și baie\nMachiaj\nsalut@lumina.example",
+  "popup": {
+    "screenshot": "captures/self/home-popup.png",
+    "kind": "newsletter",
+    "text": "× SCRISORI DE LA LUMINA 10% reducere la prima comandă Abonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi. Adresa de e-mail Trimite-mi codul Nu acum, mulțumesc Te poți dezabona oricând, cu un clic din orice e-mail."
+  }
 }

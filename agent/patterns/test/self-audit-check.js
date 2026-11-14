@@ -1,6 +1,8 @@
 // node agent/patterns/test/self-audit-check.js [pack ...]   (default: lumina volt)
 // Self-audit on the shop-pack test shops (contracts/SHOP-PACKS.md): starts the shop engine for each pack on a 43xx port,
-// captures home / first category / first product as site `self` (fullPage, no ab_popups cookie: like discovery's self-capture),
+// captures home / first category / first product as site `self` (fullPage, no ab_popups cookie: like discovery's self-capture: a fresh
+// browser context per page; a newsletter/discount popup open on load is photographed on its own as <page>-popup.png and listed in the capture
+// json's `popup`, then closed with discovery's overlay script for the clean full-page screenshot),
 // runs the patterns extractor on them and compares what it finds with the pack's builtins. Then checks that needs_facts
 // follows the pack's facts.json via FACTS_FILE. Paid vision calls are cached (.cache/patterns-extract); OFFLINE=1 replays.
 import '../../../lib/env.js';
@@ -12,6 +14,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { ROOT } from '../../../lib/env.js';
+import { DETECT_OVERLAYS_JS, DISMISS_JS, parseOverlayResult } from '../../discovery/util.js';
 
 const { extractSites } = await import('../index.js');
 const { openImager } = await import('../image.js');
@@ -41,15 +44,27 @@ for (const [i, id] of packs.entries()) {
     try {
       for (let t = 0; t < 50; t++) { try { if ((await fetch(`http://localhost:${port}/healthz`)).ok) break; } catch { /* starting */ } await sleep(200); }
       const browser = await chromium.launch();
-      const page = await (await browser.newContext({ viewport: { width: W, height: 900 } })).newPage();
       for (const [name, url] of Object.entries(pages)) {
+        const ctx = await browser.newContext({ viewport: { width: W, height: 900 } }); // fresh context: the popup shows on every page, as in discovery
+        const page = await ctx.newPage();
         await page.goto(`http://localhost:${port}${url}`, { waitUntil: 'load' });
         await sleep(800);
-        const h = Math.min(MAX_H, await page.evaluate(() => document.documentElement.scrollHeight));
         const dir = path.join(HERE(), 'fixtures/self-packs', id);
         fs.mkdirSync(dir, { recursive: true });
+        const popupFile = path.join(dir, `${name}-popup.png`);
+        const seen = parseOverlayResult(await page.evaluate(DETECT_OVERLAYS_JS).catch(() => null));
+        let popup;
+        if (seen?.promo) {
+          await page.screenshot({ path: popupFile, fullPage: false });
+          popup = { screenshot: `captures/self/${name}-popup.png`, kind: 'newsletter', text: seen.found.find((f) => f.kind === 'newsletter')?.text || '' };
+          console.log(`  ${name}: popup photographed (${popup.text.slice(0, 60)}…)`);
+        } else fs.rmSync(popupFile, { force: true });
+        await page.evaluate(DISMISS_JS).catch(() => {});
+        await sleep(300);
+        const h = Math.min(MAX_H, await page.evaluate(() => document.documentElement.scrollHeight));
         await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true, clip: { x: 0, y: 0, width: W, height: h } });
-        fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ site: 'self', page: name, url: `http://localhost/${id}${url}`, captured_at: new Date().toISOString(), method: 'playwright', status: 'ok', screenshot: `captures/self/${name}.png`, viewport: { width: W, height: 900 }, markdown: (await page.evaluate(() => document.body.innerText)).slice(0, 4000) }, null, 2) + '\n');
+        fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ site: 'self', page: name, url: `http://localhost/${id}${url}`, captured_at: new Date().toISOString(), method: 'playwright', status: 'ok', screenshot: `captures/self/${name}.png`, viewport: { width: W, height: 900 }, markdown: (await page.evaluate(() => document.body.innerText)).slice(0, 4000), ...(popup && { popup }) }, null, 2) + '\n');
+        await ctx.close();
       }
       await browser.close();
     } finally { srv.kill(); }

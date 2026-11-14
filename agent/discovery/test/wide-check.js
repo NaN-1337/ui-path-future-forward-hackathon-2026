@@ -21,6 +21,7 @@ const { writeJson, readJson, now } = await import('../../../lib/contracts.js');
 const { discover, capture, netStats } = await import('../index.js');
 const { captureOptions, captureSlots } = await import('../capture.js');
 const { abroadQuota } = await import('../discover.js');
+const { isNonProductPath } = await import('../links.js');
 
 const SHOP_URL = 'https://shop.bdycot.com';
 const KNOWN = ['https://www.4camping.ro', 'https://www.trisport.ro'];
@@ -97,7 +98,9 @@ hr('3. capture (online): every page type, 2 product pages per site');
 netReset();
 const t0 = Date.now();
 const capA = await capture(dirA, { log: mkLog('capture-A') });
-console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)}s`, JSON.stringify({ sites: capA.sites, blocked: capA.blocked, partial: capA.partial, pages_ok: capA.pages_ok }));
+const captureSecs = (Date.now() - t0) / 1000;
+console.log(`done in ${captureSecs.toFixed(1)}s`, JSON.stringify({ sites: capA.sites, blocked: capA.blocked, partial: capA.partial, pages_ok: capA.pages_ok }));
+console.log(`CAPTURE WALL TIME ${captureSecs.toFixed(1)} s (per site, in parallel: ${JSON.stringify(capA.seconds)})`);
 console.log('decisions (warnings and site summaries):'); printLogs('capture-A', (l) => l.level === 'warn' || l.level === 'error' || /^site_/.test(l.decision) || l.decision === 'fewer_pages');
 console.log('network during capture:', JSON.stringify(netSnapshot()));
 const slots = captureSlots(captureOptions(brief(runA)));
@@ -114,6 +117,8 @@ check(capA.sites[0] === 'self' && capA.sites.length === items.length + 1, 'captu
 check(capA.sites.every((id) => slots.every((s) => fs.existsSync(path.join(dirA, `captures/${id}/${s.key}.json`)))), 'every slot (incl. product-2) has a record for every site');
 const p2 = capA.sites.map((id) => readJson(dirA, `captures/${id}/product-2.json`, null)).filter((j) => j?.status === 'ok');
 check(p2.length >= 2 && p2.every((j) => j.index === 2 && j.screenshot.endsWith('/product-2.png')), `product-2 captured with index 2 on ${p2.length} site(s)`);
+const productUrls = capA.sites.flatMap((id) => ['product', 'product-2'].map((k) => readJson(dirA, `captures/${id}/${k}.json`, null)).filter((j) => j?.status === 'ok').map((j) => j.url));
+check(productUrls.length > 0 && productUrls.every((u) => !isNonProductPath(u)), `no product page is a blog / guide / article path (${productUrls.length} checked; i-run.com: ${productUrls.filter((u) => /i-run/.test(u)).map((u) => new URL(u).pathname.split('/').pop()).join(', ')})`);
 check(capA.sites.every((id) => { const a = readJson(dirA, `captures/${id}/product.json`, null); const b = readJson(dirA, `captures/${id}/product-2.json`, null); return !(a?.status === 'ok' && b?.status === 'ok') || a.url !== b.url; }), 'product and product-2 are different pages');
 check(readJson(dirA, 'captures/self/product-2.json', null)?.status === 'ok', 'our own shop follows the same settings (self product-2 ok)');
 const v1 = validate(runA); console.log('validate-run A:', v1.stdout.trim(), v1.stderr.trim());

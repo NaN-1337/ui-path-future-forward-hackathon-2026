@@ -2,7 +2,9 @@
 // brief.options.capture picks the page types (default all four) and how many category / product pages per site (1–3, default 1):
 // extra pages are <page>-<n>.png/.json with `index: n`; the first stays <page>.png. Our shop follows the same settings.
 // Per page: Firecrawl scrape (screenshot + markdown + links), falling back to local Playwright; our shop is Playwright only.
-// Blocked / failed pages are recorded (status + error) and logged as decisions; this function never throws on a page.
+// Blocked / failed pages are recorded (status + error, raw provider text in the top-level `debug`) and logged as decisions; this function never throws on a page.
+// Speed: sites are captured in parallel (pages of one site stay sequential, ≤ 1 request/s per host); a site that fails on its home page,
+// on 2 pages, or that runs past its time budget is dropped for the rest of the run with a short reason, so one slow shop cannot hold the others.
 import fs from 'node:fs';
 import path from 'node:path';
 import '../../lib/env.js';
@@ -33,16 +35,19 @@ export async function capture(runDir, opts = {}) {
   const state = { fcDown: null }; // circuit breaker: set once Firecrawl fails at account level (auth/credits)
   const results = [];
   const queue = [...sites];
-  const workers = Array.from({ length: Math.min(Number(process.env.DISCOVERY_CONCURRENCY || 3), sites.length) }, async () => {
+  // Every site at once by default (one worker per site, up to 12): the per-host politeness gap is what spaces the requests, not the worker count.
+  const workers = Array.from({ length: Math.max(1, Math.min(Number(process.env.DISCOVERY_CONCURRENCY) || MAX_PARALLEL_SITES, sites.length)) }, async () => {
     while (queue.length) {
       const site = queue.shift();
+      const t0 = Date.now();
       try { results.push(await captureSite(runDir, site, brief, { ...opts, offline }, log, state)); }
       catch (e) { // a bug or crash inside one site must not take the others down
         log({ step: 'capture', decision: 'site_failed', level: 'error', reason: `${site.id}: unexpected error while capturing (${errMsg(e)}).` });
-        results.push({ id: site.id, status: 'failed', pages: {}, ok: 0 });
+        results.push({ id: site.id, status: 'failed', pages: {}, ok: 0, seconds: Math.round((Date.now() - t0) / 100) / 10 });
       }
     }
   });
+  const tAll = Date.now();
   await Promise.all(workers);
   await browser.closeBrowser();
   results.sort((a, b) => sites.findIndex((s) => s.id === a.id) - sites.findIndex((s) => s.id === b.id));
@@ -57,6 +62,8 @@ export async function capture(runDir, opts = {}) {
     partial: results.filter((r) => r.status === 'partial').map((r) => r.id),
     pages_ok: results.reduce((n, r) => n + r.ok, 0),
     pages: Object.fromEntries(results.map((r) => [r.id, r.pages])),
+    seconds: Object.fromEntries(results.map((r) => [r.id, r.seconds])), // wall time per site
+    total_seconds: Math.round((Date.now() - tAll) / 100) / 10,
   };
 }
 
@@ -77,9 +84,12 @@ export const captureSlots = (cfg) => cfg.pages.flatMap((page) => Array.from({ le
 const samePage = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.host === y.host && x.pathname.replace(/\/$/, '') === y.pathname.replace(/\/$/, ''); } catch { return a === b; } };
 const distinct = (urls) => urls.filter((u, i) => urls.findIndex((v) => samePage(u, v)) === i);
 
-const OVERLOAD_RE = /firecrawl 408|HTTP 50[234]|HTTP 429|timed? ?out/i;
-const BACKOFF_MS = Number(process.env.DISCOVERY_BACKOFF_MS || 10000);
-const MAX_PROBES = 6;
+const MAX_PARALLEL_SITES = 12;
+const MAX_SITE_FAILURES = 2; // pages of one site that may fail (404s do not count) before its remaining pages are skipped
+const SITE_BUDGET_MS = Number(process.env.CAPTURE_SITE_BUDGET_MS || 180000); // wall time one site may use
+const TIMEOUT_RE = /\b408\b|timed? ?out|timeout|aborted/i;
+const FALLBACK_NAV_MS = 15000; // local-browser retry after a Firecrawl timeout: the site is slow, do not wait the full 25 s again
+const MAX_PROBES = 8;
 const PROBE_VERSION = 3;
 const PROBE_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ab-research-bot';
 
@@ -116,19 +126,23 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   const pages = {}; // slot key -> status
   const origin = originOf(site.url);
   // quiet: fetched only to find links (a page type the owner did not ask for); nothing is written for it.
-  // Back off after 2 consecutive overload answers (503 / 408 / 429) from one site instead of hammering it.
-  let overloadStreak = 0;
+  // A site is given up on after MAX_SITE_FAILURES failed pages (a 404 is an answer, not a failure) or when it runs past its time budget:
+  // `halt` then holds the short reason and every page not yet captured is recorded as skipped instead of being waited for.
+  const t0 = Date.now();
+  let failures = 0;
+  let lastCause = '';
+  let halt = null;
+  const checkHalt = () => {
+    if (halt) return halt;
+    if (failures >= MAX_SITE_FAILURES) halt = `${failures} pages of this site already failed${lastCause ? ` (last: ${lastCause})` : ''}`;
+    else if (Date.now() - t0 > SITE_BUDGET_MS) halt = `the site used up its ${Math.round(SITE_BUDGET_MS / 1000)} s time budget`;
+    if (halt) log({ step: 'capture', decision: 'site_given_up', level: 'warn', reason: `${site.id} (${hostOf(site.url)}): ${halt}; skipping its remaining pages so the run keeps moving.`, data: { site: site.id, seconds: Math.round((Date.now() - t0) / 100) / 10 } });
+    return halt;
+  };
+  const skipNote = () => `Not tried: ${halt}`;
   const attempt = async (page, url, extra = {}) => {
     const r = await getPage(runDir, site, page, url, brief, opts, log, state, extra);
-    const rawErr = `${r.error || ''} ${r.rawText || ''}`;
-    if (r.status !== 'ok' && OVERLOAD_RE.test(rawErr)) overloadStreak++;
-    else overloadStreak = 0;
-    if (overloadStreak >= 2) {
-      overloadStreak = 0;
-      const ms = opts.offline ? 0 : BACKOFF_MS;
-      log({ step: 'capture', decision: 'backoff', level: 'warn', reason: `${site.id}: two overload answers in a row (${rawErr.match(OVERLOAD_RE)?.[0] || 'timeout'}); waiting ${BACKOFF_MS < 1000 ? (BACKOFF_MS / 1000).toFixed(1) : Math.round(BACKOFF_MS / 1000)} s before the next page so we don't hammer the site.`, data: { site: site.id, page } });
-      if (ms) await new Promise((res) => setTimeout(res, ms));
-    }
+    if (r.status !== 'ok' && !r.notFound) { failures++; lastCause = stripTail(r.error).replace(/^.*?(?:The shop's \w+ page|The shop's address)\s*/i, '').slice(0, 80) || lastCause; }
     return r;
   };
   // Abroad competitors: rank links with the category in English (cached from discovery), not only the brief's language.
@@ -162,7 +176,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   let lastCatFail = null;
   let tried = 0;
   for (const url of cats) {
-    if (categories.length >= nCat || tried >= Math.max(2, nCat + 1)) break;
+    if (categories.length >= nCat || tried >= Math.max(2, nCat + 1) || checkHalt()) break;
     tried++;
     const r = await attempt('category', url, { index: categories.length + 1, quiet: !want('category') });
     if (r.status === 'ok') categories.push(r);
@@ -172,7 +186,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     for (let i = 1; i <= nCat; i++) {
       const key = slotKey('category', i);
       if (categories[i - 1]) { pages[key] = 'ok'; continue; }
-      const why = i === 1 ? (lastCatFail ? `${stripTail(lastCatFail.error)} (tried ${tried} category ${tried === 1 ? 'page' : 'pages'})` : cats.length ? 'no category page could be read' : 'no category link found on the home page') : `only ${categories.length} distinct category page(s) found`;
+      const why = halt && !categories[i - 1] && !(i === 1 && lastCatFail) ? skipNote() : i === 1 ? (lastCatFail ? `${stripTail(lastCatFail.error)} (tried ${tried} category ${tried === 1 ? 'page' : 'pages'})` : cats.length ? 'no category page could be read' : 'no category link found on the home page') : `only ${categories.length} distinct category page(s) found`;
       pages[key] = (await writeSkipped(runDir, site, 'category', origin, lastCatFail?.status === 'blocked' && i === 1 ? 'blocked' : 'failed', why, home.captured_at, i, i === 1 ? lastCatFail?.debug : null)).status;
     }
     if (!categories.length) log({ step: 'capture', decision: 'no_category', level: 'warn', reason: `${site.id}: no usable category page; continuing with product and cart.` });
@@ -190,15 +204,17 @@ async function captureSite(runDir, site, brief, opts, log, state) {
   const products = [];
   let lastProdFail = null;
   let probes = 0;
+  let notProducts = 0;
   tried = 0;
   for (const url of needProduct ? productLinks : []) {
-    if (products.length >= nProd || tried >= Math.max(2, nProd + 1)) break;
+    if (products.length >= nProd || tried >= Math.max(2, nProd + 1) || checkHalt()) break;
     if (products.some((p) => samePage(p.url, url))) continue;
     if (!isSelf && probes < MAX_PROBES) {
       probes++;
       const pr = await probeProduct(url, opts);
       if (pr.product === false) {
-        log({ step: 'capture', decision: 'not_a_product', level: 'info', reason: `${site.id}: ${url} has no product markers (JSON-LD Product, og:type product, add-to-cart); skipped without capturing it.`, data: { site: site.id, url } });
+        notProducts++;
+        log({ step: 'capture', decision: 'not_a_product', level: 'info', reason: `${site.id}: ${url} is not a product page (${pr.signals?.[0] || 'no JSON-LD Product, og:type product, or price with add-to-cart'}); skipped without capturing it.`, data: { site: site.id, url } });
         continue;
       }
     }
@@ -211,7 +227,7 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     for (let i = 1; i <= nProd; i++) {
       const key = slotKey('product', i);
       if (products[i - 1]) { pages[key] = 'ok'; continue; }
-      const why = i === 1 ? (lastProdFail ? `${stripTail(lastProdFail.error)} (tried ${tried} product ${tried === 1 ? 'page' : 'pages'})` : productLinks.length ? 'no product page could be read' : 'no product link found') : `only ${products.length} distinct product page(s) found`;
+      const why = halt && !products[i - 1] && !(i === 1 && lastProdFail) ? skipNote() : i === 1 ? (lastProdFail ? `${stripTail(lastProdFail.error)} (tried ${tried} product ${tried === 1 ? 'page' : 'pages'})` : productLinks.length ? (notProducts ? `none of the ${notProducts} product candidate(s) looked like a product page (articles or listings), so none was captured` : 'no product page could be read') : 'no product link found') : `only ${products.length} distinct product page(s) found`;
       pages[key] = (await writeSkipped(runDir, site, 'product', origin, lastProdFail?.status === 'blocked' && i === 1 ? 'blocked' : 'failed', why, home.captured_at, i, i === 1 ? lastProdFail?.debug : null)).status;
     }
     if (products.length && products.length < nProd) log({ step: 'capture', decision: 'fewer_pages', level: 'warn', reason: `${site.id}: ${products.length} of ${nProd} product pages captured (no more distinct products linked).`, data: { site: site.id, page: 'product' } });
@@ -219,7 +235,9 @@ async function captureSite(runDir, site, brief, opts, log, state) {
 
   // 4. cart: our shop gets a product added first; competitors' carts are captured as-is (empty is fine)
   // No cart link on the home page: probe the usual paths (a 404 ends that probe, max 3 requests per site).
-  if (want('cart')) {
+  if (want('cart') && checkHalt()) {
+    pages.cart = (await writeSkipped(runDir, site, 'cart', origin, 'failed', skipNote(), home.captured_at)).status;
+  } else if (want('cart')) {
     const probes = intl || site.abroad ? ['/cart', '/bag', '/basket'] : ['/cart', '/cos', '/cos-de-cumparaturi'];
     const cartCandidates = findCart(homeLinks) ? [findCart(homeLinks)] : probes.map((p) => origin + p).slice(0, isSelf ? 1 : 3);
     let cart;
@@ -236,8 +254,8 @@ async function captureSite(runDir, site, brief, opts, log, state) {
     const keys = slots.map((x) => x.key);
     const ok = keys.filter((k) => pg[k] === 'ok').length;
     const status = homeStatus !== 'ok' ? (homeStatus === 'blocked' ? 'blocked' : 'failed') : ok === keys.length ? 'ok' : 'partial';
-    log({ step: 'capture', decision: `site_${status}`, level: status === 'ok' ? 'info' : 'warn', reason: `${s.id}: ${ok}/${keys.length} pages captured (${keys.map((k) => `${k}:${pg[k] ?? '-'}`).join(', ')}).`, data: { site: s.id, pages: pg } });
-    return { id: s.id, status, pages: pg, ok };
+    log({ step: 'capture', decision: `site_${status}`, level: status === 'ok' ? 'info' : 'warn', reason: `${s.id}: ${ok}/${keys.length} pages captured in ${((Date.now() - t0) / 1000).toFixed(1)} s (${keys.map((k) => `${k}:${pg[k] ?? '-'}`).join(', ')}).`, data: { site: s.id, pages: pg, seconds: Math.round((Date.now() - t0) / 100) / 10 } });
+    return { id: s.id, status, pages: pg, ok, seconds: Math.round((Date.now() - t0) / 100) / 10 };
   }
 }
 
@@ -274,7 +292,9 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
     try {
       // Our own shop changes between runs, so re-capture it live when online; the result still lands in the cache for replay.
       const key = isSelf ? `self:${new URL(url).pathname}${new URL(url).search}` : url;
-      const r = await browser.capture(url, { ...opts, key, refresh: isSelf ? !opts.offline : opts.refresh, ...extra });
+      // Firecrawl timed out: the site is slow, the local retry gets a shorter navigation limit (15 s instead of 25 s).
+      const slow = attempts.some((a) => a.method === 'firecrawl' && TIMEOUT_RE.test(`${a.status} ${a.error || ''}`));
+      const r = await browser.capture(url, { ...opts, key, refresh: isSelf ? !opts.offline : opts.refresh, ...(slow && { navTimeout: FALLBACK_NAV_MS }), ...extra });
       attempts.push({ method: 'playwright', status: r.status, error: r.error, at: r.captured_at, code: r.statusCode, finalUrl: r.finalUrl });
       if (r.status === 'ok') { res = r; method = 'playwright'; }
     } catch (e) { attempts.push({ method: 'playwright', status: 'failed', error: errMsg(e) }); }
@@ -287,17 +307,17 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
     const blocked = attempts.some((a) => a.status === 'blocked');
     const status = blocked ? 'blocked' : 'failed';
     const geo = opts.intl ? attempts.map((a) => a.finalUrl).find((u) => u && hostOf(u) !== hostOf(url)) : null;
-    // Short and human for the owner; the raw provider text stays in structure.debug.
+    // Short and human for the owner; the raw provider text goes to the top-level `debug` of the capture file.
     const error = (intlTag + (geo ? `It redirected to ${geo}. ` : '') + humanError(page, attempts)).slice(0, 400);
-    const debug = { attempts: attempts.map((a) => ({ method: a.method, status: a.status, ...(a.code && { code: a.code }), error: a.transient ? TRANSIENT_NOTE : String(a.error || '').slice(0, 500) })) };
+    const debug = debugText(attempts);
     const rawText = attempts.map((a) => a.error || '').join(' | ');
     const at = attempts.map((a) => a.at).filter(Boolean).sort().at(-1) || new Date().toISOString(); // cached attempts replay their original time
     if (!quiet) {
-      writeJson(runDir, `${rel}.json`, { site: site.id, page, url, captured_at: at, method: attempts.at(-1)?.method || 'playwright', status, error, screenshot: null, structure: { debug }, ...idx });
+      writeJson(runDir, `${rel}.json`, { site: site.id, page, url, captured_at: at, method: attempts.at(-1)?.method || 'playwright', status, error, screenshot: null, debug, ...idx });
       removeStale(runDir, `${rel}.png`);
       removeStale(runDir, `${rel}-popup.png`);
     }
-    return { status, error, debug, rawText, url, links: [], markdown: '', captured_at: at };
+    return { status, error, debug, rawText, url, links: [], markdown: '', captured_at: at, notFound: attempts.some((a) => [404, 410].includes(a.code)) };
   }
 
   if (quiet) return { status: 'ok', url, links: res.links, markdown: res.markdown, title: res.title, captured_at: res.captured_at };
@@ -324,7 +344,7 @@ async function getPage(runDir, site, page, url, brief, opts, log, state, { index
   if (res.overlays?.popup) {
     const popupRel = `${rel}-popup.png`;
     fs.copyFileSync(path.join(cacheDir('screenshots'), res.overlays.popup), path.join(runDir, popupRel));
-    record.structure.popup = { screenshot: popupRel, kind: res.overlays.popup_kind || 'newsletter' };
+    record.popup = { screenshot: popupRel, kind: res.overlays.popup_kind || 'newsletter', text: String(res.overlays.popup_text || '').slice(0, 300) };
     notes.push(`The ${res.overlays.popup_kind === 'newsletter' ? 'newsletter/discount popup' : 'popup'} is saved separately as ${popupRel}.`);
     log({ step: 'capture', decision: 'popup_saved', reason: `${site.id}/${slotKey(page, index)}: a newsletter/discount popup was open; saved it as its own screenshot, then closed it for the page screenshot.`, data: { site: site.id, page, popup: popupRel } });
   } else removeStale(runDir, `${rel}-popup.png`);
@@ -343,11 +363,16 @@ function outline(res) {
   return { kind: 'markdown-outline', headings, link_count: res.links.length, links: res.links.slice(0, 60) };
 }
 
+/** Raw attempt text for `debug` (never shown to the owner): "firecrawl 408: timed out | playwright: navigation failed …". */
+function debugText(attempts) {
+  return attempts.map((a) => `${a.method}${a.code ? ` ${a.code}` : ''} ${a.status}: ${a.transient ? TRANSIENT_NOTE : String(a.error || '').slice(0, 400)}`).join(' | ').slice(0, 1500);
+}
+
 async function writeSkipped(runDir, site, page, url, status, error, at, index = 1, debug = null) {
   const rel = `captures/${site.id}/${slotKey(page, index)}`;
   const human = /[.!?]$/.test(error) ? error : `${error[0].toUpperCase()}${error.slice(1)} — skipped, the run continues.`;
   const tagged = site.kind === 'inspiration' && !human.includes('international site') ? `This is an international site (${site.country || 'abroad'}). ${human}` : human;
-  writeJson(runDir, `${rel}.json`, { site: site.id, page, url, captured_at: at || new Date().toISOString(), method: site.id === 'self' ? 'playwright' : 'firecrawl', status: status === 'blocked' ? 'blocked' : 'failed', error: tagged.slice(0, 400), screenshot: null, ...(debug && { structure: { debug } }), ...(index > 1 && { index }) });
+  writeJson(runDir, `${rel}.json`, { site: site.id, page, url, captured_at: at || new Date().toISOString(), method: site.id === 'self' ? 'playwright' : 'firecrawl', status: status === 'blocked' ? 'blocked' : 'failed', error: tagged.slice(0, 400), screenshot: null, ...(debug && { debug }), ...(index > 1 && { index }) });
   removeStale(runDir, `${rel}.png`);
   return { status: status === 'blocked' ? 'blocked' : 'failed' };
 }
@@ -368,7 +393,7 @@ function shortCause(a) {
 }
 /**
  * The owner-facing sentence for a page that could not be captured. The most telling attempt wins:
- * not found > server error > bot protection > slow > unreachable. Raw provider text goes to structure.debug.
+ * not found > server error > bot protection > slow > unreachable. Raw provider text goes to the capture file's top-level `debug`.
  */
 export function humanError(page, attempts = []) {
   const what = `The shop's ${PAGE_WORD[page] || page} page`;

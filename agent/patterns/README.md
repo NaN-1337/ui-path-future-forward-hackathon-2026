@@ -7,6 +7,8 @@ Checks (run directly, not via `node --test`; paid calls are cached, `OFFLINE=1` 
 - `node agent/patterns/test/patterns-check.js` — lucky off: fixtures → run `patterns-check`, ranked table, model comparison, fingerprint.
   Optional `ABROAD=outdoorshop` (mark fixture sites abroad) and `EXTRA_PAGES=4camping/product-2=sportano/product,self/product-2=4camping/product`
   (extra captures copied from fixture pages) exercise the wider-discovery inputs; unset = the default run and its fingerprint.
+  `SELF_PACK=lumina` swaps our own captures for the Lumina fixture (clean pages + popup screenshots) and `COMPETITOR_POPUP=sportano` gives that
+  competitor's home page a popup screenshot: the popup must then appear as `popup` evidence. Without popup files the fingerprint is unchanged.
 - `node agent/patterns/test/lucky-check.js` — lucky on: same fixtures + one inspiration site (`fixtures/inspiration/captures/glossier`) +
   `fixtures/inspiration/research.json` (a hand-written **test fixture**, fictitious example.org sources). `WITH_HISTORY=1` adds a synthetic history book.
 - `node agent/patterns/test/real-run-check.js <run dir>` — any real run (e.g. lucky-mode discovery output), copied read-only into a temp RUNS_DIR.
@@ -19,6 +21,12 @@ Checks (run directly, not via `node --test`; paid calls are cached, `OFFLINE=1` 
    Every capture is extracted; its page *type* is the `<page>` part. Pages with status `blocked`/`failed`, or a missing/empty PNG,
    are skipped (returned in `summary.skipped` as `product-2` etc. and logged as `skip_page`). Sites with `abroad: true` in competitors.json
    (same niche, other country) are extracted like competitors and count half in `frequency` (see Ranking).
+   **Popups**: discovery closes newsletter/discount modals before the page screenshot (so the screenshot is clean) and keeps the modal as
+   `<page>-popup.png`, described by the capture json's top-level `popup` `{ screenshot, kind, text }` (older captures: `structure.popup`).
+   Each such popup is extracted as one more image of the *same page type* (label `home-popup`, a viewport-size single tile; the prompt says a popup
+   is open and only `popup` instances are kept, the page behind it is read from the clean screenshot). So a competitor's discount modal still
+   counts as a `popup` pattern with a crop from the popup image (evidence note: "seen in the popup shown over the page"), and our own shop's
+   popup (Lumina's newsletter builtin) is found by the self-audit the same way (`self_audit.present_types`, `we_have`). No popup file = nothing changes.
 2. **Tiling** (`image.js`): full-page PNGs are cut into 1366×1400 tiles with 200 px overlap, at most 6 tiles
    (`PATTERNS_TILE_H`, `PATTERNS_MAX_TILES`). Tiles are cut with Playwright from a local page (no network).
 3. **Extraction** (`extract.js`, `prompt.js`): one vision call per tile via `lib/openrouter.js chat()`, strict JSON schema,

@@ -2,7 +2,7 @@
   "site": "self",
   "page": "category",
   "url": "http://localhost/lumina/c/ingrijirea-tenului",
-  "captured_at": "2026-11-13T22:56:13.866Z",
+  "captured_at": "2026-11-14T01:15:10.063Z",
   "method": "playwright",
   "status": "ok",
   "screenshot": "captures/self/category.png",
@@ -10,5 +10,10 @@
     "width": 1366,
     "height": 900
   },
-  "markdown": "Transport gratuit pentru comenzile de peste 250 RON\nLumina\nÎngrijirea tenului\nCorp și baie\nMachiaj\nCoș 0\nÎngrijirea tenului\n\nSeruri, creme și tonice pentru o rutină simplă, de la demachiere la hidratare.\n\nSer iluminator cu vitamina C 15%\nSer Lumină C15\n\n189 RON\n\nCremă hidratantă cu ceramide\nCremă Catifea\n\n165 RON\n\nTonic calmant\nApă de Trandafir Damasc\n\n89 RON\n\nUlei de curățare în două faze\nUlei Demachiant Calm\n\n119 RON\n\nMască de curățare\nMască cu Argilă Roz\n\n109 RON\n\nLumina\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nÎngrijirea tenului\nCorp și baie\nMachiaj\nsalut@lumina.example\n×\n\nSCRISORI DE LA LUMINA\n\n10% reducere la prima comandă\n\nAbonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi.\n\nAdresa de e-mail\nTrimite-mi codul\nNu acum, mulțumesc\n\nTe poți dezabona oricând, cu un clic din orice e-mail."
+  "markdown": "Transport gratuit pentru comenzile de peste 250 RON\nLumina\nÎngrijirea tenului\nCorp și baie\nMachiaj\nCoș 0\nÎngrijirea tenului\n\nSeruri, creme și tonice pentru o rutină simplă, de la demachiere la hidratare.\n\nSer iluminator cu vitamina C 15%\nSer Lumină C15\n\n189 RON\n\nCremă hidratantă cu ceramide\nCremă Catifea\n\n165 RON\n\nTonic calmant\nApă de Trandafir Damasc\n\n89 RON\n\nUlei de curățare în două faze\nUlei Demachiant Calm\n\n119 RON\n\nMască de curățare\nMască cu Argilă Roz\n\n109 RON\n\nLumina\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nÎngrijirea tenului\nCorp și baie\nMachiaj\nsalut@lumina.example",
+  "popup": {
+    "screenshot": "captures/self/category-popup.png",
+    "kind": "newsletter",
+    "text": "× SCRISORI DE LA LUMINA 10% reducere la prima comandă Abonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi. Adresa de e-mail Trimite-mi codul Nu acum, mulțumesc Te poți dezabona oricând, cu un clic din orice e-mail."
+  }
 }

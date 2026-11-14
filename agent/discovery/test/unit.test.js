@@ -108,7 +108,7 @@ test('left_out rebuilt from the log decisions of an older cached assembly', () =
 });
 
 // ---- links: action URLs and WooCommerce-style product pages (bug from run lumina-j35q, beautycosmetics.ro) ----
-import { normalizeLinks, rankProducts, rankCategories, isActionUrl, productSignals } from '../links.js';
+import { normalizeLinks, rankProducts, rankCategories, isActionUrl, productSignals, isNonProductPath, linksWithPrice } from '../links.js';
 
 const BC_CATEGORY = 'https://www.beautycosmetics.ro/categorie/cecile-vegan/';
 const BC_LINKS = [
@@ -239,4 +239,77 @@ test('news/journal pages are never category or product candidates; articles are 
   assert.equal(rankCategories(links, 'Running & Outdoor Gear')[0], 'https://www.i-run.com/running/');
   assert.ok(!rankProducts(links, '', new Set()).some((u) => u.includes('/news/')));
   assert.equal(productSignals(`<html><head><meta property="og:type" content="article"></head>${' '.repeat(300)}</html>`).product, false);
+});
+
+// ---- English / abroad stores (wide-check: i-run.com's guide article was captured as the product page) ----
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const IRUN_ARTICLE = 'https://www.i-run.com/running/how-to-take-care-of-running-shoes.html';
+const IRUN_PRODUCT = 'https://www.i-run.com/man/shoes/running/nike/Pegasus-Plus-2_fiche_148094.html'; // a real product page, linked from i-run.com/running/
+const IRUN_CARD = 'https://www.i-run.com/man/shoes/running/brooks/Adrenaline-GTS-25_fiche_145664.html';
+const BR = String.fromCharCode(92, 92); // markdown hard line break as Firecrawl writes it: a double backslash
+
+test('blog / guide / article / help paths are never product candidates', () => {
+  for (const u of [IRUN_ARTICLE, 'https://www.i-run.com/sports-electronics/headlamps/how-to-choose-running-headlamp.html', 'https://www.i-run.com/running/6-tips-to-start-running.html',
+    'https://x.com/blogs/news/spring-lookbook', 'https://x.com/pages/size-guide', 'https://x.com/help/returns', 'https://x.com/learn/how-to-lace-shoes',
+    'https://x.com/nike/nike-pegasus/nike-pegasus-plus-review.html', 'https://www.i-run.com/partners/marathon-du-mont-blanc.html', 'https://www.i-run.com/affiliate-marketing-program.html']) assert.equal(isNonProductPath(u), true, u);
+  for (const u of [IRUN_PRODUCT, IRUN_CARD, 'https://www.rei.com/product/C18384/rabbit-ez-tee-long-sleeve-mockneck-shirt-womens', 'https://x.com/products/trail-guide-backpack', 'https://www.4camping.ro/p/incaltaminte-de-alergat-pentru-barbati-altra-lone-peak-9', 'https://x.com/products/best-friend-socks']) assert.equal(isNonProductPath(u), false, u);
+});
+
+test('productSignals: i-run.com article is not a product, a real i-run.com product page is', () => {
+  const article = productSignals(fs.readFileSync(path.join(FIX, 'i-run-article.html'), 'utf8'));
+  assert.equal(article.product, false);
+  assert.match(article.signals[0], /article/i);
+  const product = productSignals(fs.readFileSync(path.join(FIX, 'i-run-product.html'), 'utf8'));
+  assert.equal(product.product, true);
+  assert.ok(product.signals.includes('og:type product'));
+  // JSON-LD ProductGroup + Offer, as on the live page
+  assert.deepEqual(productSignals(`<html>${' '.repeat(300)}<script type="application/ld+json">[{"@type":"ProductGroup","name":"Nike Pegasus Plus 2","hasVariant":[{"@type":"Product","offers":{"@type":"Offer","price":"150"}}]}]</script></html>`).signals, ['json-ld Product']);
+});
+
+test('productSignals: positive evidence is required when the page text is visible; client-rendered shells stay unknown', () => {
+  const prose = '<p>' + 'Running tips for every distance and every season. '.repeat(30) + '</p>';
+  const guide = productSignals(`<html><head><meta property="og:type" content="website"></head><body><main>${prose}</main></body></html>`);
+  assert.equal(guide.product, false, 'a server-rendered page with no Product data, no price and no add-to-cart is not a product');
+  assert.match(guide.signals[0], /no product evidence/);
+  assert.equal(productSignals(`<html><head></head><body><div id="root"></div><script>${'x'.repeat(5000)}</script></body></html>`).product, null, 'an empty client-rendered shell: cannot tell');
+  assert.equal(productSignals(`<html><body><main>${prose}<button class="btn">Add to cart</button> <span>$129.00</span></main></body></html>`).product, true, 'a price together with an add-to-cart control');
+  assert.equal(productSignals(`<html><body><main>${prose}<span>$129.00</span></main></body></html>`).product, false, 'a price alone (no cart control, no Product data) is not enough');
+  const cards = Array.from({ length: 5 }, (_, i) => `<li><span>$${i + 10}.00</span> <button>Add to cart</button></li>`).join('');
+  assert.equal(productSignals(`<html><body><main>${prose}<ul>${cards}</ul></main></body></html>`).product, false, 'many add-to-cart buttons: a listing');
+  const items = Array.from({ length: 4 }, (_, i) => `{"@type":"Product","name":"P${i}"}`).join(',');
+  assert.equal(productSignals(`<html>${' '.repeat(300)}<script type="application/ld+json">{"@type":"ItemList","itemListElement":[${items}]}</script></html>`).product, false, 'an ItemList of products is a category page');
+  assert.equal(productSignals(`<html>${' '.repeat(300)}<script type="application/ld+json">{"@type":["BlogPosting","Article"]}</script></html>`).product, false);
+});
+
+const card = (img, lines, url) => `[![${img}](https://img/${img}.jpg)${BR}\n${lines.join(`${BR}\n${BR}\n`)}](${url})`;
+test('linksWithPrice: a price inside the card link counts, one in a menu entry or a guide teaser does not', () => {
+  const md = [
+    card('shoe', ['Brooks', 'Adrenaline GTS 25 ', '160 €Au lieu de 160 €118 €Vendu 118 €'], IRUN_CARD),
+    card('guide', ['Running Guide', '**How to lace your running shoes?**', '➔'], 'https://www.i-run.com/running/how-to-lace-running-shoes.html'),
+    '[Gifts under $25](https://www.rei.com/s/gifts-under-25)',
+  ].join('\n\n');
+  assert.deepEqual([...linksWithPrice(md)], [IRUN_CARD]);
+});
+
+test('i-run.com /running/: product cards beat guide teasers even when the home page also shows the cards', () => {
+  const cat = 'https://www.i-run.com/running/';
+  const guides = ['how-to-lace-running-shoes', 'how-to-choose-a-pair-of-shoes-to-start-running', 'what-are-good-shoes-for-heavy-runners', 'how-to-take-care-of-running-shoes', 'get-ready-for-your-first-10k-beginners'].map((g) => `https://www.i-run.com/running/${g}.html`);
+  const cards = [IRUN_CARD, 'https://www.i-run.com/man/shoes/running/saucony/Omni-23-ST_fiche_146371.html', 'https://www.i-run.com/woman/shoes/running/asics/Novablast-6-Junior_fiche_148034.html'];
+  const md = [...guides.slice(0, 2).map((u) => card('g', ['Running Guide', '**How to read this**', '➔'], u)),
+    ...cards.map((u, i) => card(`s${i}`, ['Brand', `Model ${i} `, `${150 + i} €`], u)),
+    ...guides.slice(2).map((u) => card('g', ['Shoe Advice', '**Learn how to choose**', '➔'], u))].join('\n\n');
+  const links = normalizeLinks(cat, [...guides, ...cards, 'https://www.i-run.com/useful-information/returns.html', 'https://www.i-run.com/partners/marathon-du-mont-blanc.html']);
+  const nav = new Set(cards); // the home page shows the same cards: that used to cost them 3 points each and hand the win to the articles
+  const ranked = rankProducts(links, md, nav);
+  assert.deepEqual(ranked.slice(0, 3).sort(), [...cards].sort());
+  assert.ok(!ranked.some((u) => isNonProductPath(u)), 'guides and partner pages never come back as product candidates');
+});
+
+test('cart.html is a cart path (i-run.com links /cart.html, not /cart)', async () => {
+  const { findCart } = await import('../links.js');
+  assert.equal(findCart(['https://www.i-run.com/running/', 'https://www.i-run.com/cart.html']), 'https://www.i-run.com/cart.html');
+  assert.ok(!rankProducts(['https://www.i-run.com/cart.html'], '', new Set()).length);
 });

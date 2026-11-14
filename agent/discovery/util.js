@@ -119,7 +119,7 @@ export const dismissScript = (act = true) => `(() => {
     const r = e.getBoundingClientRect();
     if (r.height > vh * 0.6 && r.width < vw * 0.6 && r.width > 150 && (r.left <= 2 || r.right >= vw - 2) && /open|active|visible|show|is-open|expanded/.test(sig(e).slice(0, 200) + ' ' + (e.getAttribute('aria-hidden') === 'false' ? 'open' : ''))) add(e);
   }
-  const out = { found: found.map((f) => ({ kind: f.kind, label: sig(f.el).replace(/\\s+/g, ' ').slice(0, 60) })), dismissed: [], promo: found.some((f) => f.kind === 'newsletter') };
+  const out = { found: found.map((f) => ({ kind: f.kind, label: sig(f.el).replace(/\\s+/g, ' ').slice(0, 60), ...(f.kind === 'newsletter' && { text: (f.el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 300) }) })), dismissed: [], promo: found.some((f) => f.kind === 'newsletter') };
   if (!ACT) return JSON.stringify(out);
   const ACCEPT = /^(accept(ă|a|ati|ați)?( toate| tot(ul)?| all)?( cookie-?uri(le)?| cookies)?|accepta toate|accept all( cookies)?|allow( all)?( cookies)?|permite( toate)?|sunt de acord|de acord|i agree|agree|am înțeles|am inteles|ok|got it|înțeleg|inteleg)$/;
   const CLOSE = /^(×|✕|✖|x|close|închide|inchide|închideți|inchideti|dismiss|nu,? mulțumesc|nu,? multumesc|no,? thanks|no thank you|mai târziu|mai tarziu|later|not now|continue|continuă|continua|stay|rămâi|rami|skip|sari peste)$/;

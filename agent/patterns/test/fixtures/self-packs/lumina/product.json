@@ -2,7 +2,7 @@
   "site": "self",
   "page": "product",
   "url": "http://localhost/lumina/p/ser-lumina-c15",
-  "captured_at": "2026-11-13T22:56:14.990Z",
+  "captured_at": "2026-11-14T01:15:11.777Z",
   "method": "playwright",
   "status": "ok",
   "screenshot": "captures/self/product.png",
@@ -10,5 +10,10 @@
     "width": 1366,
     "height": 900
   },
-  "markdown": "Transport gratuit pentru comenzile de peste 250 RON\nLumina\nÎngrijirea tenului\nCorp și baie\nMachiaj\nCoș 0\nLumina / Îngrijirea tenului\n\nSer iluminator cu vitamina C 15%\n\nSer Lumină C15\n\n189 RON\n\n4.7\n412 recenzii\n\nSer fluid cu vitamina C stabilizată, acid ferulic și vitamina E, pentru un ten cu aspect uniform și luminos. Se aplică dimineața, înainte de cremă și de protecția solară.\n\nVariantă\n30 ml\nAdaugă în coș\n\nLumina\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nÎngrijirea tenului\nCorp și baie\nMachiaj\nsalut@lumina.example\n×\n\nSCRISORI DE LA LUMINA\n\n10% reducere la prima comandă\n\nAbonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi.\n\nAdresa de e-mail\nTrimite-mi codul\nNu acum, mulțumesc\n\nTe poți dezabona oricând, cu un clic din orice e-mail."
+  "markdown": "Transport gratuit pentru comenzile de peste 250 RON\nLumina\nÎngrijirea tenului\nCorp și baie\nMachiaj\nCoș 0\nLumina / Îngrijirea tenului\n\nSer iluminator cu vitamina C 15%\n\nSer Lumină C15\n\n189 RON\n\n4.7\n412 recenzii\n\nSer fluid cu vitamina C stabilizată, acid ferulic și vitamina E, pentru un ten cu aspect uniform și luminos. Se aplică dimineața, înainte de cremă și de protecția solară.\n\nVariantă\n30 ml\nAdaugă în coș\n\nLumina\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nÎngrijirea tenului\nCorp și baie\nMachiaj\nsalut@lumina.example",
+  "popup": {
+    "screenshot": "captures/self/product-popup.png",
+    "kind": "newsletter",
+    "text": "× SCRISORI DE LA LUMINA 10% reducere la prima comandă Abonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi. Adresa de e-mail Trimite-mi codul Nu acum, mulțumesc Te poți dezabona oricând, cu un clic din orice e-mail."
+  }
 }

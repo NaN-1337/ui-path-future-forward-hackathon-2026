@@ -40,21 +40,21 @@ export function toPageBox(inst, tile) {
  * One page (`page` = page type, `label` = file label such as "product-2") -> { instances: [{ type, bbox:{x,y,w,h}, what, claims, confidence, tile }], tiles, cost_usd, calls, errors }
  * Cached per (screenshot hash, tile rect, model, prompt version): offline replays without re-encoding tiles.
  */
-export async function extractPage({ file, capture, site, page, label = page, model, imager, tmpDir, offline }) {
+export async function extractPage({ file, capture, site, page, label = page, model, imager, tmpDir, offline, popup = false }) {
   const size = pngSize(file);
   const rects = tileRects(size, TILE);
   const hash = sha(file);
-  const pageText = untrusted(`${site}/${page} page text`, (capture.markdown || '').slice(0, 3000));
+  const pageText = untrusted(popup ? `${site}/${page} popup text` : `${site}/${page} page text`, (capture.markdown || '').slice(0, 3000));
   const out = { instances: [], tiles: rects.length, cost_usd: 0, calls: 0, errors: [], height: size.height, width: size.width };
   await Promise.all(rects.map(async (tile, i) => {
-    const key = { v: PROMPT_VERSION, model, hash, tile, text: pageText.length, schema: 1 };
+    const key = { v: PROMPT_VERSION, model, hash, tile, text: pageText.length, schema: 1, ...(popup && { popup: true }) }; // popup prompts differ: their own cache entries
     let res;
     try {
       res = await cached('patterns-extract', key, async () => {
         const tilePng = path.join(tmpDir, `${site}-${label}-${i}.png`);
         const r = await imager.crop(file, { x: tile.x, y: tile.y, w: tile.w, h: tile.h }, tilePng, { checkBlank: false });
         if (!r.ok) throw new Error(`tile crop failed: ${r.reason}`);
-        const messages = extractMessages({ imagePart: imagePart(tilePng), pageText, page, tileInfo: `${i + 1}/${rects.length} (page y ${tile.y}-${tile.y + tile.h} of ${size.height})` });
+        const messages = extractMessages({ imagePart: imagePart(tilePng), pageText, page, popup, tileInfo: popup ? `${i + 1}/${rects.length} (a screenshot of the browser window while a popup was open)` : `${i + 1}/${rects.length} (page y ${tile.y}-${tile.y + tile.h} of ${size.height})` });
         const c = await chat({ model, messages, schema: EXTRACT_SCHEMA, temperature: 0, max_tokens: 6000, cacheTag: `patterns:${site}/${label}/${i}` }, { offline });
         const json = parseInstances(c);
         // Not cached here when unparseable: the raw reply stays in the openrouter cache, so a parser fix replays for free.
@@ -71,6 +71,7 @@ export async function extractPage({ file, capture, site, page, label = page, mod
     if (!parsed) { out.errors.push(`tile ${i}: unparseable cached output`); return; }
     for (const inst of parsed.instances) {
       if (!TYPES.includes(inst.type)) continue;
+      if (popup && inst.type !== 'popup') continue; // the page behind the popup is read from the clean screenshot
       const bbox = toPageBox(inst, tile);
       if (!bbox) continue;
       if ((Number(inst.confidence) || 0) < MIN_CONFIDENCE) continue;

@@ -48,10 +48,18 @@ function loadFacts() {
   try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; }
 }
 
+/** The popup screenshot a capture saved before closing the popup: new top-level `popup`, or the older structure.popup. */
+export const popupOf = (cap) => {
+  const p = cap?.popup?.screenshot ? cap.popup : cap?.structure?.popup?.screenshot ? cap.structure.popup : null;
+  return p ? { screenshot: p.screenshot, kind: p.kind || 'newsletter', text: typeof p.text === 'string' ? p.text : '' } : null;
+};
+
 /**
  * Usable captures of one site: [{ page, n, label, file, capture }] plus skipped notes. `page` is the page type;
  * a type can have several captures (captures/<site>/<page>.json = 1st, <page>-<n>.json = nth, see contracts/README.md);
  * `label` is "product" or "product-2" (file and evidence names).
+ * A capture that kept a popup screenshot (newsletter / discount modal, closed before the clean page screenshot) adds one more entry right
+ * after its page: same `page` type, `label` "<label>-popup", `popup: true`, `file` the popup PNG, `capture.markdown` the popup's own text.
  */
 export function sitePages(runDir, site) {
   const dir = path.join(runDir, 'captures', site);
@@ -71,6 +79,9 @@ export function sitePages(runDir, site) {
     if (cap.status !== 'ok') { skipped.push({ site, page: label, reason: `${cap.status}${cap.error ? `: ${cap.error}` : ''}` }); continue; }
     if (!fs.existsSync(png) || fs.statSync(png).size < 1000) { skipped.push({ site, page: label, reason: 'screenshot missing or empty' }); continue; }
     pages.push({ page, n, label, file: png, capture: cap });
+    const pop = popupOf(cap);
+    const popPng = pop && path.join(runDir, pop.screenshot);
+    if (pop && fs.existsSync(popPng) && fs.statSync(popPng).size >= 1000) pages.push({ page, n, label: `${label}-popup`, file: popPng, popup: true, capture: { ...cap, markdown: pop.text } });
   }
   return { pages, skipped };
 }
@@ -90,6 +101,7 @@ export async function extractSites(runDir, sites, { model, offline, imager, tmpD
     for (const p of s.pages) jobs.push({ site, ...p });
   }
   const results = await pool(jobs, 3, async (j) => ({ ...j, res: await extractPage({ ...j, model, imager, tmpDir, offline }) }));
+  // (a popup job carries popup: true: extractPage reads only the popup from that image)
   return { results, skipped };
 }
 
@@ -219,7 +231,7 @@ export async function run(runDir, opts = {}) {
       for (const inst of r.res.instances) {
         const key = `${inst.type}|${r.page}`;
         if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push({ site: r.site, page: r.page, label: r.label, file: r.file, inst });
+        groups.get(key).push({ site: r.site, page: r.page, label: r.label, file: r.file, inst, ...(r.popup && { popup: true }) });
       }
     }
     // Crop evidence: per group, best instance per site first, until MAX_EVIDENCE good crops.
@@ -262,7 +274,7 @@ export async function run(runDir, opts = {}) {
 
     const patterns = rows.map((r, i) => ({
       id: `p${i + 1}`, type: r.type, page: r.page, title: r.text.title, description: r.text.description,
-      evidence: r.ev.map((e) => ({ site: e.site, page: e.page, crop: e.crop, bbox: [e.inst.bbox.x, e.inst.bbox.y, e.inst.bbox.w, e.inst.bbox.h], note: `${e.inst.what} (confidence ${e.inst.confidence.toFixed(2)})${isAbroad(e.site) ? '; shop abroad' : ''}` })),
+      evidence: r.ev.map((e) => ({ site: e.site, page: e.page, crop: e.crop, bbox: [e.inst.bbox.x, e.inst.bbox.y, e.inst.bbox.w, e.inst.bbox.h], note: `${e.inst.what} (confidence ${e.inst.confidence.toFixed(2)})${isAbroad(e.site) ? '; shop abroad' : ''}${e.popup ? '; seen in the popup shown over the page' : ''}` })),
       frequency: r.frequency, we_have: r.we_have, build_cost: r.build_cost, visibility: r.visibility, score: r.score, rank: r.rank,
       needs_facts: r.needs_facts, ...(r.facts_note && { facts_note: r.facts_note }), selected: false,
       ...(lucky && { origin: r.origin, novelty: r.novelty, research: r.research }),

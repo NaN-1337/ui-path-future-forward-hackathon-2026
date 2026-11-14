@@ -53,3 +53,8 @@ Every run appends events for its shop through `lib/history.js` (runner only): ru
 - `competitors.json.left_out[]`: every candidate not proposed, with `stage` (filtered / rejected / cap), score and why. The console lets the owner add one back (append to `sites`, approved null) before approving.
 - `brief.options.capture`: `pages` (subset of home/category/product/cart) and `per_type` {category, product: 1–3}. Extra pages of a type are `captures/<site>/<page>-<n>.png/.json` with `index: n`.
 - patterns: an idea seen on several pages of the same type of one site still counts once for that site; abroad competitors count 0.5 in how-common (they're the same niche, different market).
+
+## Capture extras
+- `popup` (top-level): a popup captured before it was dismissed — `{ screenshot: '<page>-popup.png', kind, text }`. The patterns stage extracts popup patterns from that image (the main screenshot is clean).
+- `debug` (top-level): raw provider/browser error text; the owner sees the short `error`. Older captures may have these under `structure.popup` / `structure.debug`.
+- Capture limits: Firecrawl 30 s per page (request abort 40 s), browser 25 s; sites in parallel (DISCOVERY_CONCURRENCY, default 12), pages within a site sequential at ≥1.1 s; a site is given up after its home fails, 2 failed pages (404s don't count) or 180 s (CAPTURE_SITE_BUDGET_MS).

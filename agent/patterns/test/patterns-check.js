@@ -4,6 +4,10 @@
 // fingerprint of patterns.json + evidence so an OFFLINE=1 rerun can be checked for identical output.
 // Env: RUN_ID (default patterns-check), COMPARE_MODELS (comma list), OFFLINE=1 (cache only; counts fetch calls).
 //   ABROAD=outdoorshop        mark those fixture sites `abroad: true` (counts 0.5 in how-common)
+//   SELF_PACK=lumina          replace the `self` captures by fixtures/self-packs/<pack> (clean pages + their popup screenshots, as discovery now
+//                             writes them): the stage must find the newsletter popup on our own shop through the popup image
+//   COMPETITOR_POPUP=sportano  give that fixture competitor's home page a popup screenshot (a copy of the Lumina newsletter popup): the popup
+//                             must show up as popup evidence (crop taken from the popup image), and the clean home page keeps its own patterns
 //   EXTRA_PAGES=4camping/product-2=sportano/product,self/product-2=4camping/product
 //                             add extra captures (<site>/<label>=<fixture site>/<fixture label>): the PNG is copied (so the vision
 //                             cache hits), the capture json gets the new site/page/index. Both unset = the default run (same fingerprint as before).
@@ -39,6 +43,16 @@ const offline = process.env.OFFLINE === '1';
 // 1. Fresh run dir from fixtures (captures are copied; nothing else is reused).
 fs.rmSync(dir, { recursive: true, force: true });
 fs.cpSync(path.join(FIX, 'captures'), path.join(dir, 'captures'), { recursive: true });
+if (process.env.SELF_PACK) { // our own shop from a shop pack: clean pages plus popup screenshots
+  fs.rmSync(path.join(dir, 'captures/self'), { recursive: true, force: true });
+  fs.cpSync(path.join(FIX, 'self-packs', process.env.SELF_PACK), path.join(dir, 'captures/self'), { recursive: true });
+}
+if (process.env.COMPETITOR_POPUP) {
+  const id = process.env.COMPETITOR_POPUP, f = path.join(dir, 'captures', id, 'home.json');
+  fs.copyFileSync(path.join(FIX, 'self-packs/lumina/home-popup.png'), path.join(dir, 'captures', id, 'home-popup.png'));
+  const cap = JSON.parse(fs.readFileSync(f, 'utf8'));
+  fs.writeFileSync(f, JSON.stringify({ ...cap, popup: { screenshot: `captures/${id}/home-popup.png`, kind: 'newsletter', text: '-10% reducere la prima comanda. Abonează-te la newsletter.' } }, null, 2) + '\n');
+}
 const SITES = [
   { id: 'outdoorshop', url: 'https://outdoorshop.ro/', name: 'Outdoor Shop' },
   { id: 'sportano', url: 'https://sportano.ro/', name: 'Sportano' },
@@ -82,6 +96,8 @@ for (const p of out.patterns) {
   console.log(`${pad(p.rank, 5)}${pad(p.id, 5)}${pad(p.type, 20)}${pad(p.page, 9)}${pad(p.frequency.toFixed(2), 6)}${pad(p.we_have ? 'yes' : 'no', 6)}${pad(p.build_cost, 5)}${pad(p.visibility, 4)}${pad(p.needs_facts ? 'YES' : 'no', 6)}${pad(p.score.toFixed(3), 7)}${p.title}`);
   for (const e of p.evidence) console.log(`${' '.repeat(29)}↳ ${e.crop}  bbox=[${e.bbox.join(',')}]`);
 }
+const popupEv = out.patterns.flatMap((p) => p.evidence.filter((e) => /popup shown over the page/.test(e.note)).map((e) => `${p.id} ${p.type}@${p.page} ← ${e.site} ${e.crop}`));
+console.log(`\npopup evidence (crops taken from popup screenshots): ${popupEv.length}${popupEv.length ? `\n  ${popupEv.join('\n  ')}` : ''}`);
 console.log('\nDescriptions:');
 for (const p of out.patterns) console.log(`  ${p.id} ${p.description}${p.facts_note ? `\n      facts_note: ${p.facts_note}` : ''}`);
 console.log('\nsummary:', JSON.stringify({ ...out.summary, pages: out.summary.pages.length }, null, 0));

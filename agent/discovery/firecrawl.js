@@ -12,6 +12,10 @@ const BASE = 'https://api.firecrawl.dev/v2';
 export const hasFirecrawl = () => Boolean(process.env.FIRECRAWL_API_KEY);
 const headers = () => ({ Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, 'content-type': 'application/json' });
 const VERSION = 2; // 2: scoped overlay dismissal (cookie, newsletter, chat, region, drawer) + popup screenshot
+// A slow shop must not hold the run: Firecrawl gives up on the page after 30 s, our request after 40 s, the screenshot download after 15 s.
+// (Neither is part of the cache key, so a cached scrape stays valid.)
+export const SCRAPE_TIMEOUT_MS = Number(process.env.FIRECRAWL_TIMEOUT_MS || 30000);
+const REQUEST_TIMEOUT_MS = SCRAPE_TIMEOUT_MS + 10000;
 
 const scrollActions = Array.from({ length: 4 }, () => [{ type: 'scroll', direction: 'down' }, { type: 'wait', milliseconds: 500 }]).flat();
 
@@ -29,7 +33,7 @@ export async function scrape(url, opts = {}) {
     const body = {
       url,
       formats: ['markdown', 'links', { type: 'screenshot', fullPage: true, quality: 85, viewport: VIEWPORT }],
-      onlyMainContent: false, blockAds: true, waitFor: 1500, timeout: 60000,
+      onlyMainContent: false, blockAds: true, waitFor: 1500, timeout: SCRAPE_TIMEOUT_MS,
       ...(opts.intl && { location: { country: 'US', languages: ['en-US'] } }),
       // 1. a viewport screenshot while popups are still up (kept only if a newsletter/discount modal was there),
       // 2. dismiss overlays (clicks only inside them), real Escape, 3. scroll for lazy images, 4. dismiss late popups.
@@ -45,7 +49,7 @@ export async function scrape(url, opts = {}) {
         { type: 'wait', milliseconds: 400 },
       ],
     };
-    const res = await fetch(`${BASE}/scrape`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+    const res = await fetch(`${BASE}/scrape`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     const data = await res.json().catch(() => ({}));
     const captured_at = new Date().toISOString();
     if (res.status === 402 || res.status === 429 || res.status >= 500) throw new Error(`firecrawl ${res.status}: ${String(data.error || '').slice(0, 160)}`); // transient / ours: not cached
@@ -63,7 +67,7 @@ export async function scrape(url, opts = {}) {
     const block = detectBlock({ statusCode, text: d.markdown || '', title });
     let screenshot = null;
     if (d.screenshot) {
-      const img = await fetch(d.screenshot, { signal: AbortSignal.timeout(60000) });
+      const img = await fetch(d.screenshot, { signal: AbortSignal.timeout(15000) });
       const buf = Buffer.from(await img.arrayBuffer());
       if (img.ok && isPng(buf)) {
         const out = cropPng(buf, MAX_SHOT_HEIGHT);
@@ -73,14 +77,15 @@ export async function scrape(url, opts = {}) {
     }
     // What the overlay script found and dismissed (two passes), and the popup screenshot when a promo modal was up.
     const passes = (d.actions?.javascriptReturns || []).map((x) => parseOverlayResult(x?.value ?? x)).filter(Boolean);
-    const overlays = { dismissed: passes.flatMap((p) => p.dismissed || []), popup: null, popup_kind: null };
+    const overlays = { dismissed: passes.flatMap((p) => p.dismissed || []), popup: null, popup_kind: null, popup_text: '' };
     const promo = passes[0]?.promo ? 'newsletter' : null;
+    const popupText = passes[0]?.found?.find((f) => f.kind === 'newsletter')?.text || '';
     const shot0 = d.actions?.screenshots?.[0];
     if (promo && shot0) {
       try {
-        const img = await fetch(shot0, { signal: AbortSignal.timeout(30000) });
+        const img = await fetch(shot0, { signal: AbortSignal.timeout(10000) });
         const buf = Buffer.from(await img.arrayBuffer());
-        if (img.ok && isPng(buf)) { overlays.popup = `fc-${cache_key}-popup.png`; overlays.popup_kind = promo; fs.writeFileSync(path.join(cacheDir('screenshots'), overlays.popup), buf); }
+        if (img.ok && isPng(buf)) { overlays.popup = `fc-${cache_key}-popup.png`; overlays.popup_kind = promo; overlays.popup_text = popupText; fs.writeFileSync(path.join(cacheDir('screenshots'), overlays.popup), buf); }
       } catch { /* the popup screenshot is a bonus */ }
     }
     if (block.blocked) return { status: 'blocked', error: block.reason, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl, overlays };

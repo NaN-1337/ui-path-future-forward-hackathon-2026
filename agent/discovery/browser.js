@@ -8,6 +8,8 @@ import { VIEWPORT, MAX_SHOT_HEIGHT, MAX_MARKDOWN, DISMISS_JS, DETECT_OVERLAYS_JS
 import { pngInfo } from './png.js';
 
 const VERSION = 2; // scoped overlay dismissal + popup screenshot
+// Navigation gives up after 25 s (a retry after a Firecrawl timeout: 15 s, see capture.js); DISCOVERY_NAV_TIMEOUT_MS overrides for tests.
+const navLimit = () => Number(process.env.DISCOVERY_NAV_TIMEOUT_MS || 25000);
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ab-research-bot';
 
 let browserPromise = null;
@@ -36,26 +38,27 @@ export async function capture(url, opts = {}) {
     const browser = await getBrowser();
     const ctx = await browser.newContext({ viewport: VIEWPORT, userAgent: UA, locale: opts.intl ? 'en-US' : 'ro-RO', ...(opts.intl && { extraHTTPHeaders: { 'Accept-Language': 'en-US,en;q=0.9' } }), ignoreHTTPSErrors: false });
     const page = await ctx.newPage();
+    const navTimeout = Math.min(opts.navTimeout || navLimit(), navLimit());
     const captured_at = new Date().toISOString();
     try {
       let statusCode = null;
       let added = null;
       if (opts.addToCartFrom) {
-        try { await page.goto(opts.addToCartFrom, { waitUntil: 'domcontentloaded', timeout: 30000 }); await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {}); await dismissOverlays(page); added = await tryAddToCart(page); } catch { added = false; }
+        try { await page.goto(opts.addToCartFrom, { waitUntil: 'domcontentloaded', timeout: navTimeout }); await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {}); await dismissOverlays(page); added = await tryAddToCart(page); } catch { added = false; }
       }
       try {
-        const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: navTimeout });
         statusCode = resp?.status() ?? null;
       } catch (e) {
         return { status: 'failed', error: `navigation failed: ${e.message.split('\n')[0].slice(0, 160)}`, statusCode, captured_at, title: '', markdown: '', links: [], screenshot: null };
       }
       await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
       // Overlays: detect; screenshot a newsletter/discount modal before closing it (patterns can still learn it); dismiss.
-      const overlays = { dismissed: [], popup: null, popup_kind: null };
+      const overlays = { dismissed: [], popup: null, popup_kind: null, popup_text: '' };
       const seen = parseOverlayResult(await page.evaluate(DETECT_OVERLAYS_JS).catch(() => null));
       if (seen?.promo) {
         const pbuf = await page.screenshot({ fullPage: false, timeout: 15000 }).catch(() => null);
-        if (pbuf) { overlays.popup = `pw-${cache_key}-popup.png`; overlays.popup_kind = 'newsletter'; fs.writeFileSync(path.join(cacheDir('screenshots'), overlays.popup), pbuf); }
+        if (pbuf) { overlays.popup = `pw-${cache_key}-popup.png`; overlays.popup_kind = 'newsletter'; overlays.popup_text = seen.found.find((f) => f.kind === 'newsletter')?.text || ''; fs.writeFileSync(path.join(cacheDir('screenshots'), overlays.popup), pbuf); }
       }
       overlays.dismissed.push(...(await dismissOverlays(page)));
       await page.waitForTimeout(400);
