@@ -1,0 +1,76 @@
+{
+  "variant_id": "v-p3-benefits",
+  "pattern_id": "p3",
+  "flag": "v-p3-benefits",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p3-benefits",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-14T00:06:29.983Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots global.header_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p3-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p3\"] visible on product at y=199px, 1280x121px, above the fold",
+          "artifact": "variants/shots/v-p3-benefits-r0-a1-product.jpg"
+        },
+        "mobile": {
+          "pass": true,
+          "detail": "ok at 390x844: no sideways scroll on product; [data-pattern=\"p3\"] 390x190px at y=167px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+          "artifact": "variants/shots/v-p3-benefits-r0-a1-product-mobile.jpg"
+        },
+        "design": {
+          "pass": true,
+          "detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 7, layout 7, typography 7, craft 7, mobile 8\nreviewer: A restrained benefits strip that reuses the shop's tokens: Cormorant headings, Jost muted body text, accent-coloured line icons and hairline dividers. It is on-brand and consistent. Small nits remain: the icons sit slightly high and are thin against the heading, the support text wraps into orphan lines, and the four columns are left-heavy and uneven in the container.\nissues:\n- Support lines wrap awkwardly with orphans (\"250 RON\", \"primire\", \"livrare\", \"zile lucrătoare\"), because the text column is narrow after the icon offset.\n- The icons (about 22px, thin stroke) are not optically centred on the 17px heading cap-height; they sit slightly high or low and the glyphs differ in visual weight (the truck is wider than the others).\n- The strip is left-aligned at the 136px grid, but the last column leaves more empty space on the right than the first does on the left, so the row feels unbalanced against the centred logo and nav above.\n- The muted description text is small and light (~14px, --muted on --bg), so contrast is borderline, and the leading of about 1.6 makes two-line blurbs feel loose.\n- The strip adds about 120px above the breadcrumb and pushes the product image down. Its top and bottom hairlines plus the nav border make three stacked rules, which is a little heavy.\n- On the phone, the 2x2 grid is tidy, but the icon-to-text indent leaves text columns narrow, and the second column's left edge is not aligned to any other page element.\nfixes to apply:\n- Add text-wrap: balance (or pretty) to the .benefit p and reduce the icon gap to 12px. Set the grid columns to repeat(4, 1fr) with padding-right: 20px so the blurbs break into two even lines.\n- Redraw all icons on a 24px viewBox at stroke-width 1.5 in var(--accent), set width/height to 22px and align-self: flex-start with margin-top: 2px so each icon centres on the heading's x-height. Check the truck's width against the others.\n- Make the strip container use the same max-width and padding as the breadcrumb and give the 4-column grid equal columns (justify-content: space-between), so the right margin mirrors the left at 136px.\n- Set the description to font-size: 14.5px, line-height: 1.5, color: color-mix(in srgb, var(--muted) 85%, var(--ink)) to lift contrast while keeping it quieter than the Cormorant headings.\n- Drop the strip's bottom border, or reduce its vertical padding to 16px, and rely on the --line hairline under the nav only. This reduces the stacked rules and the height added above the product image.\n- On mobile, keep the 2x2 grid with column-gap: 20px and row-gap: 20px, and reduce the icon gap to 10px so the text gets more width. Align the grid's left padding to the breadcrumb's 20px.",
+          "artifact": "variants/shots/v-p3-benefits-r0-a1-product-design-closeup.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-opus-5.5 · fresh run · 3 steps · 66851 tokens · $0.2429\ndesign review anthropic/claude-sonnet-5.5 · score 7/10 · $0.0235\nedits: variant.json, benefits.html, style.css · files: benefits.html, style.css, variant.json\nagent said: I built a four-item benefits row in `global.header_after`: free shipping over the threshold, delivery time, free returns and card or cash on delivery. Each item has a drawn icon, a label in the heading face and the fact underneath in the muted colour. I couldn't render it, so I haven't checked the s\nprompt: variants/logs/v-p3-benefits-r0-a1.prompt.md",
+      "cost_usd": 0.266395,
+      "model": "anthropic/claude-opus-5.5"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots global.header_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p3-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p3\"] visible on product at y=199px, 1280x121px, above the fold",
+      "artifact": "variants/shots/v-p3-benefits-r0-a1-product.jpg"
+    },
+    "mobile": {
+      "pass": true,
+      "detail": "ok at 390x844: no sideways scroll on product; [data-pattern=\"p3\"] 390x190px at y=167px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+      "artifact": "variants/shots/v-p3-benefits-r0-a1-product-mobile.jpg"
+    },
+    "design": {
+      "pass": true,
+      "detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 7, layout 7, typography 7, craft 7, mobile 8\nreviewer: A restrained benefits strip that reuses the shop's tokens: Cormorant headings, Jost muted body text, accent-coloured line icons and hairline dividers. It is on-brand and consistent. Small nits remain: the icons sit slightly high and are thin against the heading, the support text wraps into orphan lines, and the four columns are left-heavy and uneven in the container.\nissues:\n- Support lines wrap awkwardly with orphans (\"250 RON\", \"primire\", \"livrare\", \"zile lucrătoare\"), because the text column is narrow after the icon offset.\n- The icons (about 22px, thin stroke) are not optically centred on the 17px heading cap-height; they sit slightly high or low and the glyphs differ in visual weight (the truck is wider than the others).\n- The strip is left-aligned at the 136px grid, but the last column leaves more empty space on the right than the first does on the left, so the row feels unbalanced against the centred logo and nav above.\n- The muted description text is small and light (~14px, --muted on --bg), so contrast is borderline, and the leading of about 1.6 makes two-line blurbs feel loose.\n- The strip adds about 120px above the breadcrumb and pushes the product image down. Its top and bottom hairlines plus the nav border make three stacked rules, which is a little heavy.\n- On the phone, the 2x2 grid is tidy, but the icon-to-text indent leaves text columns narrow, and the second column's left edge is not aligned to any other page element.\nfixes to apply:\n- Add text-wrap: balance (or pretty) to the .benefit p and reduce the icon gap to 12px. Set the grid columns to repeat(4, 1fr) with padding-right: 20px so the blurbs break into two even lines.\n- Redraw all icons on a 24px viewBox at stroke-width 1.5 in var(--accent), set width/height to 22px and align-self: flex-start with margin-top: 2px so each icon centres on the heading's x-height. Check the truck's width against the others.\n- Make the strip container use the same max-width and padding as the breadcrumb and give the 4-column grid equal columns (justify-content: space-between), so the right margin mirrors the left at 136px.\n- Set the description to font-size: 14.5px, line-height: 1.5, color: color-mix(in srgb, var(--muted) 85%, var(--ink)) to lift contrast while keeping it quieter than the Cormorant headings.\n- Drop the strip's bottom border, or reduce its vertical padding to 16px, and rely on the --line hairline under the nav only. This reduces the stacked rules and the height added above the product image.\n- On mobile, keep the 2x2 grid with column-gap: 20px and row-gap: 20px, and reduce the icon gap to 10px so the text gets more width. Align the grid's left padding to the breadcrumb's 20px.",
+      "artifact": "variants/shots/v-p3-benefits-r0-a1-product-design-closeup.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "product": "variants/shots/v-p3-benefits-r0-a1-product.jpg",
+    "product-mobile": "variants/shots/v-p3-benefits-r0-a1-product-mobile.jpg",
+    "product-design": "variants/shots/v-p3-benefits-r0-a1-product-design-closeup.jpg"
+  },
+  "cost_usd": 0.266395,
+  "updated_at": "2026-11-14T00:07:42.318Z"
+}

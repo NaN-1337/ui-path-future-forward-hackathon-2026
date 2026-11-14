@@ -1,0 +1,10 @@
+{
+  "site": "beautycosmetics-ro",
+  "page": "cart",
+  "url": "https://www.beautycosmetics.ro/cart/",
+  "captured_at": "2026-11-13T23:57:06.335Z",
+  "method": "playwright",
+  "status": "blocked",
+  "error": "firecrawl: firecrawl 408: The scrape operation timed out before completing. This happens when a page takes too long to load, render, or process. Possible causes: (1) The website is slow or unresponsive, (2) The  | playwright: HTTP 503 with an empty body",
+  "screenshot": null
+}

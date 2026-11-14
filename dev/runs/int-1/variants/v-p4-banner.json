@@ -1,0 +1,53 @@
+{
+  "variant_id": "v-p4-banner",
+  "pattern_id": "p4",
+  "flag": "v-p4-banner",
+  "revision": 1,
+  "revise_feedback": [
+    "Revisit how the 350 RON minimum is presented: shoppers said it felt too high for their budgets or for lower-priced items, making delivery seem like an added cost and discouraging browsing (9 shoppers)."
+  ],
+  "preview_url": "http://localhost:4000/?variant=v-p4-banner",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-13T20:42:01.399Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots home.hero_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p4-banner\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p4\"] visible on home at y=706px, 1172x48px, above the fold",
+          "artifact": "variants/shots/v-p4-banner-r1-a1-home.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-haiku-5.5 · fresh run · 4 steps · 52685 tokens · $0.0037\nedits: banner.html, style.css, variant.json · files: banner.html, style.css, variant.json\nagent said: Revised the home hero-after banner in `./variant/`: it now leads with the free-delivery benefit (threshold via placeholders), says smaller orders stay easy to place, and uses a calmer pale-green style instead of the yellow block, to address the \"threshold feels like a cost\" objection.\nprompt: variants/logs/v-p4-banner-r1-a1.prompt.md"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots home.hero_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p4-banner\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p4\"] visible on home at y=706px, 1172x48px, above the fold",
+      "artifact": "variants/shots/v-p4-banner-r1-a1-home.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "home": "variants/shots/v-p4-banner-r1-a1-home.jpg"
+  },
+  "updated_at": "2026-11-13T20:42:21.728Z"
+}

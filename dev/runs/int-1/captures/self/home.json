@@ -1,0 +1,21 @@
+{
+  "site": "self",
+  "page": "home",
+  "url": "http://localhost:4000",
+  "captured_at": "2026-11-13T20:37:35.984Z",
+  "method": "playwright",
+  "status": "ok",
+  "title": "Mai aproape de afară | Poteca",
+  "screenshot": "captures/self/home.jpg",
+  "viewport": {
+    "width": 1366,
+    "height": 1649
+  },
+  "markdown": "poteca\nafară e mai bine\nAlergare\nÎmbrăcăminte\nEchipament\nCoș\n0\n\nEchipament pentru zile în mișcare\n\nDrumul bun\nîncepe afară.\n\nO tură prin pădure. Un vârf nou. Sau doar încă un kilometru pentru tine. Găsește-ți ritmul cu Poteca.\n\nDescoperă colecția\nDin oraș, pe potecă.\nLoc pentru următoarea ta ieșire.\nPe unde mergi azi?\n\nAlege ce îți vine bine.\n\nAlergare\nVezi colecția\nÎmbrăcăminte\nVezi colecția\nEchipament\nVezi colecția\nDe luat cu tine\nToate produsele de alergare\nPantofi de trail\nTerra Trail\n429 RON\nJachetă ușoară\nJacheta Vânt\n289 RON\nRucsac de zi, 18 L\nRucsac Zare 18\n249 RON\nBidon, 750 ml\nBidon Izvor\n69 RON\npoteca\n\nEchipament pentru timpul tău de afară.\n\nMagazin demonstrativ · România\nsalut@poteca.example",
+  "structure": {
+    "kind": "aria-snapshot",
+    "consent": "none",
+    "snapshot": "- banner:\n  - link \"Poteca, acasă\":\n    - /url: /\n    - text: poteca afară e mai bine\n  - navigation \"Categorii\":\n    - link \"Alergare\":\n      - /url: /c/alergare\n    - link \"Îmbrăcăminte\":\n      - /url: /c/imbracaminte\n    - link \"Echipament\":\n      - /url: /c/echipament\n  - link \"Coș 0\":\n    - /url: /cart\n- main:\n  - paragraph: Echipament pentru zile în mișcare\n  - heading \"Drumul bun începe afară.\" [level=1]\n  - paragraph: O tură prin pădure. Un vârf nou. Sau doar încă un kilometru pentru tine. Găsește-ți ritmul cu Poteca.\n  - link \"Descoperă colecția\":\n    - /url: /c/alergare\n  - text: Din oraș, pe potecă.\n  - img \"Ilustrație cu o potecă printre munți și păduri\"\n  - text: Loc pentru următoarea ta ieșire.\n  - heading \"Pe unde mergi azi?\" [level=2]\n  - paragraph: Alege ce îți vine bine.\n  - link \"Alergare Vezi colecția\":\n    - /url: /c/alergare\n    - heading \"Alergare\" [level=3]\n    - text: Vezi colecția\n  - link \"Îmbrăcăminte Vezi colecția\":\n    - /url: /c/imbracaminte\n    - heading \"Îmbrăcăminte\" [level=3]\n    - text: Vezi colecția\n  - link \"Echipament Vezi colecția\":\n    - /url: /c/echipament\n    - heading \"Echipament\" [level=3]\n    - text: Vezi colecția\n  - heading \"De luat cu tine\" [level=2]\n  - link \"Toate produsele de alergare\":\n    - /url: /c/alergare\n  - article:\n    - link \"Terra Trail Pantofi de trail Terra Trail 429 RON\":\n      - /url: /p/terra-trail\n      - img \"Terra Trail\"\n      - text: Pantofi de trail\n      - heading \"Terra Trail\" [level=3]\n      - text: 429 RON\n  - article:\n    - link \"Jacheta Vânt Jachetă ușoară Jacheta Vânt 289 RON\":\n      - /url: /p/jacheta-vant\n      - img \"Jacheta Vânt\"\n      - text: Jachetă ușoară\n      - heading \"Jacheta Vânt\" [level=3]\n      - text: 289 RON\n  - article:\n    - link \"Rucsac Zare 18 Rucsac de zi, 18 L Rucsac Zare 18 249 RON\":\n      - /url: /p/rucsac-zare\n      - img \"Rucsac Zare 18\"\n      - text: Rucsac de zi, 18 L\n      - heading \"Rucsac Zare 18\" [level=3]\n      - text: 249 RON\n  - article:\n    - link \"Bidon Izvor Bidon, 750 ml Bidon Izvor 69 RON\":\n      - /url: /p/bidon-izvor\n      - img \"Bidon Izvor\"\n      - text: Bidon, 750 ml\n      - heading \"Bidon Izvor\" [level=3]\n      - text: 69 RON\n- contentinfo:\n  - link \"poteca\":\n    - /url: /\n  - paragraph: Echipament pentru timpul tău de afară.\n  - paragraph:\n    - text: Magazin demonstrativ · România\n    - link \"salut@poteca.example\":\n      - /url: mailto:salut@poteca.example"
+  },
+  "cache_key": "2f56d5985264b3f87d12762a2fe487a1"
+}

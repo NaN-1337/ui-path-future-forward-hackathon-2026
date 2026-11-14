@@ -1,0 +1,1177 @@
+{
+  "generated_at": "2026-11-13T20:39:31.239Z",
+  "model": "google/gemini-3.8-flash (vision), google/gemini-3.8-flash (text)",
+  "self_audit": {
+    "present_types": [
+      "takeover"
+    ],
+    "notes": "Audited 4 page(s) of our shop (home, category, product, cart): takeover on home."
+  },
+  "patterns": [
+    {
+      "id": "p1",
+      "type": "benefits",
+      "page": "home",
+      "title": "Homepage service benefits bar",
+      "description": "We would place a horizontal service bar on the homepage highlighting free shipping over 350 RON, delivery in 2–4 zile lucrătoare, and returns within 30 days.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "home",
+          "crop": "patterns/evidence/benefits-4camping-ro-home.jpg",
+          "bbox": [
+            253,
+            711,
+            840,
+            195
+          ],
+          "note": "Horizontal row of company service guarantees including free shipping, fast dispatch, authentic items, and return policy. (confidence 0.98)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "home",
+          "crop": "patterns/evidence/benefits-trisport-ro-home.jpg",
+          "bbox": [
+            41,
+            1397,
+            1284,
+            119
+          ],
+          "note": "four-column value proposition bar highlighting fast delivery, genuine products, customer support, and returns (confidence 0.98)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "home",
+          "crop": "patterns/evidence/benefits-rockpoint-ro-home.jpg",
+          "bbox": [
+            14,
+            4118,
+            1325,
+            89
+          ],
+          "note": "service benefits and trust highlights row featuring free shipping threshold, return window, and customer satisfaction metrics (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 1,
+      "rank": 1,
+      "needs_facts": false,
+      "facts_note": "Competitors also show stock counts, authenticity/warranty guarantees, a store rating, product reviews/ratings; we leave those out and use only free_shipping, returns, delivery_time, contact_support from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p2",
+      "type": "benefits",
+      "page": "product",
+      "title": "Product page service benefits list",
+      "description": "We would add a benefits block near the purchase button detailing delivery in 2–4 zile lucrătoare, standard delivery for 19 RON, and free shipping over 350 RON.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "product",
+          "crop": "patterns/evidence/benefits-4camping-ro-product.jpg",
+          "bbox": [
+            11,
+            1344,
+            708,
+            136
+          ],
+          "note": "service benefits row highlighting free delivery threshold and product authenticity guarantee (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "product",
+          "crop": "patterns/evidence/benefits-trisport-ro-product.jpg",
+          "bbox": [
+            694,
+            1348,
+            646,
+            53
+          ],
+          "note": "service benefit tiles highlighting customer support and free shipping eligibility (confidence 0.95)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "product",
+          "crop": "patterns/evidence/benefits-rockpoint-ro-product.jpg",
+          "bbox": [
+            14,
+            35,
+            799,
+            42
+          ],
+          "note": "Header benefits strip displaying free shipping threshold, customer club discount, and customer support availability (confidence 0.90)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 1,
+      "rank": 2,
+      "needs_facts": false,
+      "facts_note": "Competitors also show authenticity/warranty guarantees, sale prices/discounts; we leave those out and use only free_shipping, contact_support from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p3",
+      "type": "offer_framing",
+      "page": "product",
+      "title": "Product page offer framing",
+      "description": "To frame special promotional pricing on the product page, we would need sale prices or discount campaign data.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "product",
+          "crop": "patterns/evidence/offer_framing-4camping-ro-product.jpg",
+          "bbox": [
+            902,
+            969,
+            455,
+            81
+          ],
+          "note": "price summary displaying original crossed-out price, discounted price, percentage saving badge, and extra coupon price preview (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "product",
+          "crop": "patterns/evidence/offer_framing-trisport-ro-product.jpg",
+          "bbox": [
+            712,
+            497,
+            296,
+            63
+          ],
+          "note": "price presentation showing current price alongside strikethrough original price and discount percentage (confidence 0.95)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "product",
+          "crop": "patterns/evidence/offer_framing-rockpoint-ro-product.jpg",
+          "bbox": [
+            414,
+            4511,
+            161,
+            52
+          ],
+          "note": "discounted price displayed alongside crossed-out original price and percentage discount badge (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.9,
+      "rank": 3,
+      "needs_facts": false,
+      "facts_note": "Competitors also show sale prices/discounts, coupon codes; we leave those out and use only free_shipping from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p4",
+      "type": "banner",
+      "page": "home",
+      "title": "Homepage delivery announcement banner",
+      "description": "We would place a top notification banner on the homepage announcing free delivery on orders reaching at least 350 RON.",
+      "evidence": [
+        {
+          "site": "trisport-ro",
+          "page": "home",
+          "crop": "patterns/evidence/banner-trisport-ro-home.jpg",
+          "bbox": [
+            0,
+            4740,
+            1366,
+            84
+          ],
+          "note": "full-width banner announcing physical store shopping availability and location address (confidence 0.95)"
+        },
+        {
+          "site": "4camping-ro",
+          "page": "home",
+          "crop": "patterns/evidence/banner-4camping-ro-home.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            53
+          ],
+          "note": "Top announcement strip advertising an extra Black Friday discount code. (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.867,
+      "rank": 4,
+      "needs_facts": false,
+      "facts_note": "Competitors also show sale prices/discounts, coupon codes; we leave those out and use only neutral content from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p5",
+      "type": "catalogue_highlight",
+      "page": "home",
+      "title": "Homepage catalogue product highlights",
+      "description": "To display promotional badges on homepage product cards, we would need catalogue tags such as new arrivals or clearance indicators.",
+      "evidence": [
+        {
+          "site": "trisport-ro",
+          "page": "home",
+          "crop": "patterns/evidence/catalogue_highlight-trisport-ro-home.jpg",
+          "bbox": [
+            469,
+            4897,
+            52,
+            30
+          ],
+          "note": "percentage discount badge on product card (confidence 0.95)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "home",
+          "crop": "patterns/evidence/catalogue_highlight-rockpoint-ro-home.jpg",
+          "bbox": [
+            708,
+            179,
+            85,
+            32
+          ],
+          "note": "Badge marking arrival of new products on a featured promotional tile (confidence 0.92)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.767,
+      "rank": 5,
+      "needs_facts": false,
+      "facts_note": "Competitors also show sale prices/discounts; we leave those out and use only new_arrivals from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p6",
+      "type": "catalogue_highlight",
+      "page": "product",
+      "title": "Product page badge overlays",
+      "description": "To overlay promotional badges on product images, we would need campaign tags or defined badge categories.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "product",
+          "crop": "patterns/evidence/catalogue_highlight-4camping-ro-product.jpg",
+          "bbox": [
+            19,
+            322,
+            169,
+            175
+          ],
+          "note": "stack of promotional badges on the main product image highlighting a coupon code, campaign, free shipping, and percentage discount (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "product",
+          "crop": "patterns/evidence/catalogue_highlight-trisport-ro-product.jpg",
+          "bbox": [
+            601,
+            311,
+            60,
+            31
+          ],
+          "note": "discount percentage badge overlaid on the product image (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.767,
+      "rank": 6,
+      "needs_facts": false,
+      "facts_note": "Competitors also show coupon codes, sale prices/discounts; we leave those out and use only free_shipping from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p7",
+      "type": "benefits",
+      "page": "cart",
+      "title": "Cart page benefits banner",
+      "description": "We would display a service strip in the cart showing free shipping over 350 RON, returns within 30 days, and payment by Card bancar or Ramburs.",
+      "evidence": [
+        {
+          "site": "rockpoint-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/benefits-rockpoint-ro-cart.jpg",
+          "bbox": [
+            14,
+            34,
+            1004,
+            42
+          ],
+          "note": "header strip listing service advantages including free delivery, return period, customer club discount, and phone support (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.733,
+      "rank": 7,
+      "needs_facts": false,
+      "facts_note": "Competitors also show a loyalty programme; we leave those out and use only free_shipping, returns, contact_support from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p8",
+      "type": "popup",
+      "page": "cart",
+      "title": "Cart subscription modal",
+      "description": "To launch an update modal on the cart page, we would need newsletter incentives and category notification options.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/popup-4camping-ro-cart.jpg",
+          "bbox": [
+            432,
+            0,
+            503,
+            483
+          ],
+          "note": "modal dialog prompting users to subscribe to personalized updates and deals by category (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.633,
+      "rank": 8,
+      "needs_facts": false,
+      "selected": false
+    },
+    {
+      "id": "p9",
+      "type": "popup",
+      "page": "category",
+      "title": "Category deal notification popup",
+      "description": "To introduce a preference modal on category pages, we would need marketing subscription terms and interest categories.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "category",
+          "crop": "patterns/evidence/popup-4camping-ro-category.jpg",
+          "bbox": [
+            433,
+            0,
+            500,
+            483
+          ],
+          "note": "modal dialog asking visitors to customize notification preferences for latest offers (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.633,
+      "rank": 9,
+      "needs_facts": false,
+      "selected": false
+    },
+    {
+      "id": "p10",
+      "type": "popup",
+      "page": "product",
+      "title": "Product page subscription popup",
+      "description": "To display an offer preference modal on product pages, we would need promotional campaign categories and notification incentives.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "product",
+          "crop": "patterns/evidence/popup-4camping-ro-product.jpg",
+          "bbox": [
+            433,
+            0,
+            501,
+            482
+          ],
+          "note": "subscription preference modal asking users to opt in to recent offers by category (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.633,
+      "rank": 10,
+      "needs_facts": false,
+      "selected": false
+    },
+    {
+      "id": "p11",
+      "type": "banner",
+      "page": "product",
+      "title": "Product page campaign banner",
+      "description": "To display a campaign banner on product pages, we would need promotional campaign details and active discount deadlines.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "product",
+          "crop": "patterns/evidence/banner-4camping-ro-product.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            53
+          ],
+          "note": "top promotional announcement strip advertising a campaign with a call-to-action button (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "product",
+          "crop": "patterns/evidence/banner-trisport-ro-product.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            46
+          ],
+          "note": "top notification bar promoting a Black Friday campaign with a deadline (confidence 0.95)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "product",
+          "crop": "patterns/evidence/banner-rockpoint-ro-product.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            35
+          ],
+          "note": "Top promotional banner offering a discount on footwear with a coupon code and campaign deadline (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.6,
+      "rank": 11,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts, offer deadlines, coupon codes; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p12",
+      "type": "offer_framing",
+      "page": "home",
+      "title": "Homepage offer framing display",
+      "description": "To frame promotional offers on the homepage, we would need discount percentages or coupon promotion data.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "home",
+          "crop": "patterns/evidence/offer_framing-4camping-ro-home.jpg",
+          "bbox": [
+            889,
+            379,
+            251,
+            127
+          ],
+          "note": "Promotional sticker highlighting a discount percentage when applying a coupon code. (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "home",
+          "crop": "patterns/evidence/offer_framing-trisport-ro-home.jpg",
+          "bbox": [
+            246,
+            5201,
+            127,
+            27
+          ],
+          "note": "discounted price displayed alongside crossed-out regular price (confidence 0.95)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "home",
+          "crop": "patterns/evidence/offer_framing-rockpoint-ro-home.jpg",
+          "bbox": [
+            34,
+            179,
+            310,
+            119
+          ],
+          "note": "Seasonal campaign headline and voucher code badge offering a percentage discount (confidence 0.92)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.54,
+      "rank": 12,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts, coupon codes; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p13",
+      "type": "banner",
+      "page": "cart",
+      "title": "Cart promotional announcement strip",
+      "description": "To place an announcement banner in the cart, we would need seasonal campaign copy and promotional timeframes.",
+      "evidence": [
+        {
+          "site": "trisport-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/banner-trisport-ro-cart.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            48
+          ],
+          "note": "Top announcement banner advertising a Black Friday campaign powered by a featured brand until a specific date (confidence 0.98)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/banner-rockpoint-ro-cart.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            32
+          ],
+          "note": "top banner announcing a limited-time coupon discount for footwear (confidence 0.98)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.52,
+      "rank": 13,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with offer deadlines, brand partnerships, sale prices/discounts, coupon codes; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p14",
+      "type": "banner",
+      "page": "category",
+      "title": "Category page promotional notification",
+      "description": "To build an announcement strip across category listings, we would need active sale campaign rules or promotional dates.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "category",
+          "crop": "patterns/evidence/banner-4camping-ro-category.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            52
+          ],
+          "note": "top notification strip announcing a seasonal sale campaign with an action button (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "category",
+          "crop": "patterns/evidence/banner-trisport-ro-category.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            46
+          ],
+          "note": "Top announcement banner promoting a seasonal Black Friday campaign with deadline and link (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.52,
+      "rank": 14,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts, offer deadlines; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p15",
+      "type": "carousel",
+      "page": "cart",
+      "title": "Cart recommended products carousel",
+      "description": "We would add a product recommendation carousel below the cart contents to present relevant items before checkout.",
+      "evidence": [
+        {
+          "site": "rockpoint-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/carousel-rockpoint-ro-cart.jpg",
+          "bbox": [
+            60,
+            956,
+            1232,
+            230
+          ],
+          "note": "recommended product carousel with navigation arrow (confidence 0.92)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.508,
+      "rank": 15,
+      "needs_facts": false,
+      "selected": false
+    },
+    {
+      "id": "p16",
+      "type": "benefits",
+      "page": "category",
+      "title": "Category page service benefits",
+      "description": "We would add a header banner on category pages featuring free shipping over 350 RON and returns within 30 days.",
+      "evidence": [
+        {
+          "site": "rockpoint-ro",
+          "page": "category",
+          "crop": "patterns/evidence/benefits-rockpoint-ro-category.jpg",
+          "bbox": [
+            14,
+            4036,
+            1311,
+            85
+          ],
+          "note": "icon strip highlighting free shipping, 90-day returns, and store review statistics (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 1,
+      "score": 0.483,
+      "rank": 16,
+      "needs_facts": false,
+      "facts_note": "Competitors also show a store rating, product reviews/ratings; we leave those out and use only free_shipping, returns from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p17",
+      "type": "offer_framing",
+      "page": "category",
+      "title": "Category price discount framing",
+      "description": "To display discounted prices alongside original prices on category cards, we would need promotional pricing or markdown data.",
+      "evidence": [
+        {
+          "site": "rockpoint-ro",
+          "page": "category",
+          "crop": "patterns/evidence/offer_framing-rockpoint-ro-category.jpg",
+          "bbox": [
+            836,
+            1614,
+            163,
+            53
+          ],
+          "note": "strikethrough original price paired with discounted price and percentage badge (confidence 0.95)"
+        },
+        {
+          "site": "4camping-ro",
+          "page": "category",
+          "crop": "patterns/evidence/offer_framing-4camping-ro-category.jpg",
+          "bbox": [
+            1183,
+            1211,
+            139,
+            53
+          ],
+          "note": "crossed-out original price alongside discounted selling price starting at a minimum amount (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "category",
+          "crop": "patterns/evidence/offer_framing-trisport-ro-category.jpg",
+          "bbox": [
+            377,
+            1270,
+            102,
+            29
+          ],
+          "note": "Discounted current price displayed alongside struck-out original price (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.465,
+      "rank": 17,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p18",
+      "type": "proof",
+      "page": "home",
+      "title": "Homepage social proof section",
+      "description": "To display trust metrics on the homepage, we would need customer review counts, average ratings, or verified store certificates.",
+      "evidence": [
+        {
+          "site": "trisport-ro",
+          "page": "home",
+          "crop": "patterns/evidence/proof-trisport-ro-home.jpg",
+          "bbox": [
+            0,
+            1543,
+            1366,
+            183
+          ],
+          "note": "social proof section displaying cumulative delivered orders, active customers count, and average customer review score (confidence 0.96)"
+        },
+        {
+          "site": "4camping-ro",
+          "page": "home",
+          "crop": "patterns/evidence/proof-4camping-ro-home.jpg",
+          "bbox": [
+            14,
+            3069,
+            484,
+            104
+          ],
+          "note": "row of trust badges and certificates verifying store reliability and authentic products (confidence 0.95)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "home",
+          "crop": "patterns/evidence/proof-rockpoint-ro-home.jpg",
+          "bbox": [
+            1019,
+            4801,
+            105,
+            106
+          ],
+          "note": "certified trusted store seal displayed in the footer area (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.465,
+      "rank": 18,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with product reviews/ratings, a store rating, sold counts, authenticity/warranty guarantees; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p19",
+      "type": "proof",
+      "page": "product",
+      "title": "Product page customer feedback",
+      "description": "To show social proof on product pages, we would need verified customer reviews, star ratings, or dealer authorization records.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "product",
+          "crop": "patterns/evidence/proof-4camping-ro-product.jpg",
+          "bbox": [
+            11,
+            3611,
+            893,
+            1242
+          ],
+          "note": "Customer reviews feed featuring star ratings, verified buyer badges, pros and cons, and detailed feedback (confidence 0.98)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "product",
+          "crop": "patterns/evidence/proof-rockpoint-ro-product.jpg",
+          "bbox": [
+            139,
+            4461,
+            127,
+            20
+          ],
+          "note": "star rating with review count displayed on product card (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "product",
+          "crop": "patterns/evidence/proof-trisport-ro-product.jpg",
+          "bbox": [
+            49,
+            5201,
+            1266,
+            84
+          ],
+          "note": "trust badge highlighting that the store is an official authorized dealer of the brand with official warranty (confidence 0.85)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 1,
+      "score": 0.39,
+      "rank": 19,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with product reviews/ratings, a store rating, authenticity/warranty guarantees; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p20",
+      "type": "proof",
+      "page": "cart",
+      "title": "Cart page trust badges",
+      "description": "To show trust seals on the cart page, we would need third-party store verification badges or security certificates.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/proof-4camping-ro-cart.jpg",
+          "bbox": [
+            14,
+            1517,
+            251,
+            104
+          ],
+          "note": "trust seals indicating verified store status and guaranteed authentic branded products (confidence 0.95)"
+        },
+        {
+          "site": "rockpoint-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/proof-rockpoint-ro-cart.jpg",
+          "bbox": [
+            1009,
+            1758,
+            104,
+            102
+          ],
+          "note": "third-party trust certificate badge verifying store credibility (confidence 0.94)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.385,
+      "rank": 20,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with product reviews/ratings, a store rating, authenticity/warranty guarantees; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p21",
+      "type": "proof",
+      "page": "category",
+      "title": "Category page credibility seals",
+      "description": "To display credibility seals on category pages, we would need verified merchant certificates or product review averages.",
+      "evidence": [
+        {
+          "site": "rockpoint-ro",
+          "page": "category",
+          "crop": "patterns/evidence/proof-rockpoint-ro-category.jpg",
+          "bbox": [
+            1019,
+            4720,
+            105,
+            105
+          ],
+          "note": "third-party trust seal certifying the store as a trusted online merchant (confidence 0.95)"
+        },
+        {
+          "site": "4camping-ro",
+          "page": "category",
+          "crop": "patterns/evidence/proof-4camping-ro-category.jpg",
+          "bbox": [
+            553,
+            1109,
+            81,
+            20
+          ],
+          "note": "star rating visualization displaying customer reviews for the product (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.385,
+      "rank": 21,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with product reviews/ratings, a store rating; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p22",
+      "type": "carousel",
+      "page": "product",
+      "title": "Product page recommendation carousel",
+      "description": "We would add a carousel slider beneath the main product view to display related items.",
+      "evidence": [
+        {
+          "site": "rockpoint-ro",
+          "page": "product",
+          "crop": "patterns/evidence/carousel-rockpoint-ro-product.jpg",
+          "bbox": [
+            124,
+            4059,
+            657,
+            566
+          ],
+          "note": "product carousel slider showing recommended base layer garments with navigation arrow (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 1,
+      "score": 0.383,
+      "rank": 22,
+      "needs_facts": false,
+      "selected": false
+    },
+    {
+      "id": "p23",
+      "type": "carousel",
+      "page": "home",
+      "title": "Homepage featured hero carousel",
+      "description": "To build a featured carousel on the homepage, we would need promotional campaign assets, slide titles, and banner imagery.",
+      "evidence": [
+        {
+          "site": "rockpoint-ro",
+          "page": "home",
+          "crop": "patterns/evidence/carousel-rockpoint-ro-home.jpg",
+          "bbox": [
+            15,
+            157,
+            664,
+            662
+          ],
+          "note": "Hero slider showcasing featured campaigns with navigation arrows and slide titles (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.38,
+      "rank": 23,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts, coupon codes; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p24",
+      "type": "popup",
+      "page": "home",
+      "title": "Homepage deal preference modal",
+      "description": "To deploy a deal notification modal on the homepage, we would need email subscription terms and category selection options.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "home",
+          "crop": "patterns/evidence/popup-4camping-ro-home.jpg",
+          "bbox": [
+            433,
+            0,
+            500,
+            487
+          ],
+          "note": "Modal dialog allowing visitors to select interest categories for deal notifications. (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.38,
+      "rank": 24,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p25",
+      "type": "rewards",
+      "page": "product",
+      "title": "Product loyalty points notification",
+      "description": "To display earned loyalty rewards on product pages, we would need loyalty point accumulation rates and reward program terms.",
+      "evidence": [
+        {
+          "site": "trisport-ro",
+          "page": "product",
+          "crop": "patterns/evidence/rewards-trisport-ro-product.jpg",
+          "bbox": [
+            705,
+            584,
+            369,
+            31
+          ],
+          "note": "loyalty points earned notification for this order (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 3,
+      "visibility": 3,
+      "score": 0.32,
+      "rank": 25,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with a loyalty programme; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p26",
+      "type": "catalogue_highlight",
+      "page": "category",
+      "title": "Category grid promotional badges",
+      "description": "To place highlight badges on category listings, we would need active coupon codes or campaign discount tags.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "category",
+          "crop": "patterns/evidence/catalogue_highlight-4camping-ro-category.jpg",
+          "bbox": [
+            702,
+            4660,
+            92,
+            84
+          ],
+          "note": "coupon code, event name, and discount percentage badges on product card (confidence 0.95)"
+        },
+        {
+          "site": "trisport-ro",
+          "page": "category",
+          "crop": "patterns/evidence/catalogue_highlight-trisport-ro-category.jpg",
+          "bbox": [
+            373,
+            4919,
+            52,
+            31
+          ],
+          "note": "percentage discount badge on product card (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 1,
+      "score": 0.31,
+      "rank": 26,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with coupon codes, sale prices/discounts; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p27",
+      "type": "rewards",
+      "page": "home",
+      "title": "Homepage loyalty program promotion",
+      "description": "To introduce a loyalty rewards block on the homepage, we would need customer membership tiers and benefit rules.",
+      "evidence": [
+        {
+          "site": "rockpoint-ro",
+          "page": "home",
+          "crop": "patterns/evidence/rewards-rockpoint-ro-home.jpg",
+          "bbox": [
+            389,
+            3247,
+            933,
+            154
+          ],
+          "note": "loyalty card promotion inviting customers to register and unlock member benefits (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 3,
+      "visibility": 1,
+      "score": 0.17,
+      "rank": 27,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with a loyalty programme; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    },
+    {
+      "id": "p28",
+      "type": "takeover",
+      "page": "home",
+      "title": "Homepage hero delivery takeover",
+      "description": "We would design a top hero section on the homepage highlighting delivery in 2–4 zile lucrătoare and free shipping on orders over 350 RON.",
+      "evidence": [
+        {
+          "site": "trisport-ro",
+          "page": "home",
+          "crop": "patterns/evidence/takeover-trisport-ro-home.jpg",
+          "bbox": [
+            12,
+            218,
+            1341,
+            482
+          ],
+          "note": "large hero banner promoting seasonal gear with stock availability and fast dispatch messaging (confidence 0.90)"
+        },
+        {
+          "site": "4camping-ro",
+          "page": "home",
+          "crop": "patterns/evidence/takeover-4camping-ro-home.jpg",
+          "bbox": [
+            0,
+            161,
+            1366,
+            448
+          ],
+          "note": "Large Black Friday promotional hero section covering the top area of the homepage. (confidence 0.90)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": true,
+      "build_cost": 3,
+      "visibility": 3,
+      "score": 0.133,
+      "rank": 28,
+      "needs_facts": false,
+      "facts_note": "Competitors also show stock counts, sale prices/discounts, coupon codes; we leave those out and use only delivery_time from facts.json.",
+      "selected": false
+    },
+    {
+      "id": "p29",
+      "type": "takeover",
+      "page": "category",
+      "title": "Category grid campaign takeover",
+      "description": "To insert a promotional campaign card into the category grid, we would need dedicated campaign graphics and promotional copy.",
+      "evidence": [
+        {
+          "site": "4camping-ro",
+          "page": "category",
+          "crop": "patterns/evidence/takeover-4camping-ro-category.jpg",
+          "bbox": [
+            1031,
+            1318,
+            305,
+            553
+          ],
+          "note": "promotional campaign card inserted into the product grid with call-to-action button (confidence 0.85)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": true,
+      "build_cost": 3,
+      "visibility": 3,
+      "score": 0.064,
+      "rank": 29,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false
+    }
+  ]
+}

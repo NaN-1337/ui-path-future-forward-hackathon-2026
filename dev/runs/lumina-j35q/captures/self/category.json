@@ -1,0 +1,21 @@
+{
+  "site": "self",
+  "page": "category",
+  "url": "http://localhost:4001/c/ingrijirea-tenului",
+  "captured_at": "2026-11-13T23:52:17.376Z",
+  "method": "playwright",
+  "status": "ok",
+  "title": "Îngrijirea tenului | Lumina",
+  "screenshot": "captures/self/category.jpg",
+  "viewport": {
+    "width": 1366,
+    "height": 2443
+  },
+  "markdown": "Transport gratuit pentru comenzile de peste 250 RON\nLumina\nÎngrijirea tenului\nCorp și baie\nMachiaj\nCoș 0\nÎngrijirea tenului\n\nSeruri, creme și tonice pentru o rutină simplă, de la demachiere la hidratare.\n\nSer iluminator cu vitamina C 15%\nSer Lumină C15\n\n189 RON\n\nCremă hidratantă cu ceramide\nCremă Catifea\n\n165 RON\n\nTonic calmant\nApă de Trandafir Damasc\n\n89 RON\n\nUlei de curățare în două faze\nUlei Demachiant Calm\n\n119 RON\n\nMască de curățare\nMască cu Argilă Roz\n\n109 RON\n\nLumina\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nÎngrijirea tenului\nCorp și baie\nMachiaj\nsalut@lumina.example\n×\n\nSCRISORI DE LA LUMINA\n\n10% reducere la prima comandă\n\nAbonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi.\n\nAdresa de e-mail\nTrimite-mi codul\nNu acum, mulțumesc\n\nTe poți dezabona oricând, cu un clic din orice e-mail.",
+  "structure": {
+    "kind": "aria-snapshot",
+    "consent": "none",
+    "snapshot": "- text: Transport gratuit pentru comenzile de peste 250 RON\n- banner:\n  - link \"Lumina\":\n    - /url: /\n  - navigation \"Categorii\":\n    - link \"Îngrijirea tenului\":\n      - /url: /c/ingrijirea-tenului\n    - link \"Corp și baie\":\n      - /url: /c/corp-si-baie\n    - link \"Machiaj\":\n      - /url: /c/machiaj\n  - link \"Coș 0\":\n    - /url: /cart\n- main:\n  - heading \"Îngrijirea tenului\" [level=1]\n  - paragraph: Seruri, creme și tonice pentru o rutină simplă, de la demachiere la hidratare.\n  - article:\n    - link \"Ser Lumină C15 Ser iluminator cu vitamina C 15% Ser Lumină C15 189 RON\":\n      - /url: /p/ser-lumina-c15\n      - img \"Ser Lumină C15\"\n      - text: Ser iluminator cu vitamina C 15%\n      - heading \"Ser Lumină C15\" [level=3]\n      - paragraph: 189 RON\n  - article:\n    - link \"Cremă Catifea Cremă hidratantă cu ceramide Cremă Catifea 165 RON\":\n      - /url: /p/crema-catifea\n      - img \"Cremă Catifea\"\n      - text: Cremă hidratantă cu ceramide\n      - heading \"Cremă Catifea\" [level=3]\n      - paragraph: 165 RON\n  - article:\n    - link \"Apă de Trandafir Damasc Tonic calmant Apă de Trandafir Damasc 89 RON\":\n      - /url: /p/apa-de-trandafir\n      - img \"Apă de Trandafir Damasc\"\n      - text: Tonic calmant\n      - heading \"Apă de Trandafir Damasc\" [level=3]\n      - paragraph: 89 RON\n  - article:\n    - link \"Ulei Demachiant Calm Ulei de curățare în două faze Ulei Demachiant Calm 119 RON\":\n      - /url: /p/ulei-demachiant-calm\n      - img \"Ulei Demachiant Calm\"\n      - text: Ulei de curățare în două faze\n      - heading \"Ulei Demachiant Calm\" [level=3]\n      - paragraph: 119 RON\n  - article:\n    - link \"Mască cu Argilă Roz Mască de curățare Mască cu Argilă Roz 109 RON\":\n      - /url: /p/masca-argila-roz\n      - img \"Mască cu Argilă Roz\"\n      - text: Mască de curățare\n      - heading \"Mască cu Argilă Roz\" [level=3]\n      - paragraph: 109 RON\n- contentinfo:\n  - link \"Lumina\":\n    - /url: /\n  - paragraph: Îngrijire atentă pentru ten, corp și ritualul de seară.\n  - navigation:\n    - link \"Îngrijirea tenului\":\n      - /url: /c/ingrijirea-tenului\n    - link \"Corp și baie\":\n      - /url: /c/corp-si-baie\n    - link \"Machiaj\":\n      - /url: /c/machiaj\n  - link \"salut@lumina.example\":\n    - /url: mailto:salut@lumina.example\n- dialog \"10% reducere la prima comandă\":\n  - button \"Închide\": ×\n  - paragraph: Scrisori de la Lumina\n  - heading \"10% reducere la prima comandă\" [level=2]\n  - paragraph: Abonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi.\n  - text: Adresa de e-mail\n  - textbox \"Adresa de e-mail\":\n    - /placeholder: nume@exemplu.ro\n  - button \"Trimite-mi codul\"\n  - button \"Nu acum, mulțumesc\"\n  - paragraph: Te poți dezabona oricând, cu un clic din orice e-mail."
+  },
+  "cache_key": "4b7ce00649a843de5a03b32ddfc102c3"
+}

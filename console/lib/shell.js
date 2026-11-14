@@ -23,7 +23,7 @@ export function renderShell({ shopUrl, publicShopUrl }) {
 <div id="app" class="app" aria-live="off">
   <noscript><p class="noscript">${esc(PRODUCT_NAME)} needs JavaScript to show your runs.</p></noscript>
 </div>
-<div id="overlay-root"></div>
+${process.env.DEV_MODE === '1' ? '<div style="position:fixed;bottom:0;right:0;z-index:99999;background:#fa4616;color:#fff;font:600 12px/1 system-ui;padding:6px 10px">DEV MODE · fixture data · stub stages</div>' : ''}<div id="overlay-root"></div>
 <div id="toast-root" class="toasts" role="status" aria-live="polite"></div>
 <script>window.__CONSOLE__ = ${config};</script>
 <script type="module" src="/public/js/app.js"></script>

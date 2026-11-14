@@ -1,0 +1,65 @@
+{
+  "variant_id": "v-p3-offer-framing",
+  "pattern_id": "p3",
+  "flag": "v-p3-offer-framing",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p3-offer-framing",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-13T22:16:49.553Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots product.price_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p3-offer-framing\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p3\"] visible on product at y=332px, 470x136px, above the fold",
+          "artifact": "variants/shots/v-p3-offer-framing-r0-a1-product.jpg"
+        },
+        "mobile": {
+          "pass": true,
+          "detail": "ok at 390x844: no sideways scroll on product; [data-pattern=\"p3\"] 350x126px at y=676px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+          "artifact": "variants/shots/v-p3-offer-framing-r0-a1-product-mobile.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-haiku-5.5 · fresh run · 3 steps · 52771 tokens · $0.0043\nedits: variant.json, framing.html, style.css · files: framing.html, style.css, variant.json\nagent said: I built a shipping, delivery, returns and payment summary under the price on the product page. It uses only the listed facts and no discounts, because the pattern's sale-price data is not in the facts. Files are in `./variant/`: `variant.json`, `framing.html` (slot `product.price_after`) and `style.\nprompt: variants/logs/v-p3-offer-framing-r0-a1.prompt.md",
+      "cost_usd": 0.004278,
+      "model": "anthropic/claude-haiku-5.5"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots product.price_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p3-offer-framing\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p3\"] visible on product at y=332px, 470x136px, above the fold",
+      "artifact": "variants/shots/v-p3-offer-framing-r0-a1-product.jpg"
+    },
+    "mobile": {
+      "pass": true,
+      "detail": "ok at 390x844: no sideways scroll on product; [data-pattern=\"p3\"] 350x126px at y=676px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+      "artifact": "variants/shots/v-p3-offer-framing-r0-a1-product-mobile.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "product": "variants/shots/v-p3-offer-framing-r0-a1-product.jpg",
+    "product-mobile": "variants/shots/v-p3-offer-framing-r0-a1-product-mobile.jpg"
+  },
+  "cost_usd": 0.004278,
+  "updated_at": "2026-11-13T22:17:10.650Z"
+}

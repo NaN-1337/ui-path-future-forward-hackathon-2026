@@ -13,7 +13,8 @@
     "approve": "node scripts/approve.js",
     "validate": "node scripts/validate-run.js",
     "smoke:fake": "node scripts/fake-e2e.js",
-    "test": "SHOP_URL=http://127.0.0.1:9 node --test \"agent/**/*.test.js\" \"console/test/unit.js\""
+    "test": "SHOP_URL=http://127.0.0.1:9 node --test \"agent/**/*.test.js\" \"console/test/unit.js\"",
+    "dev": "node scripts/dev/start.js"
   },
   "dependencies": {
     "ajv": "^8.20.0",

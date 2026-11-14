@@ -1,0 +1,9 @@
+html[data-variant="v-p1-benefits"] .vb-benefits{background:#f0f2ef;color:#1f2b26;border-bottom:1px solid #d9ddd7;padding:14px clamp(20px,4vw,48px);font-family:"Barlow",Arial,sans-serif;font-size:15px;line-height:1.4;width:100%}
+html[data-variant="v-p1-benefits"] .vb-list{list-style:none;margin:0 auto;padding:0;max-width:1360px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 28px}
+html[data-variant="v-p1-benefits"] .vb-list li{margin:0;min-width:0;max-width:100%;padding-left:14px;position:relative}
+html[data-variant="v-p1-benefits"] .vb-list li::before{content:"";position:absolute;left:0;top:.42em;width:6px;height:6px;background:#2d4a3b;border-radius:1px}
+html[data-variant="v-p1-benefits"] .vb-list strong{font-family:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;font-weight:700;font-size:16px;color:#2d4a3b}
+@media (max-width:600px){
+  html[data-variant="v-p1-benefits"] .vb-benefits{padding:12px 20px}
+  html[data-variant="v-p1-benefits"] .vb-list{flex-direction:column;gap:6px}
+}

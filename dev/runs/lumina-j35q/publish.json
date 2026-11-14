@@ -1,0 +1,45 @@
+{
+  "variants": {
+    "v-p2-benefits@r0": {
+      "ok": true,
+      "branch": "variants/lumina-j35q",
+      "commit": "6188f2f269e46df43368897328e629a8ad0c6ea4",
+      "url": "https://github.com/example-org/splitpath-demo/tree/variants/lumina-j35q/shops/lumina/variants/v-p2-benefits",
+      "commit_url": "https://github.com/example-org/splitpath-demo/commit/6188f2f269e46df43368897328e629a8ad0c6ea4",
+      "variant_id": "v-p2-benefits",
+      "revision": 0,
+      "at": "2026-11-14T00:05:56.834Z"
+    },
+    "v-p3-benefits@r0": {
+      "ok": true,
+      "branch": "variants/lumina-j35q",
+      "commit": "3856402adc40fa36e2865501c0ce58153fbe992d",
+      "url": "https://github.com/example-org/splitpath-demo/tree/variants/lumina-j35q/shops/lumina/variants/v-p3-benefits",
+      "commit_url": "https://github.com/example-org/splitpath-demo/commit/3856402adc40fa36e2865501c0ce58153fbe992d",
+      "variant_id": "v-p3-benefits",
+      "revision": 0,
+      "at": "2026-11-14T00:07:44.282Z"
+    },
+    "v-p1-carousel@r0": {
+      "ok": true,
+      "branch": "variants/lumina-j35q",
+      "commit": "ab548989d7cc755bfeb74589dd91ffe7d87753f2",
+      "url": "https://github.com/example-org/splitpath-demo/tree/variants/lumina-j35q/shops/lumina/variants/v-p1-carousel",
+      "commit_url": "https://github.com/example-org/splitpath-demo/commit/ab548989d7cc755bfeb74589dd91ffe7d87753f2",
+      "variant_id": "v-p1-carousel",
+      "revision": 0,
+      "at": "2026-11-14T00:07:50.477Z"
+    },
+    "v-p8-proof@r0": {
+      "ok": true,
+      "branch": "variants/lumina-j35q",
+      "commit": "9d8c1a02a37288276960506504b8112898ed6e25",
+      "url": "https://github.com/example-org/splitpath-demo/tree/variants/lumina-j35q/shops/lumina/variants/v-p8-proof",
+      "commit_url": "https://github.com/example-org/splitpath-demo/commit/9d8c1a02a37288276960506504b8112898ed6e25",
+      "variant_id": "v-p8-proof",
+      "revision": 0,
+      "at": "2026-11-14T00:09:15.207Z"
+    }
+  },
+  "branch": "variants/lumina-j35q"
+}

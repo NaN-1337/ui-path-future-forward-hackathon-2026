@@ -1,0 +1,65 @@
+{
+  "variant_id": "v-p1-benefits",
+  "pattern_id": "p1",
+  "flag": "v-p1-benefits",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p1-benefits",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-13T22:15:40.347Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots global.header_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p1-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p1\"] visible on home at y=70px, 1280x51px, above the fold",
+          "artifact": "variants/shots/v-p1-benefits-r0-a1-home.jpg"
+        },
+        "mobile": {
+          "pass": true,
+          "detail": "ok at 390x844: no sideways scroll on home + product; [data-pattern=\"p1\"] 390x133px at y=95px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+          "artifact": "variants/shots/v-p1-benefits-r0-a1-home-mobile.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-haiku-5.5 · fresh run · 3 steps · 54474 tokens · $0.0049\nedits: variant.json, benefits.html, style.css · files: benefits.html, style.css, variant.json\nagent said: I built the home-page service benefits bar in `./variant/`, placed under the header (`global.header_after`) so it sits above the fold. It lists free shipping over the threshold, 2–4 working-day delivery, returns within the return window, and the card and cash-on-delivery payment options, with a stac\nprompt: variants/logs/v-p1-benefits-r0-a1.prompt.md",
+      "cost_usd": 0.004874,
+      "model": "anthropic/claude-haiku-5.5"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots global.header_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p1-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p1\"] visible on home at y=70px, 1280x51px, above the fold",
+      "artifact": "variants/shots/v-p1-benefits-r0-a1-home.jpg"
+    },
+    "mobile": {
+      "pass": true,
+      "detail": "ok at 390x844: no sideways scroll on home + product; [data-pattern=\"p1\"] 390x133px at y=95px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+      "artifact": "variants/shots/v-p1-benefits-r0-a1-home-mobile.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "home": "variants/shots/v-p1-benefits-r0-a1-home.jpg",
+    "home-mobile": "variants/shots/v-p1-benefits-r0-a1-home-mobile.jpg"
+  },
+  "cost_usd": 0.004874,
+  "updated_at": "2026-11-13T22:16:06.499Z"
+}

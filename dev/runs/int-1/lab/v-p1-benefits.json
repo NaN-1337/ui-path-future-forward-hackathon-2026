@@ -1,0 +1,34 @@
+{
+  "variant_id": "v-p1-benefits",
+  "revision": 0,
+  "kind": "ab",
+  "page": "home",
+  "probability": 0.999,
+  "mean_diff": 0.115,
+  "std_error": 0.0109,
+  "persona_count": 20,
+  "invalid_votes": 0,
+  "picks": {
+    "variant": 18,
+    "control": 0,
+    "neither": 2
+  },
+  "top_reasons": {
+    "for": [
+      "The homepage service bar makes the free-shipping threshold, 2–4-day delivery estimate, and 30-day return window visible upfront, giving shoppers useful information and reassurance (20 shoppers)."
+    ],
+    "against": [
+      "The 350 RON free-shipping threshold feels too high for a small or lower-budget purchase and can put shoppers off (3 shoppers).",
+      "The bar does not clarify cash-on-delivery availability or fees, delivery costs, or whether an order will arrive by a needed date (4 shoppers).",
+      "The 30-day returns message does not say whether size exchanges are free (1 shopper)."
+    ]
+  },
+  "decision": "promote",
+  "thresholds": {
+    "promote": 0.8,
+    "drop": 0.2
+  },
+  "model": "openai/gpt-6-luna",
+  "cost_usd": 0.018663,
+  "created_at": "2026-11-13T20:40:53.170Z"
+}

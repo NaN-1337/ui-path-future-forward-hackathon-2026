@@ -1,0 +1,21 @@
+{
+  "site": "self",
+  "page": "category",
+  "url": "http://localhost:4000/c/alergare",
+  "captured_at": "2026-11-13T20:37:38.196Z",
+  "method": "playwright",
+  "status": "ok",
+  "title": "Alergare | Poteca",
+  "screenshot": "captures/self/category.jpg",
+  "viewport": {
+    "width": 1366,
+    "height": 919
+  },
+  "markdown": "poteca\nafară e mai bine\nAlergare\nÎmbrăcăminte\nEchipament\nCoș\n0\nAcasă / Alergare\nAlergare\n\nPentru ture scurte în parc și kilometri pe potecă.\n\n4 produse\nPantofi de trail\nTerra Trail\n429 RON\nPantofi de alergare\nRitm Road\n349 RON\nPantofi de alergare\nPas Light\n389 RON\nPantofi de trail\nCreasta Grip\n479 RON\npoteca\n\nEchipament pentru timpul tău de afară.\n\nMagazin demonstrativ · România\nsalut@poteca.example",
+  "structure": {
+    "kind": "aria-snapshot",
+    "consent": "none",
+    "snapshot": "- banner:\n  - link \"Poteca, acasă\":\n    - /url: /\n    - text: poteca afară e mai bine\n  - navigation \"Categorii\":\n    - link \"Alergare\":\n      - /url: /c/alergare\n    - link \"Îmbrăcăminte\":\n      - /url: /c/imbracaminte\n    - link \"Echipament\":\n      - /url: /c/echipament\n  - link \"Coș 0\":\n    - /url: /cart\n- main:\n  - link \"Acasă\":\n    - /url: /\n  - text: / Alergare\n  - heading \"Alergare\" [level=1]\n  - paragraph: Pentru ture scurte în parc și kilometri pe potecă.\n  - text: 4 produse\n  - article:\n    - link \"Terra Trail Pantofi de trail Terra Trail 429 RON\":\n      - /url: /p/terra-trail\n      - img \"Terra Trail\"\n      - text: Pantofi de trail\n      - heading \"Terra Trail\" [level=3]\n      - text: 429 RON\n  - article:\n    - link \"Ritm Road Pantofi de alergare Ritm Road 349 RON\":\n      - /url: /p/ritm-road\n      - img \"Ritm Road\"\n      - text: Pantofi de alergare\n      - heading \"Ritm Road\" [level=3]\n      - text: 349 RON\n  - article:\n    - link \"Pas Light Pantofi de alergare Pas Light 389 RON\":\n      - /url: /p/pas-light\n      - img \"Pas Light\"\n      - text: Pantofi de alergare\n      - heading \"Pas Light\" [level=3]\n      - text: 389 RON\n  - article:\n    - link \"Creasta Grip Pantofi de trail Creasta Grip 479 RON\":\n      - /url: /p/creasta-grip\n      - img \"Creasta Grip\"\n      - text: Pantofi de trail\n      - heading \"Creasta Grip\" [level=3]\n      - text: 479 RON\n- contentinfo:\n  - link \"poteca\":\n    - /url: /\n  - paragraph: Echipament pentru timpul tău de afară.\n  - paragraph:\n    - text: Magazin demonstrativ · România\n    - link \"salut@poteca.example\":\n      - /url: mailto:salut@poteca.example"
+  },
+  "cache_key": "3588478faa852cc10646e77507229727"
+}

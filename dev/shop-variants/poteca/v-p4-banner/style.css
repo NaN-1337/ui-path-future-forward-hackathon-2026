@@ -1,0 +1,30 @@
+html[data-variant="v-p4-banner"] .p4-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  margin: 16px 0 0;
+  padding: 12px 24px;
+  background: #eaf0e9;
+  color: #263d36;
+  font-size: 15px;
+  line-height: 1.4;
+  border: 1px solid #dce2da;
+  border-left: 4px solid #214f41;
+  border-radius: 4px;
+}
+html[data-variant="v-p4-banner"] .p4-banner svg {
+  flex: 0 0 auto;
+  color: #214f41;
+}
+html[data-variant="v-p4-banner"] .p4-banner span {
+  font-weight: 400;
+  text-align: center;
+}
+@media (max-width: 720px) {
+  html[data-variant="v-p4-banner"] .p4-banner {
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+}

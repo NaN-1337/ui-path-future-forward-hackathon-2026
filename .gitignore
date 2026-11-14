@@ -19,3 +19,5 @@ shops/*/shots/
 shop/test/shots/pack-review/
 history/
 shop/data/adopted/
+.dev-runtime/
+scripts/dev/shots/

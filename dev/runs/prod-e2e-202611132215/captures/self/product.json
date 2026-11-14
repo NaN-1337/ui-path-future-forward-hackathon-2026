@@ -1,0 +1,21 @@
+{
+  "site": "self",
+  "page": "product",
+  "url": "http://localhost:4000/p/ritm-road",
+  "captured_at": "2026-11-13T22:15:16.634Z",
+  "method": "playwright",
+  "status": "ok",
+  "title": "Ritm Road | Poteca",
+  "screenshot": "captures/self/product.jpg",
+  "viewport": {
+    "width": 1366,
+    "height": 2166
+  },
+  "markdown": "poteca\nAlergare\nÎmbrăcăminte\nEchipament\nCoș\n0\nAcasă / Alergare / Ritm Road\nAlergare\nRitm Road\n\nPantofi de alergare\n\n349 RON\n\nRitm Road te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.\n\nMărime\n38\n39\n40\n41\n42\n43\n44\nAdaugă în coș\n\nDespre produs\n\nPantofi de alergare din colecția Poteca. Mărimi: 38, 39, 40, 41, 42, 43, 44. Fotografiile sunt orientative.\n\nLivrare și retur\nÎngrijire\nTot din Alergare\nVezi toate\nPantofi de trail\nTerra Trail\n429 RON\nPantofi de alergare\nPas Light\n389 RON\nPantofi de trail\nCreasta Grip\n479 RON\npoteca\n\nEchipament pentru timpul tău de afară.\n\nProduse\n\nAlergare\nÎmbrăcăminte\nEchipament\n\nContact\n\nMagazin demonstrativ din România\nsalut@poteca.example",
+  "structure": {
+    "kind": "aria-snapshot",
+    "consent": "none",
+    "snapshot": "- banner:\n  - link \"Poteca, acasă\":\n    - /url: /\n    - text: poteca\n  - navigation \"Categorii\":\n    - link \"Alergare\":\n      - /url: /c/alergare\n    - link \"Îmbrăcăminte\":\n      - /url: /c/imbracaminte\n    - link \"Echipament\":\n      - /url: /c/echipament\n  - link \"Coș 0\":\n    - /url: /cart\n- main:\n  - link \"Acasă\":\n    - /url: /\n  - text: /\n  - link \"Alergare\":\n    - /url: /c/alergare\n  - text: / Ritm Road\n  - figure:\n    - img \"Ritm Road\"\n  - link \"Alergare\":\n    - /url: /c/alergare\n  - heading \"Ritm Road\" [level=1]\n  - paragraph: Pantofi de alergare\n  - paragraph: 349 RON\n  - paragraph: Ritm Road te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.\n  - text: Mărime\n  - combobox \"Mărime\":\n    - option \"38\" [selected]\n    - option \"39\"\n    - option \"40\"\n    - option \"41\"\n    - option \"42\"\n    - option \"43\"\n    - option \"44\"\n  - button \"Adaugă în coș\"\n  - status\n  - group:\n    - text: Despre produs\n    - paragraph: \"Pantofi de alergare din colecția Poteca. Mărimi: 38, 39, 40, 41, 42, 43, 44. Fotografiile sunt orientative.\"\n  - group: Livrare și retur\n  - group: Îngrijire\n  - figure\n  - heading \"Tot din Alergare\" [level=2]\n  - link \"Vezi toate\":\n    - /url: /c/alergare\n  - article:\n    - link \"Terra Trail Pantofi de trail Terra Trail 429 RON\":\n      - /url: /p/terra-trail\n      - img \"Terra Trail\"\n      - text: Pantofi de trail\n      - heading \"Terra Trail\" [level=3]\n      - text: 429 RON\n  - article:\n    - link \"Pas Light Pantofi de alergare Pas Light 389 RON\":\n      - /url: /p/pas-light\n      - img \"Pas Light\"\n      - text: Pantofi de alergare\n      - heading \"Pas Light\" [level=3]\n      - text: 389 RON\n  - article:\n    - link \"Creasta Grip Pantofi de trail Creasta Grip 479 RON\":\n      - /url: /p/creasta-grip\n      - img \"Creasta Grip\"\n      - text: Pantofi de trail\n      - heading \"Creasta Grip\" [level=3]\n      - text: 479 RON\n- contentinfo:\n  - link \"poteca\":\n    - /url: /\n  - paragraph: Echipament pentru timpul tău de afară.\n  - navigation \"Categorii în subsol\":\n    - paragraph: Produse\n    - link \"Alergare\":\n      - /url: /c/alergare\n    - link \"Îmbrăcăminte\":\n      - /url: /c/imbracaminte\n    - link \"Echipament\":\n      - /url: /c/echipament\n  - paragraph: Contact\n  - paragraph:\n    - text: Magazin demonstrativ din România\n    - link \"salut@poteca.example\":\n      - /url: mailto:salut@poteca.example"
+  },
+  "cache_key": "4f93261fb82eb2f22986a185bb17e827"
+}

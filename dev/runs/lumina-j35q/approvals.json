@@ -1,0 +1,23 @@
+{
+  "competitors": {
+    "approved": true,
+    "by": "owner",
+    "at": "2026-11-13T23:52:12.833Z",
+    "items": [
+      "sephora-ro",
+      "cosmetology-ro",
+      "beautycosmetics-ro"
+    ]
+  },
+  "patterns": {
+    "approved": true,
+    "by": "owner",
+    "at": "2026-11-14T00:04:29.844Z",
+    "items": [
+      "p1",
+      "p2",
+      "p3",
+      "p8"
+    ]
+  }
+}

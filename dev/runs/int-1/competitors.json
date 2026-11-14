@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-11-13T20:37:29.888Z",
+  "source": "mixed",
+  "sites": [
+    {
+      "id": "4camping-ro",
+      "url": "https://www.4camping.ro",
+      "name": "4Camping.ro",
+      "reason": "This online store sells outdoor and running gear, including trail footwear, apparel, and backpacks.",
+      "kind": "competitor",
+      "approved": null,
+      "score": 0.92,
+      "capture_status": "ok"
+    },
+    {
+      "id": "trisport-ro",
+      "url": "https://www.trisport.ro",
+      "name": "Trisport.ro",
+      "reason": "This online shop sells running shoes, triathlon equipment, cycling apparel, and outdoor gear.",
+      "kind": "competitor",
+      "approved": null,
+      "score": 0.88,
+      "capture_status": "ok"
+    },
+    {
+      "id": "rockpoint-ro",
+      "url": "https://www.rockpoint.ro",
+      "name": "Rock Point",
+      "reason": "This online shop sells outdoor equipment, trail running footwear, and athletic apparel.",
+      "kind": "competitor",
+      "approved": null,
+      "score": 0.83,
+      "capture_status": "ok"
+    },
+    {
+      "id": "sportguru-ro",
+      "url": "https://www.sportguru.ro",
+      "name": "sportguru.ro",
+      "reason": "This online store sells outdoor equipment, trekking poles, mountain backpacks, and running watches.",
+      "kind": "competitor",
+      "approved": null,
+      "score": 0.8,
+      "capture_status": "pending"
+    },
+    {
+      "id": "decathlon-ro",
+      "url": "https://www.decathlon.ro",
+      "name": "Decathlon",
+      "reason": "This large sporting goods retailer sells apparel and equipment for running, hiking, and numerous other sports.",
+      "kind": "reference",
+      "approved": null,
+      "score": 0.73,
+      "capture_status": "pending"
+    }
+  ]
+}

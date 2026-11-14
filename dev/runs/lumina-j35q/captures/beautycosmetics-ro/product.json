@@ -1,0 +1,10 @@
+{
+  "site": "beautycosmetics-ro",
+  "page": "product",
+  "url": "https://www.beautycosmetics.ro",
+  "captured_at": "2026-11-13T23:52:48.730Z",
+  "method": "firecrawl",
+  "status": "failed",
+  "error": "all product candidates failed",
+  "screenshot": null
+}

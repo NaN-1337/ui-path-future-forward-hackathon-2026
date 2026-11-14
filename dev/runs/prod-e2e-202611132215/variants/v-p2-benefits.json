@@ -1,0 +1,65 @@
+{
+  "variant_id": "v-p2-benefits",
+  "pattern_id": "p2",
+  "flag": "v-p2-benefits",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p2-benefits",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-13T22:15:40.371Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots product.price_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p2-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p2\"] visible on product at y=332px, 470x147px, above the fold",
+          "artifact": "variants/shots/v-p2-benefits-r0-a1-product.jpg"
+        },
+        "mobile": {
+          "pass": true,
+          "detail": "ok at 390x844: no sideways scroll on product; [data-pattern=\"p2\"] 350x135px at y=676px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+          "artifact": "variants/shots/v-p2-benefits-r0-a1-product-mobile.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-haiku-5.5 · fresh run · 3 steps · 54287 tokens · $0.0048\nedits: variant.json, benefits.html, style.css · files: benefits.html, style.css, variant.json\nagent said: I built the product-page benefits strip in `./variant/` (`variant.json`, `benefits.html`, `style.css`), placed under the price. I left out the \"2–4\" delivery numbers and the shipping cost because the no-other-numbers rule forbids them, so delivery is written as \"câteva zile lucrătoare\".\nprompt: variants/logs/v-p2-benefits-r0-a1.prompt.md",
+      "cost_usd": 0.004832,
+      "model": "anthropic/claude-haiku-5.5"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots product.price_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p2-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p2\"] visible on product at y=332px, 470x147px, above the fold",
+      "artifact": "variants/shots/v-p2-benefits-r0-a1-product.jpg"
+    },
+    "mobile": {
+      "pass": true,
+      "detail": "ok at 390x844: no sideways scroll on product; [data-pattern=\"p2\"] 350x135px at y=676px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+      "artifact": "variants/shots/v-p2-benefits-r0-a1-product-mobile.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "product": "variants/shots/v-p2-benefits-r0-a1-product.jpg",
+    "product-mobile": "variants/shots/v-p2-benefits-r0-a1-product-mobile.jpg"
+  },
+  "cost_usd": 0.004832,
+  "updated_at": "2026-11-13T22:16:03.439Z"
+}

@@ -1,0 +1,1152 @@
+{
+  "generated_at": "2026-11-13T22:59:53.997Z",
+  "model": "google/gemini-3.8-flash (vision), google/gemini-3.8-flash (text)",
+  "self_audit": {
+    "present_types": [
+      "carousel"
+    ],
+    "notes": "Audited 2 page(s) of our shop (home, product): carousel on home."
+  },
+  "patterns": [
+    {
+      "id": "p1",
+      "type": "benefits",
+      "page": "home",
+      "title": "Store service benefits section",
+      "description": "We would build a service highlights row on the homepage showing free shipping over 350 RON, standard delivery in 2–4 zile lucrătoare, and returns within 30 days. It would also display our accepted payment methods: Card bancar and Ramburs.",
+      "evidence": [
+        {
+          "site": "4camping",
+          "page": "home",
+          "crop": "patterns/evidence/benefits-4camping-home.jpg",
+          "bbox": [
+            268,
+            711,
+            813,
+            200
+          ],
+          "note": "Icon row presenting free delivery thresholds, stock availability, original goods, and return policies. (confidence 0.98)"
+        },
+        {
+          "site": "sportano",
+          "page": "home",
+          "crop": "patterns/evidence/benefits-sportano-home.jpg",
+          "bbox": [
+            60,
+            46,
+            1244,
+            38
+          ],
+          "note": "Header row with service highlights covering free delivery, returns, fast dispatch, and authenticity (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.917,
+      "rank": 1,
+      "needs_facts": false,
+      "facts_note": "Competitors also show stock counts, authenticity/warranty guarantees, a store rating; we leave those out and use only free_shipping, returns, delivery_time, contact_support from facts.json.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.333,
+      "research": [],
+      "history": {
+        "key": "benefits@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p2",
+      "type": "carousel",
+      "page": "product",
+      "title": "Recommended gear thumbnail slider",
+      "description": "We would add a horizontal product recommendation slider below the main product details, displaying item cards with navigation arrows and price information.",
+      "evidence": [
+        {
+          "site": "sportano",
+          "page": "product",
+          "crop": "patterns/evidence/carousel-sportano-product.jpg",
+          "bbox": [
+            27,
+            2107,
+            1309,
+            484
+          ],
+          "note": "Product carousel showing similar items with navigation arrows. (confidence 0.96)"
+        },
+        {
+          "site": "glossier",
+          "page": "product",
+          "crop": "patterns/evidence/carousel-glossier-product.jpg",
+          "bbox": [
+            693,
+            123,
+            661,
+            881
+          ],
+          "note": "product image carousel with navigation arrows, page indicator, and thumbnails (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.633,
+      "rank": 2,
+      "needs_facts": false,
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.667,
+      "research": [],
+      "history": {
+        "key": "carousel@product",
+        "times_proposed": 1,
+        "times_tested": 1,
+        "best_probability": 0.5,
+        "last_decision": "revise",
+        "live_rate_lift": null,
+        "outcome": "inconclusive",
+        "last_run": "hist-2",
+        "note": "Tested 1× without a clear result (best lab score 0.50); worth another try only with a different design."
+      }
+    },
+    {
+      "id": "p3",
+      "type": "proof",
+      "page": "product",
+      "title": "Customer ratings and reviews widget",
+      "description": "To implement product reviews or ratings on the product page, we would need actual customer feedback and rating figures, as none are currently tracked in our facts.",
+      "evidence": [
+        {
+          "site": "4camping",
+          "page": "product",
+          "crop": "patterns/evidence/proof-4camping-product.jpg",
+          "bbox": [
+            19,
+            855,
+            277,
+            374
+          ],
+          "note": "Customer satisfaction and certified store review widget with star ratings (confidence 0.98)"
+        },
+        {
+          "site": "sportano",
+          "page": "product",
+          "crop": "patterns/evidence/proof-sportano-product.jpg",
+          "bbox": [
+            19,
+            759,
+            98,
+            88
+          ],
+          "note": "floating store rating badge showing review score and count (confidence 0.95)"
+        },
+        {
+          "site": "outdoorshop",
+          "page": "product",
+          "crop": "patterns/evidence/proof-outdoorshop-product.jpg",
+          "bbox": [
+            352,
+            2575,
+            627,
+            125
+          ],
+          "note": "customer reviews section with star rating prompt for first feedback (confidence 0.85)"
+        },
+        {
+          "site": "glossier",
+          "page": "product",
+          "crop": "patterns/evidence/proof-glossier-product.jpg",
+          "bbox": [
+            128,
+            160,
+            127,
+            20
+          ],
+          "note": "star rating display with total review count (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.63,
+      "rank": 3,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with product reviews/ratings, a store rating; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0,
+      "research": [
+        "r3"
+      ],
+      "history": {
+        "key": "proof@product",
+        "times_proposed": 1,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "proposed_only",
+        "last_run": "hist-1",
+        "note": "Suggested 1× before but never picked."
+      }
+    },
+    {
+      "id": "p4",
+      "type": "banner",
+      "page": "product",
+      "title": "Free shipping header bar",
+      "description": "We would add a thin notification bar above the header on the product page stating that orders over 350 RON receive free delivery, with standard shipping at 19 RON.",
+      "evidence": [
+        {
+          "site": "4camping",
+          "page": "product",
+          "crop": "patterns/evidence/banner-4camping-product.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            50
+          ],
+          "note": "Top banner advertising a Black Friday promo discount with a coupon code (confidence 0.98)"
+        },
+        {
+          "site": "sportano",
+          "page": "product",
+          "crop": "patterns/evidence/banner-sportano-product.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            42
+          ],
+          "note": "top banner offering a discount percentage with a promotional coupon code (confidence 0.98)"
+        },
+        {
+          "site": "glossier",
+          "page": "product",
+          "crop": "patterns/evidence/banner-glossier-product.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            31
+          ],
+          "note": "top announcement bar advertising a limited-time bundle savings promotion (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.577,
+      "rank": 4,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with coupon codes, sale prices/discounts, offer deadlines; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.333,
+      "research": [
+        "r6"
+      ],
+      "history": {
+        "key": "banner@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p5",
+      "type": "catalogue_highlight",
+      "page": "category",
+      "title": "Free delivery product card badges",
+      "description": "Recommended by conversion research; none of your competitors do it. We would place a factual badge on category page product cards indicating eligibility for free shipping when order totals reach 350 RON.",
+      "evidence": [],
+      "frequency": 0,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.575,
+      "rank": 5,
+      "needs_facts": false,
+      "selected": false,
+      "origin": "research",
+      "novelty": 1,
+      "research": [
+        "r5"
+      ],
+      "history": {
+        "key": "catalogue_highlight@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p6",
+      "type": "proof",
+      "page": "home",
+      "title": "Homepage store rating badge",
+      "description": "Building a customer review or aggregate rating badge on the homepage would require verified customer satisfaction metrics or third-party review data, which we do not have.",
+      "evidence": [
+        {
+          "site": "4camping",
+          "page": "home",
+          "crop": "patterns/evidence/proof-4camping-home.jpg",
+          "bbox": [
+            19,
+            857,
+            276,
+            372
+          ],
+          "note": "Third-party customer review badge displaying rating percentages and category star ratings. (confidence 0.98)"
+        },
+        {
+          "site": "outdoorshop",
+          "page": "home",
+          "crop": "patterns/evidence/proof-outdoorshop-home.jpg",
+          "bbox": [
+            358,
+            1250,
+            650,
+            35
+          ],
+          "note": "customer review snippet showing an aggregate star rating and total count of verified reviews (confidence 0.98)"
+        },
+        {
+          "site": "sportano",
+          "page": "home",
+          "crop": "patterns/evidence/proof-sportano-home.jpg",
+          "bbox": [
+            19,
+            749,
+            96,
+            98
+          ],
+          "note": "Floating review badge showing aggregate rating score and review count from a third-party platform (confidence 0.98)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.57,
+      "rank": 6,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with product reviews/ratings, a store rating; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0,
+      "research": [],
+      "history": {
+        "key": "proof@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p7",
+      "type": "popup",
+      "page": "home",
+      "title": "Newsletter email signup modal",
+      "description": "Seen on leading beauty brands; none of your competitors do it. We would show a dismissible email signup popup to visitors on the homepage offering news and direct updates from salut@poteca.example.",
+      "evidence": [
+        {
+          "site": "glossier",
+          "page": "home",
+          "crop": "patterns/evidence/popup-glossier-home.jpg",
+          "bbox": [
+            307,
+            200,
+            751,
+            501
+          ],
+          "note": "modal newsletter signup overlay asking users to join the email list for offers and news (confidence 0.98)"
+        }
+      ],
+      "frequency": 0,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.559,
+      "rank": 7,
+      "needs_facts": false,
+      "selected": false,
+      "origin": "cross_niche",
+      "novelty": 1,
+      "research": [
+        "r4"
+      ],
+      "history": {
+        "key": "popup@home",
+        "times_proposed": 2,
+        "times_tested": 1,
+        "best_probability": 0.22,
+        "last_decision": "drop",
+        "live_rate_lift": null,
+        "outcome": "dropped",
+        "last_run": "hist-2",
+        "note": "Shoppers rejected it 1× in the lab (best lab score 0.22)."
+      }
+    },
+    {
+      "id": "p8",
+      "type": "offer_framing",
+      "page": "product",
+      "title": "Product discount price comparison",
+      "description": "Displaying strikethrough original prices or promotional discounts on the product page would require sale prices and discount percentages, which are not present in our facts.",
+      "evidence": [
+        {
+          "site": "sportano",
+          "page": "product",
+          "crop": "patterns/evidence/offer_framing-sportano-product.jpg",
+          "bbox": [
+            912,
+            448,
+            373,
+            98
+          ],
+          "note": "price display contrasting standard price with discounted coupon price including promo code badge (confidence 0.95)"
+        },
+        {
+          "site": "4camping",
+          "page": "product",
+          "crop": "patterns/evidence/offer_framing-4camping-product.jpg",
+          "bbox": [
+            902,
+            770,
+            197,
+            57
+          ],
+          "note": "Price display highlighting a crossed-out regular price and a discount badge (confidence 0.95)"
+        },
+        {
+          "site": "glossier",
+          "page": "product",
+          "crop": "patterns/evidence/offer_framing-glossier-product.jpg",
+          "bbox": [
+            16,
+            890,
+            176,
+            46
+          ],
+          "note": "discounted price displayed alongside crossed-out regular price (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.49,
+      "rank": 8,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts, coupon codes; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.333,
+      "research": [],
+      "history": {
+        "key": "offer_framing@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p9",
+      "type": "catalogue_highlight",
+      "page": "product",
+      "title": "Product gallery discount badge",
+      "description": "Overlaying promotional or discount percentage badges on the product page would require specific discount offers or coupon details, which we do not have in our store facts.",
+      "evidence": [
+        {
+          "site": "sportano",
+          "page": "product",
+          "crop": "patterns/evidence/catalogue_highlight-sportano-product.jpg",
+          "bbox": [
+            55,
+            2432,
+            246,
+            25
+          ],
+          "note": "Promo badge announcing an extra percentage discount using a specific coupon code. (confidence 0.97)"
+        },
+        {
+          "site": "4camping",
+          "page": "product",
+          "crop": "patterns/evidence/catalogue_highlight-4camping-product.jpg",
+          "bbox": [
+            22,
+            356,
+            85,
+            83
+          ],
+          "note": "Discount percentage badge overlaid on the product gallery preview (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.49,
+      "rank": 9,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts, coupon codes; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.333,
+      "research": [],
+      "history": {
+        "key": "catalogue_highlight@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p10",
+      "type": "banner",
+      "page": "category",
+      "title": "Category promotional discount banner",
+      "description": "Adding a promotional discount banner across category pages would require promotional coupon codes or active discount campaigns, which are not defined in our facts.",
+      "evidence": [
+        {
+          "site": "4camping",
+          "page": "category",
+          "crop": "patterns/evidence/banner-4camping-category.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            50
+          ],
+          "note": "Top promotional banner highlighting a discount coupon code for selected brands. (confidence 0.98)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.47,
+      "rank": 10,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with coupon codes, sale prices/discounts; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.667,
+      "research": [],
+      "history": {
+        "key": "banner@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p11",
+      "type": "rewards",
+      "page": "home",
+      "title": "Homepage loyalty rewards widget",
+      "description": "Implementing a customer rewards program or point unlock widget on the homepage would require a loyalty rewards structure and point conversion rates, which we do not track.",
+      "evidence": [
+        {
+          "site": "sportano",
+          "page": "home",
+          "crop": "patterns/evidence/rewards-sportano-home.jpg",
+          "bbox": [
+            654,
+            1621,
+            301,
+            403
+          ],
+          "note": "gamified mystery deal unlock card for authenticated members (confidence 0.92)"
+        },
+        {
+          "site": "outdoorshop",
+          "page": "home",
+          "crop": "patterns/evidence/rewards-outdoorshop-home.jpg",
+          "bbox": [
+            48,
+            776,
+            59,
+            64
+          ],
+          "note": "floating loyalty program button displaying a shopping bag with a star icon (confidence 0.85)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 3,
+      "visibility": 3,
+      "score": 0.43,
+      "rank": 11,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with a loyalty programme; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.333,
+      "research": [],
+      "history": {
+        "key": "rewards@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p12",
+      "type": "takeover",
+      "page": "home",
+      "title": "Seasonal campaign homepage takeover",
+      "description": "Building a homepage promotional takeover block would require campaign details, specific discount percentages, or promotional terms, which are not available in our facts.",
+      "evidence": [
+        {
+          "site": "sportano",
+          "page": "home",
+          "crop": "patterns/evidence/takeover-sportano-home.jpg",
+          "bbox": [
+            0,
+            231,
+            1366,
+            553
+          ],
+          "note": "Dominant seasonal campaign takeover promoting Black Month with a promotional discount code and CTA button (confidence 0.96)"
+        },
+        {
+          "site": "4camping",
+          "page": "home",
+          "crop": "patterns/evidence/takeover-4camping-home.jpg",
+          "bbox": [
+            163,
+            104,
+            1040,
+            482
+          ],
+          "note": "Promotional takeover block highlighting Black Friday deals with a prominent action button. (confidence 0.90)"
+        },
+        {
+          "site": "glossier",
+          "page": "home",
+          "crop": "patterns/evidence/takeover-glossier-home.jpg",
+          "bbox": [
+            0,
+            95,
+            1366,
+            806
+          ],
+          "note": "large hero banner promoting a weekend multi-buy deal with a call to action (confidence 0.90)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 3,
+      "visibility": 3,
+      "score": 0.43,
+      "rank": 12,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts, coupon codes, offer deadlines; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.333,
+      "research": [],
+      "history": {
+        "key": "takeover@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p13",
+      "type": "proof",
+      "page": "category",
+      "title": "Category page trust badge",
+      "description": "Displaying a customer review score or store trust badge on category pages would require verified store ratings or review totals, which are not listed in our facts.",
+      "evidence": [
+        {
+          "site": "4camping",
+          "page": "category",
+          "crop": "patterns/evidence/proof-4camping-category.jpg",
+          "bbox": [
+            18,
+            855,
+            280,
+            374
+          ],
+          "note": "floating customer review and store trust rating badge (confidence 0.98)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.41,
+      "rank": 13,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with product reviews/ratings, a store rating; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.667,
+      "research": [],
+      "history": {
+        "key": "proof@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p14",
+      "type": "catalogue_highlight",
+      "page": "home",
+      "title": "Homepage catalogue product tags",
+      "description": "Seen on leading beauty brands; none of your competitors do it. Highlighting products with promotional or bundle savings tags on the homepage would require promotional offers or bundle data, which we do not have.",
+      "evidence": [
+        {
+          "site": "glossier",
+          "page": "home",
+          "crop": "patterns/evidence/catalogue_highlight-glossier-home.jpg",
+          "bbox": [
+            1027,
+            942,
+            142,
+            24
+          ],
+          "note": "tags indicating a new product and set savings bundle (confidence 0.92)"
+        }
+      ],
+      "frequency": 0,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.375,
+      "rank": 14,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with sale prices/discounts; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "cross_niche",
+      "novelty": 1,
+      "research": [],
+      "history": {
+        "key": "catalogue_highlight@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p15",
+      "type": "offer_framing",
+      "page": "home",
+      "title": "Homepage promotional countdown timer",
+      "description": "Adding a limited-time sale countdown or strikethrough price offer on the homepage would require defined promotion deadlines and discounted prices, which are not in our facts.",
+      "evidence": [
+        {
+          "site": "sportano",
+          "page": "home",
+          "crop": "patterns/evidence/offer_framing-sportano-home.jpg",
+          "bbox": [
+            932,
+            1509,
+            373,
+            81
+          ],
+          "note": "countdown timer showing hours, minutes, and seconds until the daily promotion ends (confidence 0.98)"
+        },
+        {
+          "site": "glossier",
+          "page": "home",
+          "crop": "patterns/evidence/offer_framing-glossier-home.jpg",
+          "bbox": [
+            15,
+            1382,
+            59,
+            24
+          ],
+          "note": "discounted price displayed next to a strikethrough original price (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.335,
+      "rank": 15,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with offer deadlines, sale prices/discounts; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.667,
+      "research": [],
+      "history": {
+        "key": "offer_framing@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p16",
+      "type": "benefits",
+      "page": "product",
+      "title": "Product page service perks list",
+      "description": "We would place a service list right next to the add-to-cart button on the product page highlighting delivery in 2–4 zile lucrătoare, 30 days return window, and payment via Card bancar or Ramburs.",
+      "evidence": [
+        {
+          "site": "sportano",
+          "page": "product",
+          "crop": "patterns/evidence/benefits-sportano-product.jpg",
+          "bbox": [
+            912,
+            1593,
+            250,
+            76
+          ],
+          "note": "List of store service perks covering quick dispatch, return period, and product authenticity. (confidence 0.98)"
+        },
+        {
+          "site": "4camping",
+          "page": "product",
+          "crop": "patterns/evidence/benefits-4camping-product.jpg",
+          "bbox": [
+            18,
+            1345,
+            688,
+            128
+          ],
+          "note": "Service benefits row indicating free shipping threshold and product authenticity guarantee (confidence 0.95)"
+        },
+        {
+          "site": "outdoorshop",
+          "page": "product",
+          "crop": "patterns/evidence/benefits-outdoorshop-product.jpg",
+          "bbox": [
+            64,
+            1791,
+            616,
+            73
+          ],
+          "note": "clickable information card highlighting a two-year legal warranty of conformity (confidence 0.90)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 2,
+      "score": 0.308,
+      "rank": 16,
+      "needs_facts": false,
+      "facts_note": "Competitors also show authenticity/warranty guarantees; we leave those out and use only delivery_time, returns, free_shipping from facts.json.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0,
+      "research": [
+        "r1"
+      ],
+      "history": {
+        "key": "benefits@product",
+        "times_proposed": 1,
+        "times_tested": 1,
+        "best_probability": 0.6,
+        "last_decision": "promote",
+        "live_rate_lift": -0.009,
+        "outcome": "lost_live",
+        "last_run": "hist-1",
+        "note": "Tested live in run hist-1 and did not win (-0.9 pts vs control)."
+      }
+    },
+    {
+      "id": "p17",
+      "type": "rewards",
+      "page": "product",
+      "title": "Product page loyalty point reward",
+      "description": "Displaying loyalty points earned or cash discount equivalents on the product page would require an established customer rewards program, which is not part of our facts.",
+      "evidence": [
+        {
+          "site": "sportano",
+          "page": "product",
+          "crop": "patterns/evidence/rewards-sportano-product.jpg",
+          "bbox": [
+            918,
+            1043,
+            391,
+            59
+          ],
+          "note": "loyalty program incentive showing earned points and equivalent cash discount value (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 3,
+      "visibility": 2,
+      "score": 0.275,
+      "rank": 17,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with a loyalty programme, sale prices/discounts; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.667,
+      "research": [],
+      "history": {
+        "key": "rewards@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p18",
+      "type": "banner",
+      "page": "home",
+      "title": "Homepage free delivery top banner",
+      "description": "We would build a top announcement bar on the homepage stating that delivery is free for orders over 350 RON, or 19 RON otherwise.",
+      "evidence": [
+        {
+          "site": "outdoorshop",
+          "page": "home",
+          "crop": "patterns/evidence/banner-outdoorshop-home.jpg",
+          "bbox": [
+            0,
+            231,
+            1366,
+            52
+          ],
+          "note": "scrolling ticker banner announcing a free shipping threshold (confidence 0.98)"
+        },
+        {
+          "site": "4camping",
+          "page": "home",
+          "crop": "patterns/evidence/banner-4camping-home.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            49
+          ],
+          "note": "Top banner promoting a Black Friday coupon code with a percentage discount. (confidence 0.98)"
+        },
+        {
+          "site": "sportano",
+          "page": "home",
+          "crop": "patterns/evidence/banner-sportano-home.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            45
+          ],
+          "note": "Top announcement banner displaying a discount percentage and promo code (confidence 0.98)"
+        },
+        {
+          "site": "glossier",
+          "page": "home",
+          "crop": "patterns/evidence/banner-glossier-home.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            31
+          ],
+          "note": "top strip announcing a limited-time multibuy discount promotion (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": true,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.209,
+      "rank": 18,
+      "needs_facts": false,
+      "facts_note": "Competitors also show coupon codes, sale prices/discounts, offer deadlines; we leave those out and use only free_shipping from facts.json.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0,
+      "research": [
+        "r6"
+      ],
+      "history": {
+        "key": "banner@home",
+        "times_proposed": 1,
+        "times_tested": 1,
+        "best_probability": 0.7,
+        "last_decision": "promote",
+        "live_rate_lift": 0.044,
+        "outcome": "adopted",
+        "last_run": "hist-1",
+        "note": "Already part of the shop: adopted after winning a live test."
+      }
+    },
+    {
+      "id": "p19",
+      "type": "carousel",
+      "page": "home",
+      "title": "Featured collections homepage carousel",
+      "description": "We would add an interactive image carousel on the homepage with navigation arrows to guide shoppers into our main outdoor equipment categories.",
+      "evidence": [
+        {
+          "site": "4camping",
+          "page": "home",
+          "crop": "patterns/evidence/carousel-4camping-home.jpg",
+          "bbox": [
+            163,
+            104,
+            1040,
+            505
+          ],
+          "note": "Hero banner slider with navigation dots and side arrows promoting seasonal campaigns. (confidence 0.95)"
+        },
+        {
+          "site": "sportano",
+          "page": "home",
+          "crop": "patterns/evidence/carousel-sportano-home.jpg",
+          "bbox": [
+            66,
+            980,
+            1235,
+            420
+          ],
+          "note": "Category slider with navigation arrows highlighting seasonal sport collections (confidence 0.95)"
+        },
+        {
+          "site": "glossier",
+          "page": "home",
+          "crop": "patterns/evidence/carousel-glossier-home.jpg",
+          "bbox": [
+            0,
+            1200,
+            1366,
+            339
+          ],
+          "note": "product slider with an active progress bar indicator underneath (confidence 0.88)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": true,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.163,
+      "rank": 19,
+      "needs_facts": false,
+      "facts_note": "Competitors also show sale prices/discounts; we leave those out and use only product_categories from facts.json.",
+      "selected": false,
+      "origin": "niche",
+      "novelty": 0.333,
+      "research": [],
+      "history": {
+        "key": "carousel@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    },
+    {
+      "id": "p20",
+      "type": "offer_framing",
+      "page": "cart",
+      "title": "Free shipping cart threshold tracker",
+      "description": "Recommended by conversion research; none of your competitors do it. In the cart, we would display a progress bar showing the remaining amount needed to reach our free delivery threshold of 350 RON.",
+      "evidence": [],
+      "frequency": 0,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.162,
+      "rank": 20,
+      "needs_facts": false,
+      "selected": false,
+      "origin": "research",
+      "novelty": 1,
+      "research": [
+        "r2"
+      ],
+      "history": {
+        "key": "offer_framing@cart",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "Never suggested on this shop before."
+      }
+    }
+  ]
+}

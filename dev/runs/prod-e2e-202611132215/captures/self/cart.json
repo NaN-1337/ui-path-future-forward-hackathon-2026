@@ -1,0 +1,22 @@
+{
+  "site": "self",
+  "page": "cart",
+  "url": "http://localhost:4000/cart",
+  "captured_at": "2026-11-13T22:15:19.598Z",
+  "method": "playwright",
+  "status": "ok",
+  "title": "Coșul tău | Poteca",
+  "screenshot": "captures/self/cart.jpg",
+  "viewport": {
+    "width": 1366,
+    "height": 932
+  },
+  "markdown": "poteca\nAlergare\nÎmbrăcăminte\nEchipament\nCoș\n1\nCoșul tău\nRitm Road\n\nMărime: 38\n\nCantitate\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\nElimină\n349 RON\nSumar comandă\n\nProduse\n349 RON\n\nTransport\nCalculat la pasul următor\n\nSubtotal\n349 RON\nContinuă comanda\npoteca\n\nEchipament pentru timpul tău de afară.\n\nProduse\n\nAlergare\nÎmbrăcăminte\nEchipament\n\nContact\n\nMagazin demonstrativ din România\nsalut@poteca.example",
+  "structure": {
+    "kind": "aria-snapshot",
+    "consent": "none",
+    "added_to_cart": true,
+    "snapshot": "- banner:\n  - link \"Poteca, acasă\":\n    - /url: /\n    - text: poteca\n  - navigation \"Categorii\":\n    - link \"Alergare\":\n      - /url: /c/alergare\n    - link \"Îmbrăcăminte\":\n      - /url: /c/imbracaminte\n    - link \"Echipament\":\n      - /url: /c/echipament\n  - link \"Coș 1\":\n    - /url: /cart\n- main:\n  - heading \"Coșul tău\" [level=1]\n  - article:\n    - img \"Ritm Road\"\n    - heading \"Ritm Road\" [level=3]:\n      - link \"Ritm Road\":\n        - /url: /p/ritm-road\n    - paragraph: \"Mărime: 38\"\n    - text: Cantitate\n    - combobox \"Cantitate\":\n      - option \"1\" [selected]\n      - option \"2\"\n      - option \"3\"\n      - option \"4\"\n      - option \"5\"\n      - option \"6\"\n      - option \"7\"\n      - option \"8\"\n      - option \"9\"\n      - option \"10\"\n    - button \"Elimină\"\n    - strong: 349 RON\n  - complementary:\n    - heading \"Sumar comandă\" [level=2]\n    - paragraph:\n      - text: Produse\n      - strong: 349 RON\n    - paragraph: Transport Calculat la pasul următor\n    - text: Subtotal\n    - strong: 349 RON\n    - link \"Continuă comanda\":\n      - /url: /checkout\n- contentinfo:\n  - link \"poteca\":\n    - /url: /\n  - paragraph: Echipament pentru timpul tău de afară.\n  - navigation \"Categorii în subsol\":\n    - paragraph: Produse\n    - link \"Alergare\":\n      - /url: /c/alergare\n    - link \"Îmbrăcăminte\":\n      - /url: /c/imbracaminte\n    - link \"Echipament\":\n      - /url: /c/echipament\n  - paragraph: Contact\n  - paragraph:\n    - text: Magazin demonstrativ din România\n    - link \"salut@poteca.example\":\n      - /url: mailto:salut@poteca.example"
+  },
+  "cache_key": "f7a6aedc4fe409b7a04239850130b0ab"
+}

@@ -1,0 +1,21 @@
+{
+  "site": "self",
+  "page": "product",
+  "url": "http://localhost:4001/p/ulei-demachiant-calm",
+  "captured_at": "2026-11-13T23:52:20.370Z",
+  "method": "playwright",
+  "status": "ok",
+  "title": "Ulei Demachiant Calm | Lumina",
+  "screenshot": "captures/self/product.jpg",
+  "viewport": {
+    "width": 1366,
+    "height": 1929
+  },
+  "markdown": "Transport gratuit pentru comenzile de peste 250 RON\nLumina\nÎngrijirea tenului\nCorp și baie\nMachiaj\nCoș 0\nLumina / Îngrijirea tenului\n\nUlei de curățare în două faze\n\nUlei Demachiant Calm\n\n119 RON\n\n4.8\n241 recenzii\n\nUlei de curățare cu ulei de jojoba și de sâmburi de caise, care topește machiajul și protecția solară. La contactul cu apa devine o emulsie lăptoasă care se clătește ușor.\n\nVariantă\n150 ml\nAdaugă în coș\n\nLumina\n\nÎngrijire atentă pentru ten, corp și ritualul de seară.\n\nÎngrijirea tenului\nCorp și baie\nMachiaj\nsalut@lumina.example\n×\n\nSCRISORI DE LA LUMINA\n\n10% reducere la prima comandă\n\nAbonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi.\n\nAdresa de e-mail\nTrimite-mi codul\nNu acum, mulțumesc\n\nTe poți dezabona oricând, cu un clic din orice e-mail.",
+  "structure": {
+    "kind": "aria-snapshot",
+    "consent": "none",
+    "snapshot": "- text: Transport gratuit pentru comenzile de peste 250 RON\n- banner:\n  - link \"Lumina\":\n    - /url: /\n  - navigation \"Categorii\":\n    - link \"Îngrijirea tenului\":\n      - /url: /c/ingrijirea-tenului\n    - link \"Corp și baie\":\n      - /url: /c/corp-si-baie\n    - link \"Machiaj\":\n      - /url: /c/machiaj\n  - link \"Coș 0\":\n    - /url: /cart\n- main:\n  - link \"Lumina\":\n    - /url: /\n  - text: /\n  - link \"Îngrijirea tenului\":\n    - /url: /c/ingrijirea-tenului\n  - img \"Ulei Demachiant Calm\"\n  - paragraph: Ulei de curățare în două faze\n  - heading \"Ulei Demachiant Calm\" [level=1]\n  - paragraph: 119 RON\n  - paragraph: 4.8 241 recenzii\n  - paragraph: Ulei de curățare cu ulei de jojoba și de sâmburi de caise, care topește machiajul și protecția solară. La contactul cu apa devine o emulsie lăptoasă care se clătește ușor.\n  - text: Variantă\n  - combobox \"Variantă\":\n    - option \"150 ml\" [selected]\n  - button \"Adaugă în coș\"\n  - status\n- contentinfo:\n  - link \"Lumina\":\n    - /url: /\n  - paragraph: Îngrijire atentă pentru ten, corp și ritualul de seară.\n  - navigation:\n    - link \"Îngrijirea tenului\":\n      - /url: /c/ingrijirea-tenului\n    - link \"Corp și baie\":\n      - /url: /c/corp-si-baie\n    - link \"Machiaj\":\n      - /url: /c/machiaj\n  - link \"salut@lumina.example\":\n    - /url: mailto:salut@lumina.example\n- dialog \"10% reducere la prima comandă\":\n  - button \"Închide\": ×\n  - paragraph: Scrisori de la Lumina\n  - heading \"10% reducere la prima comandă\" [level=2]\n  - paragraph: Abonează-te la newsletter și îți trimitem codul pe e-mail. Îți scriem despre rutine, ingrediente și lansări noi.\n  - text: Adresa de e-mail\n  - textbox \"Adresa de e-mail\":\n    - /placeholder: nume@exemplu.ro\n  - button \"Trimite-mi codul\"\n  - button \"Nu acum, mulțumesc\"\n  - paragraph: Te poți dezabona oricând, cu un clic din orice e-mail."
+  },
+  "cache_key": "e93806a3a8e48612704a6ed401c6e908"
+}

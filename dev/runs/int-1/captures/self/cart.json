@@ -1,0 +1,22 @@
+{
+  "site": "self",
+  "page": "cart",
+  "url": "http://localhost:4000/cart",
+  "captured_at": "2026-11-13T20:37:42.150Z",
+  "method": "playwright",
+  "status": "ok",
+  "title": "Coșul tău | Poteca",
+  "screenshot": "captures/self/cart.jpg",
+  "viewport": {
+    "width": 1366,
+    "height": 900
+  },
+  "markdown": "poteca\nafară e mai bine\nAlergare\nÎmbrăcăminte\nEchipament\nCoș\n1\nCoșul tău\nRitm Road\n\nMărime: 38 · Cantitate: 1\n\nElimină\n349 RON\nSumar comandă\n\nProduse\n349 RON\n\nTransport\nCalculat la pasul următor\n\nSubtotal\n349 RON\nContinuă comanda\npoteca\n\nEchipament pentru timpul tău de afară.\n\nMagazin demonstrativ · România\nsalut@poteca.example",
+  "structure": {
+    "kind": "aria-snapshot",
+    "consent": "none",
+    "added_to_cart": true,
+    "snapshot": "- banner:\n  - link \"Poteca, acasă\":\n    - /url: /\n    - text: poteca afară e mai bine\n  - navigation \"Categorii\":\n    - link \"Alergare\":\n      - /url: /c/alergare\n    - link \"Îmbrăcăminte\":\n      - /url: /c/imbracaminte\n    - link \"Echipament\":\n      - /url: /c/echipament\n  - link \"Coș 1\":\n    - /url: /cart\n- main:\n  - heading \"Coșul tău\" [level=1]\n  - article:\n    - img \"Ritm Road\"\n    - heading \"Ritm Road\" [level=3]:\n      - link \"Ritm Road\":\n        - /url: /p/ritm-road\n    - paragraph: \"Mărime: 38 · Cantitate: 1\"\n    - button \"Elimină\"\n    - strong: 349 RON\n  - complementary:\n    - heading \"Sumar comandă\" [level=2]\n    - paragraph:\n      - text: Produse\n      - strong: 349 RON\n    - paragraph: Transport Calculat la pasul următor\n    - text: Subtotal\n    - strong: 349 RON\n    - link \"Continuă comanda\":\n      - /url: /checkout\n- contentinfo:\n  - link \"poteca\":\n    - /url: /\n  - paragraph: Echipament pentru timpul tău de afară.\n  - paragraph:\n    - text: Magazin demonstrativ · România\n    - link \"salut@poteca.example\":\n      - /url: mailto:salut@poteca.example"
+  },
+  "cache_key": "f7a6aedc4fe409b7a04239850130b0ab"
+}

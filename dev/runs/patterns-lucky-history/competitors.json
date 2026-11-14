@@ -1,0 +1,50 @@
+{
+  "generated_at": "2026-11-13T22:59:37.682Z",
+  "source": "mixed",
+  "sites": [
+    {
+      "id": "outdoorshop",
+      "url": "https://outdoorshop.ro/",
+      "name": "Outdoor Shop",
+      "reason": "test fixture: Romanian outdoor/sports shop",
+      "kind": "competitor",
+      "approved": true,
+      "capture_status": "ok"
+    },
+    {
+      "id": "sportano",
+      "url": "https://sportano.ro/",
+      "name": "Sportano",
+      "reason": "test fixture: Romanian outdoor/sports shop",
+      "kind": "competitor",
+      "approved": true,
+      "capture_status": "ok"
+    },
+    {
+      "id": "4camping",
+      "url": "https://www.4camping.ro/",
+      "name": "4camping",
+      "reason": "test fixture: Romanian outdoor/sports shop",
+      "kind": "competitor",
+      "approved": true,
+      "capture_status": "ok"
+    },
+    {
+      "id": "glossier",
+      "url": "https://www.glossier.com/",
+      "name": "Glossier",
+      "reason": "test fixture: international beauty shop outside our niche, often cited for its conversion-focused design",
+      "kind": "inspiration",
+      "approved": true,
+      "capture_status": "ok",
+      "evidence": [
+        {
+          "title": "[TEST FIXTURE] Why this shop is an inspiration (fictitious)",
+          "url": "https://example.org/test-fixture/inspiration-evidence",
+          "publisher": "Test fixture — not a real source",
+          "kind": "article"
+        }
+      ]
+    }
+  ]
+}

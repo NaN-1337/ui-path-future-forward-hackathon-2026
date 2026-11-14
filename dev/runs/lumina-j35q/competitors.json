@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-11-13T23:44:57.421Z",
+  "source": "mixed",
+  "sites": [
+    {
+      "id": "sephora-ro",
+      "url": "https://sephora.ro",
+      "name": "sephora.ro",
+      "reason": "This shop is a major premium competitor selling makeup, fragrances, and luxury skincare in Romania.",
+      "kind": "competitor",
+      "approved": true,
+      "score": 0.83,
+      "capture_status": "ok"
+    },
+    {
+      "id": "cosmetology-ro",
+      "url": "https://www.cosmetology.ro",
+      "name": "Cosmetology",
+      "reason": "This shop sells Korean and Japanese skincare, makeup, and hair care products to Romanian consumers.",
+      "kind": "competitor",
+      "approved": true,
+      "score": 0.83,
+      "capture_status": "ok"
+    },
+    {
+      "id": "makeup-ro",
+      "url": "https://makeup.ro",
+      "name": "produse cosmetice online pe Makeup",
+      "reason": "This shop is a relevant competitor selling a broad selection of cosmetics and perfumes online.",
+      "kind": "competitor",
+      "approved": false,
+      "score": 0.83,
+      "capture_status": "pending"
+    },
+    {
+      "id": "flaconi-ro",
+      "url": "https://www.flaconi.ro",
+      "name": "flaconi.ro",
+      "reason": "This shop is a direct competitor selling premium perfumes and beauty products in Romania.",
+      "kind": "competitor",
+      "approved": false,
+      "score": 0.83,
+      "capture_status": "pending"
+    },
+    {
+      "id": "beautycosmetics-ro",
+      "url": "https://www.beautycosmetics.ro",
+      "name": "BeautyCosmetics",
+      "reason": "This shop sells makeup and personal care cosmetics to Romanian shoppers.",
+      "kind": "competitor",
+      "approved": true,
+      "score": 0.83,
+      "capture_status": "partial"
+    }
+  ]
+}

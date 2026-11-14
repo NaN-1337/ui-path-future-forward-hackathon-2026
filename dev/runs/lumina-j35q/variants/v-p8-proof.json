@@ -1,0 +1,76 @@
+{
+  "variant_id": "v-p8-proof",
+  "pattern_id": "p8",
+  "flag": "v-p8-proof",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p8-proof",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-14T00:08:20.423Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots home.hero_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p8-proof\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p8\"] visible on home at y=1130px, 896x146px",
+          "artifact": "variants/shots/v-p8-proof-r0-a1-home.jpg"
+        },
+        "mobile": {
+          "pass": true,
+          "detail": "ok at 390x844: no sideways scroll on home + product; [data-pattern=\"p8\"] 351x266px at y=755px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+          "artifact": "variants/shots/v-p8-proof-r0-a1-home-mobile.jpg"
+        },
+        "design": {
+          "pass": true,
+          "detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 7, layout 6, typography 7, craft 7, mobile 8\nreviewer: A quiet three-column strip with hairline dividers, Cormorant figures in the accent colour and Jost support text. It belongs to the shop's vocabulary and avoids the usual AI tells. The main flaws are alignment and rhythm: the strip is inset from the 170px grid used by the category columns below it, its left-aligned text clashes with their centred text, and the gaps above and below are uneven. The f\nissues:\n- The strip spans about x=192 to 1088, while the category columns below span 170 to 1110. Its outer edges and first-column text (x=224) line up with nothing beneath it.\n- Text is left-aligned and the category cards beneath are centred. The two blocks sit close together with different alignment logic.\n- The gap from the hero image to the strip (about 45px) is much smaller than the gap to the category images (about 110px). The strip looks stuck to the image, and the vertical rhythm is uneven.\n- The accent-coloured Cormorant figures at about 28px are light and similar in weight to the category headings. The lead reads softly, and the lowercase old-style numerals (1–3, 250) look small and uneven.\n- The column text is inset by 32px, but the first column's text is not aligned to the strip's outer edge. The outer top and bottom hairlines are very pale, and the vertical dividers stop short of the top rule.\n- On mobile the three rows stack with only hairlines between them. They are very tall and text-heavy, and they push the category images far down the page. The 1–3 zile figure is the only item with a wide text line.\nfixes to apply:\n- Make the strip the same width as the category grid: set the wrapper to max-width matching the grid (about 940px) with the same side padding, so its edges land on x=170 and x=1110. Remove the extra inset on the first cell, or use padding-left:0 on the first cell.\n- Set margin-top on the strip to about 64px and margin-bottom to about 96px, so the gap above it relates to the hero and the gap below matches the section rhythm. Use the same value as the section padding between the other blocks.\n- Raise the figure size to about 34px with font-weight:500 and font-variant-numeric:lining-nums, colour var(--accent). Keep the support text at 15px, colour var(--muted), with line-height:1.5 and margin-top:6px.\n- Give the border-top and border-bottom of the strip and the column dividers the same 1px solid var(--line). Make the dividers run the full height by using border-left on cells 2 and 3 and no vertical gap.\n- On mobile, change the layout to padding:20px 0 per row and reduce the figure to 28px. Alternatively, use a compact two-line row layout with the figure on the left and the text on the right, to shorten the stack.\n- Centre the text within each cell (text-align:center) if the category cards keep centred copy, so both blocks follow one alignment logic. Otherwise keep left alignment and align it to the grid edge.",
+          "artifact": "variants/shots/v-p8-proof-r0-a1-home-design-closeup.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-opus-5.5 · fresh run · 3 steps · 62147 tokens · $0.1836\ndesign review anthropic/claude-sonnet-5.5 · score 7/10 · $0.0234\nedits: variant.json, proof.html, style.css · files: proof.html, style.css, variant.json\nagent said: I built a strip of three shop facts under the hero instead of star ratings: delivery time ({{shop.delivery_days}}), free returns within {{shop.return_days}} days, and free shipping from {{shop.free_shipping_threshold}} {{shop.currency}}. Rule 4 bans mentioning reviews, ratings or stars and allows on\nprompt: variants/logs/v-p8-proof-r0-a1.prompt.md",
+      "cost_usd": 0.207045,
+      "model": "anthropic/claude-opus-5.5"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots home.hero_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p8-proof\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p8\"] visible on home at y=1130px, 896x146px",
+      "artifact": "variants/shots/v-p8-proof-r0-a1-home.jpg"
+    },
+    "mobile": {
+      "pass": true,
+      "detail": "ok at 390x844: no sideways scroll on home + product; [data-pattern=\"p8\"] 351x266px at y=755px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+      "artifact": "variants/shots/v-p8-proof-r0-a1-home-mobile.jpg"
+    },
+    "design": {
+      "pass": true,
+      "detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 7, layout 6, typography 7, craft 7, mobile 8\nreviewer: A quiet three-column strip with hairline dividers, Cormorant figures in the accent colour and Jost support text. It belongs to the shop's vocabulary and avoids the usual AI tells. The main flaws are alignment and rhythm: the strip is inset from the 170px grid used by the category columns below it, its left-aligned text clashes with their centred text, and the gaps above and below are uneven. The f\nissues:\n- The strip spans about x=192 to 1088, while the category columns below span 170 to 1110. Its outer edges and first-column text (x=224) line up with nothing beneath it.\n- Text is left-aligned and the category cards beneath are centred. The two blocks sit close together with different alignment logic.\n- The gap from the hero image to the strip (about 45px) is much smaller than the gap to the category images (about 110px). The strip looks stuck to the image, and the vertical rhythm is uneven.\n- The accent-coloured Cormorant figures at about 28px are light and similar in weight to the category headings. The lead reads softly, and the lowercase old-style numerals (1–3, 250) look small and uneven.\n- The column text is inset by 32px, but the first column's text is not aligned to the strip's outer edge. The outer top and bottom hairlines are very pale, and the vertical dividers stop short of the top rule.\n- On mobile the three rows stack with only hairlines between them. They are very tall and text-heavy, and they push the category images far down the page. The 1–3 zile figure is the only item with a wide text line.\nfixes to apply:\n- Make the strip the same width as the category grid: set the wrapper to max-width matching the grid (about 940px) with the same side padding, so its edges land on x=170 and x=1110. Remove the extra inset on the first cell, or use padding-left:0 on the first cell.\n- Set margin-top on the strip to about 64px and margin-bottom to about 96px, so the gap above it relates to the hero and the gap below matches the section rhythm. Use the same value as the section padding between the other blocks.\n- Raise the figure size to about 34px with font-weight:500 and font-variant-numeric:lining-nums, colour var(--accent). Keep the support text at 15px, colour var(--muted), with line-height:1.5 and margin-top:6px.\n- Give the border-top and border-bottom of the strip and the column dividers the same 1px solid var(--line). Make the dividers run the full height by using border-left on cells 2 and 3 and no vertical gap.\n- On mobile, change the layout to padding:20px 0 per row and reduce the figure to 28px. Alternatively, use a compact two-line row layout with the figure on the left and the text on the right, to shorten the stack.\n- Centre the text within each cell (text-align:center) if the category cards keep centred copy, so both blocks follow one alignment logic. Otherwise keep left alignment and align it to the grid edge.",
+      "artifact": "variants/shots/v-p8-proof-r0-a1-home-design-closeup.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "home": "variants/shots/v-p8-proof-r0-a1-home.jpg",
+    "home-mobile": "variants/shots/v-p8-proof-r0-a1-home-mobile.jpg",
+    "home-design": "variants/shots/v-p8-proof-r0-a1-home-design-closeup.jpg"
+  },
+  "cost_usd": 0.207045,
+  "updated_at": "2026-11-14T00:09:13.371Z"
+}

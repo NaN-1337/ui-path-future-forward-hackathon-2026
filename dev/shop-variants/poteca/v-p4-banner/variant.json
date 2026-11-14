@@ -1,0 +1,1 @@
+{"id": "v-p4-banner", "pattern_id": "p4", "title": "Livrare gratuită de la prag", "slots": {"home.hero_after": "banner.html"}, "css": "style.css"}

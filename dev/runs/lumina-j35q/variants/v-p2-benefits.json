@@ -1,0 +1,76 @@
+{
+  "variant_id": "v-p2-benefits",
+  "pattern_id": "p2",
+  "flag": "v-p2-benefits",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p2-benefits",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-14T00:04:51.199Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots home.hero_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p2-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p2\"] visible on home at y=1122px, 1120x211px",
+          "artifact": "variants/shots/v-p2-benefits-r0-a1-home.jpg"
+        },
+        "mobile": {
+          "pass": true,
+          "detail": "ok at 390x844: no sideways scroll on home + product; [data-pattern=\"p2\"] 390x294px at y=755px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+          "artifact": "variants/shots/v-p2-benefits-r0-a1-home-mobile.jpg"
+        },
+        "design": {
+          "pass": true,
+          "detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 7, layout 7, typography 7, craft 8, mobile 7\nreviewer: A restrained four-column benefits strip with hairline rules, Cormorant headings, Jist body text and accent-coloured line icons. It looks like it belongs to the shop and avoids the usual AI tells. Small nits remain: the icons are small and sit loosely above the titles, the column text is uneven in length, and the mobile grid is tight and cramped at the edges.\nissues:\n- Icons are about 20px and thin next to the 20px Cormorant titles. They read as slightly timid, and the gap between icon and title (about 18px) is looser than the gap between title and description.\n- Descriptions wrap unevenly: 'Pentru comenzile de peste 250 / RON' leaves a one-word orphan line, and 'Cu cardul bancar sau / ramburs' does the same on mobile. Column heights look ragged.\n- Column text sits flush against the vertical dividers on mobile. The right column starts about 25px after the divider, while the left column has no inner padding against the page edge, so the 2x2 grid feels cramped and asymmetrical.\n- The strip has two full-width hairlines, top and bottom, with about 70px above the category cards below but only about 30px between the hero image and the strip. The vertical rhythm is uneven, and the strip competes with the category row for attention.\n- Description text is the muted colour at about 15px with small contrast against --bg. It is readable but faint, especially on the phone.\nfixes to apply:\n- Enlarge the icons to 24px with stroke-width 1.5, colour var(--accent), and set margin-bottom to 12px so icon, title and text read as one tight group.\n- Add text-wrap: balance (or pretty) to the description paragraphs and slightly widen the column padding-right to 16px so 'RON' and 'ramburs' no longer fall alone on a line.\n- On mobile, give each cell padding of 20px 16px and use the same inner padding on both columns, with the first column's padding-left set to 0 and the second column's padding-left set to 20px next to the border-left of 1px solid var(--line).\n- Set the strip's margin-top to about 56px and margin-bottom to about 72px, so the space above it matches the generous spacing around it and the strip sits evenly between the hero and the category cards.\n- Set the description colour to color-mix(in srgb, var(--muted) 70%, var(--ink)) to improve contrast, keeping font-family var(--font-body) at 15px with line-height 1.5.",
+          "artifact": "variants/shots/v-p2-benefits-r0-a1-home-design-closeup.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-opus-5.5 · fresh run · 4 steps · 88985 tokens · $0.2156\ndesign review anthropic/claude-sonnet-5.5 · score 7/10 · $0.0232\nedits: variant.json, benefits.html, style.css · files: benefits.html, style.css, variant.json\nagent said: I built a row of four service benefits that sits in `home.hero_after`, just under the hero. Each item has a line icon in the accent colour, a short label in Cormorant Garamond and one muted line in Jost: free shipping over the threshold, delivery in {{shop.delivery_days}}, free returns within {{shop\nprompt: variants/logs/v-p2-benefits-r0-a1.prompt.md",
+      "cost_usd": 0.238767,
+      "model": "anthropic/claude-opus-5.5"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots home.hero_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p2-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p2\"] visible on home at y=1122px, 1120x211px",
+      "artifact": "variants/shots/v-p2-benefits-r0-a1-home.jpg"
+    },
+    "mobile": {
+      "pass": true,
+      "detail": "ok at 390x844: no sideways scroll on home + product; [data-pattern=\"p2\"] 390x294px at y=755px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+      "artifact": "variants/shots/v-p2-benefits-r0-a1-home-mobile.jpg"
+    },
+    "design": {
+      "pass": true,
+      "detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 7, layout 7, typography 7, craft 8, mobile 7\nreviewer: A restrained four-column benefits strip with hairline rules, Cormorant headings, Jist body text and accent-coloured line icons. It looks like it belongs to the shop and avoids the usual AI tells. Small nits remain: the icons are small and sit loosely above the titles, the column text is uneven in length, and the mobile grid is tight and cramped at the edges.\nissues:\n- Icons are about 20px and thin next to the 20px Cormorant titles. They read as slightly timid, and the gap between icon and title (about 18px) is looser than the gap between title and description.\n- Descriptions wrap unevenly: 'Pentru comenzile de peste 250 / RON' leaves a one-word orphan line, and 'Cu cardul bancar sau / ramburs' does the same on mobile. Column heights look ragged.\n- Column text sits flush against the vertical dividers on mobile. The right column starts about 25px after the divider, while the left column has no inner padding against the page edge, so the 2x2 grid feels cramped and asymmetrical.\n- The strip has two full-width hairlines, top and bottom, with about 70px above the category cards below but only about 30px between the hero image and the strip. The vertical rhythm is uneven, and the strip competes with the category row for attention.\n- Description text is the muted colour at about 15px with small contrast against --bg. It is readable but faint, especially on the phone.\nfixes to apply:\n- Enlarge the icons to 24px with stroke-width 1.5, colour var(--accent), and set margin-bottom to 12px so icon, title and text read as one tight group.\n- Add text-wrap: balance (or pretty) to the description paragraphs and slightly widen the column padding-right to 16px so 'RON' and 'ramburs' no longer fall alone on a line.\n- On mobile, give each cell padding of 20px 16px and use the same inner padding on both columns, with the first column's padding-left set to 0 and the second column's padding-left set to 20px next to the border-left of 1px solid var(--line).\n- Set the strip's margin-top to about 56px and margin-bottom to about 72px, so the space above it matches the generous spacing around it and the strip sits evenly between the hero and the category cards.\n- Set the description colour to color-mix(in srgb, var(--muted) 70%, var(--ink)) to improve contrast, keeping font-family var(--font-body) at 15px with line-height 1.5.",
+      "artifact": "variants/shots/v-p2-benefits-r0-a1-home-design-closeup.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "home": "variants/shots/v-p2-benefits-r0-a1-home.jpg",
+    "home-mobile": "variants/shots/v-p2-benefits-r0-a1-home-mobile.jpg",
+    "home-design": "variants/shots/v-p2-benefits-r0-a1-home-design-closeup.jpg"
+  },
+  "cost_usd": 0.238767,
+  "updated_at": "2026-11-14T00:05:52.719Z"
+}

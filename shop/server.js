@@ -19,7 +19,7 @@ const dbFile = process.env.SHOP_DB || path.join(runtimeRoot,'events.sqlite');
 if(dbFile!==':memory:') fs.mkdirSync(path.dirname(path.resolve(dbFile)),{recursive:true});
 if(packRoot) {
   fs.mkdirSync(path.dirname(experimentFile),{recursive:true});
-  if(!fs.existsSync(experimentFile))fs.writeFileSync(experimentFile,JSON.stringify({status:'off',run_id:null,arms:[]}));
+  if(!fs.existsSync(experimentFile))fs.writeFileSync(experimentFile,JSON.stringify({status:'off',run_id:null,arms:[],winner:null,updated_at:new Date().toISOString()}));
   fs.mkdirSync(path.resolve(process.env.SHOP_VARIANTS_DIR||path.join(packRoot,'variants')),{recursive:true});
 }
 const db = new DatabaseSync(dbFile);

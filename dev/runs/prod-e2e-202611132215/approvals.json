@@ -1,0 +1,46 @@
+{
+  "competitors": {
+    "approved": true,
+    "by": "prod-e2e",
+    "at": "2026-11-13T22:15:09.352Z",
+    "items": [
+      "4camping-ro",
+      "trisport-ro",
+      "rockpoint-ro"
+    ]
+  },
+  "patterns": {
+    "approved": true,
+    "by": "prod-e2e",
+    "at": "2026-11-13T22:15:33.089Z",
+    "items": [
+      "p1",
+      "p2",
+      "p3"
+    ]
+  },
+  "golive": {
+    "approved": true,
+    "by": "prod-e2e",
+    "at": "2026-11-13T22:18:00.168Z",
+    "items": [
+      "v-p1-benefits",
+      "v-p2-benefits",
+      "v-p3-offer-framing"
+    ],
+    "split": {
+      "control": 1,
+      "v-p1-benefits": 1,
+      "v-p2-benefits": 1,
+      "v-p3-offer-framing": 1
+    }
+  },
+  "winner": {
+    "approved": true,
+    "by": "prod-e2e",
+    "at": "2026-11-13T22:18:35.149Z",
+    "items": [
+      "control"
+    ]
+  }
+}

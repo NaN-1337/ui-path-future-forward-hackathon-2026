@@ -1,0 +1,1324 @@
+{
+  "generated_at": "2026-11-13T23:59:10.730Z",
+  "model": "google/gemini-3.8-flash (vision), google/gemini-3.8-flash (text)",
+  "self_audit": {
+    "present_types": [
+      "banner",
+      "popup",
+      "proof"
+    ],
+    "notes": "Audited 4 page(s) of our shop (home, category, product, cart): banner on home, popup on home, banner on category, popup on category, banner on product, popup on product, proof on product, banner on cart, popup on cart."
+  },
+  "patterns": [
+    {
+      "id": "p1",
+      "type": "carousel",
+      "page": "home",
+      "title": "Slider on the home page",
+      "description": "A slider with arrows on the home page cycling through our categories or products from the catalogue.",
+      "evidence": [
+        {
+          "site": "cosmetology-ro",
+          "page": "home",
+          "crop": "patterns/evidence/carousel-cosmetology-ro-home.jpg",
+          "bbox": [
+            0,
+            29,
+            1366,
+            902
+          ],
+          "note": "full-width hero image slider with navigation arrows featuring promotional products (confidence 0.95)"
+        },
+        {
+          "site": "beautycosmetics-ro",
+          "page": "home",
+          "crop": "patterns/evidence/carousel-beautycosmetics-ro-home.jpg",
+          "bbox": [
+            0,
+            146,
+            1366,
+            834
+          ],
+          "note": "Hero slider showcasing featured products with navigation dots. (confidence 0.95)"
+        },
+        {
+          "site": "sephora-ro",
+          "page": "home",
+          "crop": "patterns/evidence/carousel-sephora-ro-home.jpg",
+          "bbox": [
+            15,
+            2855,
+            1351,
+            592
+          ],
+          "note": "curated product carousel with side navigation arrow and bottom progress bar (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.9,
+      "rank": 1,
+      "needs_facts": false,
+      "selected": true,
+      "history": {
+        "key": "carousel@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p2",
+      "type": "benefits",
+      "page": "home",
+      "title": "Service benefits row",
+      "description": "Row of icons on the home page: free delivery over 250 RON, 30-day returns, delivery in 1–3 zile lucrătoare, payment by Card bancar / Ramburs.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "home",
+          "crop": "patterns/evidence/benefits-sephora-ro-home.jpg",
+          "bbox": [
+            20,
+            5027,
+            936,
+            195
+          ],
+          "note": "four-column grid of store perks featuring store pickup, free delivery threshold, secure payment, and return policy (confidence 0.98)"
+        },
+        {
+          "site": "cosmetology-ro",
+          "page": "home",
+          "crop": "patterns/evidence/benefits-cosmetology-ro-home.jpg",
+          "bbox": [
+            0,
+            930,
+            1366,
+            56
+          ],
+          "note": "horizontal strip highlighting core store benefits and value propositions like fast delivery and curated selection (confidence 0.92)"
+        },
+        {
+          "site": "beautycosmetics-ro",
+          "page": "home",
+          "crop": "patterns/evidence/benefits-beautycosmetics-ro-home.jpg",
+          "bbox": [
+            888,
+            1200,
+            350,
+            368
+          ],
+          "note": "service highlight card communicating free shipping threshold and delivery details (confidence 0.88)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 2,
+      "score": 0.875,
+      "rank": 2,
+      "needs_facts": false,
+      "selected": true,
+      "history": {
+        "key": "benefits@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p3",
+      "type": "benefits",
+      "page": "product",
+      "title": "Service benefits row",
+      "description": "Row of icons on the product page: free delivery over 250 RON, 30-day returns, delivery in 1–3 zile lucrătoare, payment by Card bancar / Ramburs.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "product",
+          "crop": "patterns/evidence/benefits-sephora-ro-product.jpg",
+          "bbox": [
+            20,
+            4003,
+            936,
+            191
+          ],
+          "note": "Value proposition grid highlighting fast click and collect, free shipping minimum, secure payments, and return duration. (confidence 0.98)"
+        },
+        {
+          "site": "cosmetology-ro",
+          "page": "product",
+          "crop": "patterns/evidence/benefits-cosmetology-ro-product.jpg",
+          "bbox": [
+            746,
+            861,
+            396,
+            140
+          ],
+          "note": "bullet list with icons highlighting secure card payment, 60-day returns, delivery time, and free shipping (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.867,
+      "rank": 3,
+      "needs_facts": false,
+      "selected": true,
+      "history": {
+        "key": "benefits@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p4",
+      "type": "catalogue_highlight",
+      "page": "category",
+      "title": "Badges on product cards",
+      "description": "Small labels on product cards on the category page highlighting a real attribute from the catalogue (e.g. category or free delivery over 250 RON).",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "category",
+          "crop": "patterns/evidence/catalogue_highlight-sephora-ro-category.jpg",
+          "bbox": [
+            668,
+            2532,
+            63,
+            28
+          ],
+          "note": "New arrival product badge on card (confidence 0.98)"
+        },
+        {
+          "site": "cosmetology-ro",
+          "page": "category",
+          "crop": "patterns/evidence/catalogue_highlight-cosmetology-ro-category.jpg",
+          "bbox": [
+            837,
+            2427,
+            76,
+            32
+          ],
+          "note": "out of stock badge on product card (confidence 0.95)"
+        },
+        {
+          "site": "beautycosmetics-ro",
+          "page": "category",
+          "crop": "patterns/evidence/catalogue_highlight-beautycosmetics-ro-category.jpg",
+          "bbox": [
+            46,
+            1769,
+            42,
+            25
+          ],
+          "note": "discount percentage badge on product image (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.775,
+      "rank": 4,
+      "needs_facts": false,
+      "facts_note": "Competitors also show stock counts; we leave those out and use only new_arrivals, discount_price from facts.json.",
+      "selected": false,
+      "history": {
+        "key": "catalogue_highlight@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p5",
+      "type": "offer_framing",
+      "page": "home",
+      "title": "Distance to free shipping",
+      "description": "On the home page, show how much is left to reach free delivery over 250 RON, next to the price or order total.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "home",
+          "crop": "patterns/evidence/offer_framing-sephora-ro-home.jpg",
+          "bbox": [
+            14,
+            833,
+            1337,
+            213
+          ],
+          "note": "Promotional block highlighting a buy-one-get-one gift deal for online purchases. (confidence 0.95)"
+        },
+        {
+          "site": "beautycosmetics-ro",
+          "page": "home",
+          "crop": "patterns/evidence/offer_framing-beautycosmetics-ro-home.jpg",
+          "bbox": [
+            128,
+            2142,
+            123,
+            24
+          ],
+          "note": "crossed-out regular price paired with reduced sale price (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.767,
+      "rank": 5,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "offer_framing@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p6",
+      "type": "proof",
+      "page": "cart",
+      "title": "Ratings and reviews near products",
+      "description": "Star rating and review count from our real reviews near the product title on the cart.",
+      "evidence": [
+        {
+          "site": "cosmetology-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/proof-cosmetology-ro-cart.jpg",
+          "bbox": [
+            616,
+            1949,
+            635,
+            43
+          ],
+          "note": "row of dispute resolution certificates and accepted payment provider logos (confidence 0.92)"
+        },
+        {
+          "site": "sephora-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/proof-sephora-ro-cart.jpg",
+          "bbox": [
+            171,
+            881,
+            153,
+            21
+          ],
+          "note": "star rating and review count on product card (confidence 0.85)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.767,
+      "rank": 6,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "proof@cart",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p7",
+      "type": "benefits",
+      "page": "cart",
+      "title": "Service benefits row",
+      "description": "Row of icons on the cart: free delivery over 250 RON, 30-day returns, delivery in 1–3 zile lucrătoare, payment by Card bancar / Ramburs.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/benefits-sephora-ro-cart.jpg",
+          "bbox": [
+            0,
+            1072,
+            1366,
+            96
+          ],
+          "note": "footer row presenting secure payment, returns, and support contact options (confidence 0.95)"
+        },
+        {
+          "site": "cosmetology-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/benefits-cosmetology-ro-cart.jpg",
+          "bbox": [
+            175,
+            1141,
+            1015,
+            393
+          ],
+          "note": "grid of store values and shopping benefits emphasizing curated quality and next-day delivery from stock (confidence 0.85)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 2,
+      "score": 0.742,
+      "rank": 7,
+      "needs_facts": false,
+      "facts_note": "Competitors also show authenticity/warranty guarantees; we leave those out and use only payment_methods, returns, contact_support, delivery_time from facts.json.",
+      "selected": false,
+      "history": {
+        "key": "benefits@cart",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p8",
+      "type": "proof",
+      "page": "home",
+      "title": "Ratings and reviews near products",
+      "description": "Star rating and review count from our real reviews near the product title on the home page.",
+      "evidence": [
+        {
+          "site": "cosmetology-ro",
+          "page": "home",
+          "crop": "patterns/evidence/proof-cosmetology-ro-home.jpg",
+          "bbox": [
+            385,
+            2527,
+            596,
+            38
+          ],
+          "note": "Store review badge displaying star rating and verified review count (confidence 0.99)"
+        },
+        {
+          "site": "beautycosmetics-ro",
+          "page": "home",
+          "crop": "patterns/evidence/proof-beautycosmetics-ro-home.jpg",
+          "bbox": [
+            366,
+            2889,
+            635,
+            335
+          ],
+          "note": "customer testimonial slider displaying written feedback with pagination dots (confidence 0.95)"
+        },
+        {
+          "site": "sephora-ro",
+          "page": "home",
+          "crop": "patterns/evidence/proof-sephora-ro-home.jpg",
+          "bbox": [
+            989,
+            4063,
+            152,
+            21
+          ],
+          "note": "star rating display with review count on product card (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 1,
+      "score": 0.65,
+      "rank": 8,
+      "needs_facts": false,
+      "selected": true,
+      "history": {
+        "key": "proof@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p9",
+      "type": "catalogue_highlight",
+      "page": "home",
+      "title": "Badges on product cards",
+      "description": "Small labels on product cards on the home page highlighting a real attribute from the catalogue (e.g. category or free delivery over 250 RON).",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "home",
+          "crop": "patterns/evidence/catalogue_highlight-sephora-ro-home.jpg",
+          "bbox": [
+            280,
+            1158,
+            61,
+            28
+          ],
+          "note": "New arrival badge on a product card. (confidence 0.95)"
+        },
+        {
+          "site": "beautycosmetics-ro",
+          "page": "home",
+          "crop": "patterns/evidence/catalogue_highlight-beautycosmetics-ro-home.jpg",
+          "bbox": [
+            912,
+            1770,
+            38,
+            22
+          ],
+          "note": "discount percentage badge on product card (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.642,
+      "rank": 9,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "catalogue_highlight@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p10",
+      "type": "proof",
+      "page": "category",
+      "title": "Ratings and reviews near products",
+      "description": "Star rating and review count from our real reviews near the product title on the category page.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "category",
+          "crop": "patterns/evidence/proof-sephora-ro-category.jpg",
+          "bbox": [
+            1026,
+            1872,
+            149,
+            21
+          ],
+          "note": "star rating and customer review count on a product card (confidence 0.95)"
+        },
+        {
+          "site": "beautycosmetics-ro",
+          "page": "category",
+          "crop": "patterns/evidence/proof-beautycosmetics-ro-category.jpg",
+          "bbox": [
+            596,
+            1276,
+            72,
+            20
+          ],
+          "note": "Star rating displaying five stars for a product card. (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.642,
+      "rank": 10,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "proof@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p11",
+      "type": "offer_framing",
+      "page": "product",
+      "title": "Distance to free shipping",
+      "description": "On the product page, show how much is left to reach free delivery over 250 RON, next to the price or order total.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "product",
+          "crop": "patterns/evidence/offer_framing-sephora-ro-product.jpg",
+          "bbox": [
+            503,
+            519,
+            840,
+            108
+          ],
+          "note": "promo box offering a first-order discount with a coupon code (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.633,
+      "rank": 11,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "offer_framing@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p12",
+      "type": "catalogue_highlight",
+      "page": "cart",
+      "title": "Badges on product cards",
+      "description": "Small labels on product cards on the cart highlighting a real attribute from the catalogue (e.g. category or free delivery over 250 RON).",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/catalogue_highlight-sephora-ro-cart.jpg",
+          "bbox": [
+            794,
+            547,
+            138,
+            28
+          ],
+          "note": "retailer-exclusive product badge on card (confidence 0.90)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.633,
+      "rank": 12,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "catalogue_highlight@cart",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p13",
+      "type": "carousel",
+      "page": "cart",
+      "title": "Slider on the cart",
+      "description": "A slider with arrows on the cart cycling through our categories or products from the catalogue.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/carousel-sephora-ro-cart.jpg",
+          "bbox": [
+            93,
+            454,
+            1175,
+            588
+          ],
+          "note": "product recommendation slider with right arrow navigation (confidence 0.90)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.633,
+      "rank": 13,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "carousel@cart",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p14",
+      "type": "carousel",
+      "page": "category",
+      "title": "Slider on the category page",
+      "description": "A slider with arrows on the category page cycling through our categories or products from the catalogue.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "category",
+          "crop": "patterns/evidence/carousel-sephora-ro-category.jpg",
+          "bbox": [
+            485,
+            244,
+            855,
+            50
+          ],
+          "note": "Horizontally scrollable carousel of subcategory filter tags with next arrow (confidence 0.88)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 3,
+      "score": 0.633,
+      "rank": 14,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "carousel@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p15",
+      "type": "offer_framing",
+      "page": "category",
+      "title": "Distance to free shipping",
+      "description": "On the category page, show how much is left to reach free delivery over 250 RON, next to the price or order total.",
+      "evidence": [
+        {
+          "site": "beautycosmetics-ro",
+          "page": "category",
+          "crop": "patterns/evidence/offer_framing-beautycosmetics-ro-category.jpg",
+          "bbox": [
+            697,
+            1673,
+            127,
+            23
+          ],
+          "note": "Crossed-out original price next to promotional sale price. (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.508,
+      "rank": 15,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "offer_framing@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p16",
+      "type": "catalogue_highlight",
+      "page": "product",
+      "title": "Badges on product cards",
+      "description": "Small labels on product cards on the product page highlighting a real attribute from the catalogue (e.g. category or free delivery over 250 RON).",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "product",
+          "crop": "patterns/evidence/catalogue_highlight-sephora-ro-product.jpg",
+          "bbox": [
+            25,
+            1725,
+            112,
+            25
+          ],
+          "note": "Exclusive availability badge on product card (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.508,
+      "rank": 16,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "catalogue_highlight@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p17",
+      "type": "carousel",
+      "page": "product",
+      "title": "Slider on the product page",
+      "description": "A slider with arrows on the product page cycling through our categories or products from the catalogue.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "product",
+          "crop": "patterns/evidence/carousel-sephora-ro-product.jpg",
+          "bbox": [
+            15,
+            1644,
+            1351,
+            602
+          ],
+          "note": "Product recommendation carousel with navigation arrow and scroll progress indicator (confidence 0.98)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 2,
+      "visibility": 2,
+      "score": 0.508,
+      "rank": 17,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "carousel@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p18",
+      "type": "benefits",
+      "page": "category",
+      "title": "Service benefits row",
+      "description": "Row of icons on the category page: free delivery over 250 RON, 30-day returns, delivery in 1–3 zile lucrătoare, payment by Card bancar / Ramburs.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "category",
+          "crop": "patterns/evidence/benefits-sephora-ro-category.jpg",
+          "bbox": [
+            19,
+            3341,
+            940,
+            192
+          ],
+          "note": "List of store service perks including free shipping threshold, returns, and collection speed (confidence 0.98)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 1,
+      "visibility": 1,
+      "score": 0.483,
+      "rank": 18,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "benefits@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p19",
+      "type": "rewards",
+      "page": "product",
+      "title": "Loyalty programme teaser",
+      "description": "A block on the product page inviting visitors to a loyalty club. Needs a real programme; not built until the shop has one.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "product",
+          "crop": "patterns/evidence/rewards-sephora-ro-product.jpg",
+          "bbox": [
+            503,
+            672,
+            840,
+            113
+          ],
+          "note": "loyalty reward callout showing points earned from purchasing this product (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 3,
+      "visibility": 3,
+      "score": 0.32,
+      "rank": 19,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with a loyalty programme; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "history": {
+        "key": "rewards@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p20",
+      "type": "rewards",
+      "page": "category",
+      "title": "Loyalty programme teaser",
+      "description": "A block on the category page inviting visitors to a loyalty club. Needs a real programme; not built until the shop has one.",
+      "evidence": [
+        {
+          "site": "cosmetology-ro",
+          "page": "category",
+          "crop": "patterns/evidence/rewards-cosmetology-ro-category.jpg",
+          "bbox": [
+            1213,
+            5671,
+            131,
+            48
+          ],
+          "note": "floating cashback button providing access to a rewards program (confidence 0.95)"
+        },
+        {
+          "site": "sephora-ro",
+          "page": "category",
+          "crop": "patterns/evidence/rewards-sephora-ro-category.jpg",
+          "bbox": [
+            0,
+            3106,
+            1366,
+            213
+          ],
+          "note": "Newsletter subscription block offering a discount voucher for signing up (confidence 0.90)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": false,
+      "build_cost": 3,
+      "visibility": 1,
+      "score": 0.25,
+      "rank": 20,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with a loyalty programme; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "history": {
+        "key": "rewards@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p21",
+      "type": "banner",
+      "page": "category",
+      "title": "Free-shipping bar above the header",
+      "description": "Thin bar above the header on every page stating free delivery for orders over 250 RON.",
+      "evidence": [
+        {
+          "site": "beautycosmetics-ro",
+          "page": "category",
+          "crop": "patterns/evidence/banner-beautycosmetics-ro-category.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            38
+          ],
+          "note": "top notification banner promoting a free shipping order threshold (confidence 0.98)"
+        },
+        {
+          "site": "cosmetology-ro",
+          "page": "category",
+          "crop": "patterns/evidence/banner-cosmetology-ro-category.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            29
+          ],
+          "note": "Top announcement strip advertising a minimum order threshold for free shipping and prompting customers to apply coupon codes at checkout. (confidence 0.98)"
+        },
+        {
+          "site": "sephora-ro",
+          "page": "category",
+          "crop": "patterns/evidence/banner-sephora-ro-category.jpg",
+          "bbox": [
+            485,
+            0,
+            881,
+            35
+          ],
+          "note": "Top announcement strip advertising an upcoming live event or promotion (confidence 0.95)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": true,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.2,
+      "rank": 21,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "banner@category",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p22",
+      "type": "banner",
+      "page": "home",
+      "title": "Free-shipping bar above the header",
+      "description": "Thin bar above the header on every page stating free delivery for orders over 250 RON.",
+      "evidence": [
+        {
+          "site": "beautycosmetics-ro",
+          "page": "home",
+          "crop": "patterns/evidence/banner-beautycosmetics-ro-home.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            39
+          ],
+          "note": "Top announcement bar advertising free shipping above a minimum order amount. (confidence 0.98)"
+        },
+        {
+          "site": "cosmetology-ro",
+          "page": "home",
+          "crop": "patterns/evidence/banner-cosmetology-ro-home.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            29
+          ],
+          "note": "top strip announcing a free shipping minimum threshold and a reminder to apply discount codes (confidence 0.98)"
+        },
+        {
+          "site": "sephora-ro",
+          "page": "home",
+          "crop": "patterns/evidence/banner-sephora-ro-home.jpg",
+          "bbox": [
+            486,
+            0,
+            880,
+            36
+          ],
+          "note": "Thin top announcement strip teasing a live stream event and special surprise. (confidence 0.90)"
+        }
+      ],
+      "frequency": 1,
+      "we_have": true,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.2,
+      "rank": 22,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "banner@home",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p23",
+      "type": "banner",
+      "page": "cart",
+      "title": "Free-shipping bar above the header",
+      "description": "Thin bar above the header on every page stating free delivery for orders over 250 RON.",
+      "evidence": [
+        {
+          "site": "sephora-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/banner-sephora-ro-cart.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            36
+          ],
+          "note": "top banner with a live countdown timer announcing an upcoming live stream event (confidence 0.95)"
+        },
+        {
+          "site": "cosmetology-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/banner-cosmetology-ro-cart.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            28
+          ],
+          "note": "top announcement bar promoting a free delivery threshold and reminder to apply discount codes (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": true,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.173,
+      "rank": 23,
+      "needs_facts": false,
+      "facts_note": "Competitors also show offer deadlines; we leave those out and use only free_shipping, coupon_code from facts.json.",
+      "selected": false,
+      "history": {
+        "key": "banner@cart",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p24",
+      "type": "banner",
+      "page": "product",
+      "title": "Free-shipping bar above the header",
+      "description": "Thin bar above the header on every page stating free delivery for orders over 250 RON.",
+      "evidence": [
+        {
+          "site": "cosmetology-ro",
+          "page": "product",
+          "crop": "patterns/evidence/banner-cosmetology-ro-product.jpg",
+          "bbox": [
+            0,
+            0,
+            1366,
+            28
+          ],
+          "note": "top strip announcing a free-shipping threshold and reminding shoppers to apply coupon codes (confidence 0.95)"
+        },
+        {
+          "site": "sephora-ro",
+          "page": "product",
+          "crop": "patterns/evidence/banner-sephora-ro-product.jpg",
+          "bbox": [
+            486,
+            0,
+            880,
+            36
+          ],
+          "note": "top announcement strip promoting a live event surprise (confidence 0.90)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": true,
+      "build_cost": 1,
+      "visibility": 3,
+      "score": 0.173,
+      "rank": 24,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "banner@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p25",
+      "type": "rewards",
+      "page": "cart",
+      "title": "Loyalty programme teaser",
+      "description": "A block on the cart inviting visitors to a loyalty club. Needs a real programme; not built until the shop has one.",
+      "evidence": [
+        {
+          "site": "cosmetology-ro",
+          "page": "cart",
+          "crop": "patterns/evidence/rewards-cosmetology-ro-cart.jpg",
+          "bbox": [
+            1213,
+            1914,
+            131,
+            90
+          ],
+          "note": "floating launcher button for store cashback and loyalty incentives (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.333,
+      "we_have": false,
+      "build_cost": 3,
+      "visibility": 1,
+      "score": 0.17,
+      "rank": 25,
+      "needs_facts": true,
+      "facts_note": "Competitors back this with a loyalty programme; facts.json has none of these, so it is not built with invented data unless the owner adds real facts.",
+      "selected": false,
+      "history": {
+        "key": "rewards@cart",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    },
+    {
+      "id": "p26",
+      "type": "proof",
+      "page": "product",
+      "title": "Ratings and reviews near products",
+      "description": "Star rating and review count from our real reviews near the product title on the product page.",
+      "evidence": [
+        {
+          "site": "cosmetology-ro",
+          "page": "product",
+          "crop": "patterns/evidence/proof-cosmetology-ro-product.jpg",
+          "bbox": [
+            93,
+            3774,
+            1169,
+            1096
+          ],
+          "note": "customer reviews section featuring overall star rating summary, breakdown by score, and individual verified customer testimonials (confidence 0.98)"
+        },
+        {
+          "site": "sephora-ro",
+          "page": "product",
+          "crop": "patterns/evidence/proof-sephora-ro-product.jpg",
+          "bbox": [
+            25,
+            2110,
+            154,
+            18
+          ],
+          "note": "Star rating and review count on recommended product card (confidence 0.95)"
+        }
+      ],
+      "frequency": 0.667,
+      "we_have": true,
+      "build_cost": 2,
+      "visibility": 1,
+      "score": 0.103,
+      "rank": 26,
+      "needs_facts": false,
+      "selected": false,
+      "history": {
+        "key": "proof@product",
+        "times_proposed": 0,
+        "times_tested": 0,
+        "best_probability": null,
+        "last_decision": null,
+        "live_rate_lift": null,
+        "outcome": "new",
+        "last_run": null,
+        "note": "No earlier runs on this shop."
+      }
+    }
+  ]
+}

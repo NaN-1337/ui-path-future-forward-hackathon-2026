@@ -1,0 +1,126 @@
+{
+  "generated_at": "2026-11-13T00:00:00.000Z",
+  "queries": [
+    "TEST FIXTURE for agent/patterns/test/lucky-check.js: hand-written findings, not real research. Every source below is fictitious (example.org)."
+  ],
+  "findings": [
+    {
+      "id": "r1",
+      "practice": "Show a short list of service benefits (delivery time, returns window, payment options) next to the add-to-cart button.",
+      "pattern_type": "benefits",
+      "pages": [
+        "product"
+      ],
+      "claim": "[test fixture] Checkout-usability benchmarks report that unclear delivery and returns terms are a leading reason for abandoning a product page.",
+      "sources": [
+        {
+          "title": "[TEST FIXTURE] Product page usability benchmark (fictitious)",
+          "url": "https://example.org/test-fixture/product-page-benchmark",
+          "publisher": "Test fixture — not a real source",
+          "year": 2025,
+          "kind": "benchmark"
+        }
+      ],
+      "strength": "strong"
+    },
+    {
+      "id": "r2",
+      "practice": "In the cart, show how much more the shopper needs to add to reach the free delivery threshold.",
+      "pattern_type": "offer_framing",
+      "pages": [
+        "cart"
+      ],
+      "claim": "[test fixture] A retailer case study reports a higher average order value after adding a progress message toward free delivery.",
+      "sources": [
+        {
+          "title": "[TEST FIXTURE] Free-delivery progress bar case study (fictitious)",
+          "url": "https://example.org/test-fixture/free-delivery-progress",
+          "publisher": "Test fixture — not a real source",
+          "year": 2024,
+          "kind": "case_study"
+        }
+      ],
+      "strength": "moderate"
+    },
+    {
+      "id": "r3",
+      "practice": "Show star ratings and the number of reviews near the product title.",
+      "pattern_type": "proof",
+      "pages": [
+        "product"
+      ],
+      "claim": "[test fixture] Controlled studies of review display report higher purchase likelihood when ratings are visible near the title.",
+      "sources": [
+        {
+          "title": "[TEST FIXTURE] Review display experiment (fictitious)",
+          "url": "https://example.org/test-fixture/review-display",
+          "publisher": "Test fixture — not a real source",
+          "year": 2023,
+          "kind": "study"
+        }
+      ],
+      "strength": "strong"
+    },
+    {
+      "id": "r4",
+      "practice": "Invite first-time visitors to join the email list with a dismissible overlay shortly after arrival.",
+      "pattern_type": "popup",
+      "pages": [
+        "home"
+      ],
+      "claim": "[test fixture] Practitioner articles recommend a delayed, easy-to-dismiss signup overlay over an immediate one.",
+      "sources": [
+        {
+          "title": "[TEST FIXTURE] Email capture overlays: practitioner notes (fictitious)",
+          "url": "https://example.org/test-fixture/email-overlay",
+          "publisher": "Test fixture — not a real source",
+          "year": 2025,
+          "kind": "article"
+        }
+      ],
+      "strength": "weak",
+      "seen_on": [
+        "glossier"
+      ]
+    },
+    {
+      "id": "r5",
+      "practice": "Label product cards in category listings with one factual attribute such as new arrival or free delivery eligibility.",
+      "pattern_type": "catalogue_highlight",
+      "pages": [
+        "category"
+      ],
+      "claim": "[test fixture] A large listing-page benchmark reports faster product discovery when cards carry a single scannable label.",
+      "sources": [
+        {
+          "title": "[TEST FIXTURE] Category listing benchmark (fictitious)",
+          "url": "https://example.org/test-fixture/listing-benchmark",
+          "publisher": "Test fixture — not a real source",
+          "year": 2025,
+          "kind": "benchmark"
+        }
+      ],
+      "strength": "strong"
+    },
+    {
+      "id": "r6",
+      "practice": "Announce the free delivery threshold in a thin bar above the header on every page.",
+      "pattern_type": "banner",
+      "pages": [
+        "home",
+        "product"
+      ],
+      "claim": "[test fixture] Expert opinion: a sitewide shipping message reduces surprise costs at checkout.",
+      "sources": [
+        {
+          "title": "[TEST FIXTURE] Sitewide shipping messages, an opinion piece (fictitious)",
+          "url": "https://example.org/test-fixture/shipping-bar-opinion",
+          "publisher": "Test fixture — not a real source",
+          "year": 2024,
+          "kind": "article"
+        }
+      ],
+      "strength": "weak"
+    }
+  ]
+}

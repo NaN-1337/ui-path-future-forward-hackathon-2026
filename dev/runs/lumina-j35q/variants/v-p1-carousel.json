@@ -1,0 +1,123 @@
+{
+  "variant_id": "v-p1-carousel",
+  "pattern_id": "p1",
+  "flag": "v-p1-carousel",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p1-carousel",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-14T00:04:51.166Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 4 files, slots global.header_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p1-carousel\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p1\"] visible on home at y=199px, 1280x239px, above the fold",
+          "artifact": "variants/shots/v-p1-carousel-r0-a1-home.jpg"
+        },
+        "mobile": {
+          "pass": false,
+          "detail": "- text does not fit (clipped/overflowing): <ul class=\"lm-cr__track\"> needs 927px but is 350px wide\n- text runs off the 390px screen: \"Corp și baie\", \"Uleiuri, loțiuni și exfoliante\", \"Machiaj\"",
+          "artifact": "variants/shots/v-p1-carousel-r0-a1-home-mobile.jpg"
+        },
+        "design": null
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-opus-5.5 · fresh run · 4 steps · 94048 tokens · $0.2726\nedits: variant.json, carousel.html, style.css, script.js · files: carousel.html, script.js, style.css, variant.json\nagent said: I built the category carousel for the `v-p1-carousel` variant: a slider with arrows, placed right under the header, that moves through the three categories (Îngrijirea tenului, Corp și baie, Machiaj). I couldn't run anything here, so I haven't seen it rendered or put it through the automatic checks.\nprompt: variants/logs/v-p1-carousel-r0-a1.prompt.md",
+      "cost_usd": 0.272612,
+      "model": "anthropic/claude-opus-5.5",
+      "error": "mobile check failed: text does not fit (clipped/overflowing): <ul class=\"lm-cr__track\"> needs 927px but is 350px wide"
+    },
+    {
+      "n": 2,
+      "started_at": "2026-11-14T00:05:59.428Z",
+      "checks": {
+        "build": {
+          "pass": false,
+          "detail": "- numbers not backed by facts.json: 600 (use {{shop.*}} placeholders; write no other numbers)"
+        },
+        "smoke": null,
+        "visibility": null,
+        "mobile": null,
+        "design": null
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-opus-5.5 · fresh run · 9 steps · 192858 tokens · $0.2274\nedits: carousel.html, style.css, script.js · files: carousel.html, script.js, style.css, variant.json\nagent said: I rebuilt the category slider on the home page so it no longer scrolls sideways, which is what failed the mobile check. I haven't re-run any checks, since I can't run commands here. - **How it moves now:** the arrows show two category cards at a time on desktop and one on a phone. Cards that aren't \nprompt: variants/logs/v-p1-carousel-r0-a2.prompt.md",
+      "cost_usd": 0.227406,
+      "model": "anthropic/claude-opus-5.5",
+      "error": "build check failed: numbers not backed by facts.json: 600 (use {{shop.*}} placeholders; write no other numbers)"
+    },
+    {
+      "n": 3,
+      "started_at": "2026-11-14T00:06:59.380Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 4 files, slots global.header_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p1-carousel\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p1\"] visible on home at y=199px, 1280x239px, above the fold",
+          "artifact": "variants/shots/v-p1-carousel-r0-a3-home.jpg"
+        },
+        "mobile": {
+          "pass": true,
+          "detail": "ok at 390x844: no sideways scroll on home + product; [data-pattern=\"p1\"] 390x211px at y=167px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+          "artifact": "variants/shots/v-p1-carousel-r0-a3-home-mobile.jpg"
+        },
+        "design": {
+          "pass": true,
+          "detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 6, layout 7, typography 7, craft 7, mobile 6\nreviewer: The carousel is on-brand: Cormorant headings, Jost body, white surface cards with hairline borders and 2px corners, and photos that match the page. It is clean and shippable. It pushes the hero down by about 240px, and the heading, arrows and cards are all fairly quiet, so nothing leads. On mobile the second card is hidden, with no peek or indicator to show there is more.\nissues:\n- The strip sits above the hero and pushes the H1 and primary button down by about 240px. Its heading and card titles are close to hero scale, so it competes with the hero instead of supporting it.\n- Cards are plain white boxes with no cue that they are links: no arrow, no hover state, no accent colour. The titles read as static text.\n- The arrow buttons are 44px white squares with thin grey and plum chevrons, and the two chevrons differ in colour (muted left, accent right). They are weak next to the cards, and the mismatch looks accidental.\n- On mobile only one card shows, with no peek of the next card and no dots. The 44px arrows are the only hint that a second card exists.\n- In the desktop cards the text block is vertically centred beside the image, so the two titles sit at different heights (Îngrijirea tenului vs Corp și baie) and their baselines do not line up. Description lines wrap differently and the left card has two lines.\n- The header row's bottom spacing is tight: about 16px between the arrows and the cards, against 24px above the heading. The strip's bottom rule stands out as a second divider right after the header rule.\nfixes to apply:\n- Reduce the strip's padding to about 16px 0 and the heading to the body-scale heading size (about 22px, weight 500). Make the card titles about 20px so the hero H1 stays the lead.\n- Make each card a clear link: add a small chevron-right icon (stroke 1.5, colour var(--accent)) at the card's right edge. On :hover set border-color to var(--accent) and transition 150ms.\n- Give both arrow buttons the same chevron colour, var(--accent), with a 1px var(--line) border and a var(--surface) background. Put the disabled state at opacity .4. Keep the size at 44px.\n- On mobile set the track to overflow-x:auto with scroll-snap-type:x mandatory and card flex:0 0 85%, so the next card peeks at the right edge. Keep the arrows at 44px.\n- Set the card's align-items:flex-start and align the text block to the top of the image with padding-top 4px, so both titles share a baseline. Give the images aspect-ratio 4/3 with object-fit:cover and the same width in both cards.\n- Make the header row margin-bottom 16px, and remove the strip's bottom border-bottom (or use a single 1px var(--line) rule) so only one divider separates it from the hero.",
+          "artifact": "variants/shots/v-p1-carousel-r0-a3-home-design-closeup.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-opus-5.5 · fresh run · 6 steps · 106646 tokens · $0.1278\ndesign review anthropic/claude-sonnet-5.5 · score 7/10 · $0.0246\nedits: script.js, style.css · files: carousel.html, script.js, style.css, variant.json\nagent said: I fixed the build failure: the carousel no longer contains the unbacked number 600. The checks haven't been re-run, so the fix isn't confirmed yet. The carousel itself is unchanged. It's a strip of category cards (image, name, short description) with left and right arrows, placed above the fold. It \nprompt: variants/logs/v-p1-carousel-r0-a3.prompt.md",
+      "cost_usd": 0.152452,
+      "model": "anthropic/claude-opus-5.5"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 4 files, slots global.header_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p1-carousel\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p1\"] visible on home at y=199px, 1280x239px, above the fold",
+      "artifact": "variants/shots/v-p1-carousel-r0-a3-home.jpg"
+    },
+    "mobile": {
+      "pass": true,
+      "detail": "ok at 390x844: no sideways scroll on home + product; [data-pattern=\"p1\"] 390x211px at y=167px, text fits (≥11px); tap on #add-to-cart ok (cart 0→1)",
+      "artifact": "variants/shots/v-p1-carousel-r0-a3-home-mobile.jpg"
+    },
+    "design": {
+      "pass": true,
+      "detail": "score 7/10 (pass needs ≥7) · brand 8, hierarchy 6, layout 7, typography 7, craft 7, mobile 6\nreviewer: The carousel is on-brand: Cormorant headings, Jost body, white surface cards with hairline borders and 2px corners, and photos that match the page. It is clean and shippable. It pushes the hero down by about 240px, and the heading, arrows and cards are all fairly quiet, so nothing leads. On mobile the second card is hidden, with no peek or indicator to show there is more.\nissues:\n- The strip sits above the hero and pushes the H1 and primary button down by about 240px. Its heading and card titles are close to hero scale, so it competes with the hero instead of supporting it.\n- Cards are plain white boxes with no cue that they are links: no arrow, no hover state, no accent colour. The titles read as static text.\n- The arrow buttons are 44px white squares with thin grey and plum chevrons, and the two chevrons differ in colour (muted left, accent right). They are weak next to the cards, and the mismatch looks accidental.\n- On mobile only one card shows, with no peek of the next card and no dots. The 44px arrows are the only hint that a second card exists.\n- In the desktop cards the text block is vertically centred beside the image, so the two titles sit at different heights (Îngrijirea tenului vs Corp și baie) and their baselines do not line up. Description lines wrap differently and the left card has two lines.\n- The header row's bottom spacing is tight: about 16px between the arrows and the cards, against 24px above the heading. The strip's bottom rule stands out as a second divider right after the header rule.\nfixes to apply:\n- Reduce the strip's padding to about 16px 0 and the heading to the body-scale heading size (about 22px, weight 500). Make the card titles about 20px so the hero H1 stays the lead.\n- Make each card a clear link: add a small chevron-right icon (stroke 1.5, colour var(--accent)) at the card's right edge. On :hover set border-color to var(--accent) and transition 150ms.\n- Give both arrow buttons the same chevron colour, var(--accent), with a 1px var(--line) border and a var(--surface) background. Put the disabled state at opacity .4. Keep the size at 44px.\n- On mobile set the track to overflow-x:auto with scroll-snap-type:x mandatory and card flex:0 0 85%, so the next card peeks at the right edge. Keep the arrows at 44px.\n- Set the card's align-items:flex-start and align the text block to the top of the image with padding-top 4px, so both titles share a baseline. Give the images aspect-ratio 4/3 with object-fit:cover and the same width in both cards.\n- Make the header row margin-bottom 16px, and remove the strip's bottom border-bottom (or use a single 1px var(--line) rule) so only one divider separates it from the hero.",
+      "artifact": "variants/shots/v-p1-carousel-r0-a3-home-design-closeup.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "home": "variants/shots/v-p1-carousel-r0-a3-home.jpg",
+    "home-mobile": "variants/shots/v-p1-carousel-r0-a3-home-mobile.jpg",
+    "home-design": "variants/shots/v-p1-carousel-r0-a3-home-design-closeup.jpg"
+  },
+  "cost_usd": 0.65247,
+  "updated_at": "2026-11-14T00:07:48.686Z"
+}

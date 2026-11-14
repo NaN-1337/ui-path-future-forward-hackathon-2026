@@ -1,0 +1,32 @@
+{
+  "variant_id": "v-p2-benefits",
+  "revision": 0,
+  "kind": "ab",
+  "page": "home",
+  "probability": 0.999,
+  "mean_diff": 0.065,
+  "std_error": 0.0109,
+  "persona_count": 20,
+  "invalid_votes": 0,
+  "picks": {
+    "variant": 8,
+    "control": 0,
+    "neither": 12
+  },
+  "top_reasons": {
+    "for": [
+      "The service-benefits row makes delivery timing, returns, and payment options visible, giving shoppers more reassurance. (13 shoppers)"
+    ],
+    "against": [
+      "The free-shipping threshold of 250 RON felt too high or above budget. (2 shoppers)"
+    ]
+  },
+  "decision": "promote",
+  "thresholds": {
+    "promote": 0.8,
+    "drop": 0.2
+  },
+  "model": "openai/gpt-6-luna",
+  "cost_usd": 0.019486,
+  "created_at": "2026-11-14T00:06:28.218Z"
+}

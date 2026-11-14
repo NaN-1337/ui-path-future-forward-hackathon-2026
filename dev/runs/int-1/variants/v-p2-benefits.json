@@ -1,0 +1,51 @@
+{
+  "variant_id": "v-p2-benefits",
+  "pattern_id": "p2",
+  "flag": "v-p2-benefits",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p2-benefits",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-13T20:39:56.479Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots product.price_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p2-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p2\"] visible on product at y=375px, 460x113px, above the fold",
+          "artifact": "variants/shots/v-p2-benefits-r0-a1-product.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-haiku-5.5 · fresh run · 3 steps · 36890 tokens · $0.0032\nedits: variant.json, benefits.html, style.css · files: benefits.html, style.css, variant.json\nagent said: I built the `v-p2-benefits` variant: a three-line benefits box (2–4 working-day delivery, standard delivery at a fixed cost, free shipping over {{shop.free_shipping_threshold}} {{shop.currency}}) in the `product.price_after` slot, above the fold. I left the 19 RON shipping figure out because no plac\nprompt: variants/logs/v-p2-benefits-r0-a1.prompt.md"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots product.price_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p2-benefits\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p2\"] visible on product at y=375px, 460x113px, above the fold",
+      "artifact": "variants/shots/v-p2-benefits-r0-a1-product.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "product": "variants/shots/v-p2-benefits-r0-a1-product.jpg"
+  },
+  "updated_at": "2026-11-13T20:40:14.267Z"
+}

@@ -1,0 +1,10 @@
+{
+  "site": "4camping",
+  "page": "cart",
+  "url": "https://www.4camping.ro/cos/",
+  "captured_at": "2026-11-13T22:59:37.689Z",
+  "method": "playwright",
+  "status": "blocked",
+  "error": "HTTP 403 (synthetic, test)",
+  "screenshot": null
+}

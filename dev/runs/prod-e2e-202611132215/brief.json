@@ -1,0 +1,19 @@
+{
+  "run_id": "prod-e2e-202611132215",
+  "shop_url": "http://localhost:4000",
+  "country": "RO",
+  "language": "ro",
+  "category": "echipament alergare și outdoor",
+  "price_positioning": "mid",
+  "known_competitors": [
+    "https://www.4camping.ro",
+    "https://www.trisport.ro"
+  ],
+  "options": {
+    "persona_count": 20,
+    "offline": false,
+    "max_revise_rounds": 1
+  },
+  "created_at": "2026-11-13T22:15:06.010Z",
+  "shop_id": "poteca"
+}

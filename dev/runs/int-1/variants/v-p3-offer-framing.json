@@ -1,0 +1,51 @@
+{
+  "variant_id": "v-p3-offer-framing",
+  "pattern_id": "p3",
+  "flag": "v-p3-offer-framing",
+  "revision": 0,
+  "revise_feedback": [],
+  "preview_url": "http://localhost:4000/?variant=v-p3-offer-framing",
+  "attempts": [
+    {
+      "n": 1,
+      "started_at": "2026-11-13T20:40:53.721Z",
+      "checks": {
+        "build": {
+          "pass": true,
+          "detail": "ok: 3 files, slots product.price_after"
+        },
+        "smoke": {
+          "pass": true,
+          "detail": "ok: 4 pages render data-variant=\"v-p3-offer-framing\" with no console errors; add-to-cart ok (cart 0→1)"
+        },
+        "visibility": {
+          "pass": true,
+          "detail": "ok: [data-pattern=\"p3\"] visible on product at y=375px, 460x81px, above the fold",
+          "artifact": "variants/shots/v-p3-offer-framing-r0-a1-product.jpg"
+        }
+      },
+      "agent_log": "opencode openrouter/anthropic/claude-haiku-5.5 · fresh run · 3 steps · 35713 tokens · $0.0028\nedits: variant.json, offer.html, style.css · files: offer.html, style.css, variant.json\nagent said: Built the `v-p3-offer-framing` variant in `./variant/`: a small Romanian shipping and returns box (free shipping above the threshold, 30-day returns) under the price on the product page, styled in the shop's pine green.\nprompt: variants/logs/v-p3-offer-framing-r0-a1.prompt.md"
+    }
+  ],
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "ok: 3 files, slots product.price_after"
+    },
+    "smoke": {
+      "pass": true,
+      "detail": "ok: 4 pages render data-variant=\"v-p3-offer-framing\" with no console errors; add-to-cart ok (cart 0→1)"
+    },
+    "visibility": {
+      "pass": true,
+      "detail": "ok: [data-pattern=\"p3\"] visible on product at y=375px, 460x81px, above the fold",
+      "artifact": "variants/shots/v-p3-offer-framing-r0-a1-product.jpg"
+    }
+  },
+  "status": "verified",
+  "failure_reason": null,
+  "screenshots": {
+    "product": "variants/shots/v-p3-offer-framing-r0-a1-product.jpg"
+  },
+  "updated_at": "2026-11-13T20:41:08.342Z"
+}

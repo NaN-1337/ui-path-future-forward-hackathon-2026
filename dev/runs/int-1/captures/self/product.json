@@ -1,0 +1,21 @@
+{
+  "site": "self",
+  "page": "product",
+  "url": "http://localhost:4000/p/ritm-road",
+  "captured_at": "2026-11-13T20:37:40.181Z",
+  "method": "playwright",
+  "status": "ok",
+  "title": "Ritm Road | Poteca",
+  "screenshot": "captures/self/product.jpg",
+  "viewport": {
+    "width": 1366,
+    "height": 951
+  },
+  "markdown": "poteca\nafară e mai bine\nAlergare\nÎmbrăcăminte\nEchipament\nCoș\n0\nAcasă / Alergare / Ritm Road\n\nPantofi de alergare\n\nRitm Road\n\n349 RON\n\nRitm Road te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.\n\nMărime\n38\n39\n40\n41\n42\n43\n44\nAdaugă în coș\n\nDespre produs\nÎngrijire\npoteca\n\nEchipament pentru timpul tău de afară.\n\nMagazin demonstrativ · România\nsalut@poteca.example",
+  "structure": {
+    "kind": "aria-snapshot",
+    "consent": "none",
+    "snapshot": "- banner:\n  - link \"Poteca, acasă\":\n    - /url: /\n    - text: poteca afară e mai bine\n  - navigation \"Categorii\":\n    - link \"Alergare\":\n      - /url: /c/alergare\n    - link \"Îmbrăcăminte\":\n      - /url: /c/imbracaminte\n    - link \"Echipament\":\n      - /url: /c/echipament\n  - link \"Coș 0\":\n    - /url: /cart\n- main:\n  - link \"Acasă\":\n    - /url: /\n  - text: /\n  - link \"Alergare\":\n    - /url: /c/alergare\n  - text: / Ritm Road\n  - img \"Ritm Road\"\n  - paragraph: Pantofi de alergare\n  - heading \"Ritm Road\" [level=1]\n  - paragraph: 349 RON\n  - paragraph: Ritm Road te însoțește în ieșirile tale de zi cu zi. Un design simplu, cu linii curate și detalii practice pentru timpul petrecut afară.\n  - text: Mărime\n  - combobox \"Mărime\":\n    - option \"38\" [selected]\n    - option \"39\"\n    - option \"40\"\n    - option \"41\"\n    - option \"42\"\n    - option \"43\"\n    - option \"44\"\n  - button \"Adaugă în coș\"\n  - status\n  - group: Despre produs\n  - group: Îngrijire\n- contentinfo:\n  - link \"poteca\":\n    - /url: /\n  - paragraph: Echipament pentru timpul tău de afară.\n  - paragraph:\n    - text: Magazin demonstrativ · România\n    - link \"salut@poteca.example\":\n      - /url: mailto:salut@poteca.example"
+  },
+  "cache_key": "4f93261fb82eb2f22986a185bb17e827"
+}

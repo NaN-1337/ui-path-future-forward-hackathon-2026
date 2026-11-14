@@ -222,7 +222,11 @@ async function pollResults(runDir, brief, once, opts) {
   writeJson(runDir, 'runner/live.json', state);
 }
 export function readExperiment() {
-  return fs.existsSync(EXPERIMENT_FILE) ? validate('experiment', JSON.parse(fs.readFileSync(EXPERIMENT_FILE, 'utf8'))) : { run_id: null, status: 'off', arms: [], winner: null, updated_at: now() };
+  if (!fs.existsSync(EXPERIMENT_FILE)) return { run_id: null, status: 'off', arms: [], winner: null, updated_at: now() };
+  const e = JSON.parse(fs.readFileSync(EXPERIMENT_FILE, 'utf8'));
+  // An idle file written by an older shop engine may lack winner/updated_at; that's "off", not an error.
+  if (e.status === 'off') return validate('experiment', { run_id: null, arms: [], winner: null, updated_at: now(), ...e });
+  return validate('experiment', e);
 }
 export function writeExperiment(e) {
   validate('experiment', e);

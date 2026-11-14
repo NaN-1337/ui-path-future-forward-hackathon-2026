@@ -1,0 +1,162 @@
+html[data-variant="v-p1-carousel"] .lm-cr {
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: 24px 8%;
+  width: 100%;
+  box-sizing: border-box;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__in {
+  max-width: 1120px;
+  margin: 0 auto;
+  min-width: 0;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__title {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__nav {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent);
+}
+html[data-variant="v-p1-carousel"] .lm-cr__btn:hover {
+  border-color: var(--accent);
+}
+html[data-variant="v-p1-carousel"] .lm-cr__btn:active {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+html[data-variant="v-p1-carousel"] .lm-cr__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__btn[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__btn[aria-disabled="true"]:hover {
+  border-color: var(--line);
+}
+html[data-variant="v-p1-carousel"] .lm-cr__nav {
+  visibility: hidden;
+}
+html[data-variant="v-p1-carousel"] .lm-cr.is-js .lm-cr__nav {
+  visibility: visible;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  max-width: 100%;
+}
+html[data-variant="v-p1-carousel"] .lm-cr.is-js .lm-cr__track {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-variant="v-p1-carousel"] .lm-cr__slide {
+  min-width: 0;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__slide[hidden] {
+  display: none;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 100%;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+html[data-variant="v-p1-carousel"] .lm-cr__card:hover {
+  text-decoration: none;
+  border-color: var(--accent);
+}
+html[data-variant="v-p1-carousel"] .lm-cr__card:hover .lm-cr__name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__card:active {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+html[data-variant="v-p1-carousel"] .lm-cr__card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__img {
+  flex: 0 0 140px;
+  width: 140px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+html[data-variant="v-p1-carousel"] .lm-cr__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__name {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+html[data-variant="v-p1-carousel"] .lm-cr__desc {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  html[data-variant="v-p1-carousel"] .lm-cr {
+    padding: 20px;
+    --lm-cr-view: one;
+  }
+  html[data-variant="v-p1-carousel"] .lm-cr__head {
+    margin-bottom: 12px;
+  }
+  html[data-variant="v-p1-carousel"] .lm-cr__track,
+  html[data-variant="v-p1-carousel"] .lm-cr.is-js .lm-cr__track {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  html[data-variant="v-p1-carousel"] .lm-cr__card {
+    gap: 12px;
+    padding: 12px 16px 12px 12px;
+  }
+  html[data-variant="v-p1-carousel"] .lm-cr__img {
+    flex-basis: 88px;
+    width: 88px;
+    height: 88px;
+  }
+  html[data-variant="v-p1-carousel"] .lm-cr__desc {
+    font-size: 14px;
+  }
+}

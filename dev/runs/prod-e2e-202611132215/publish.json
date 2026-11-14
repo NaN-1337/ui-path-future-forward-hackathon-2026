@@ -1,0 +1,32 @@
+{
+  "branch": "variants/prod-e2e-202611132215",
+  "variants": {
+    "v-p1-benefits@r0": {
+      "ok": true,
+      "branch": "variants/prod-e2e-202611132215",
+      "commit": "3588ea617768d8fc0223deabfea58b2b4b3b1383",
+      "url": "https://github.com/example-org/splitpath-demo/tree/variants/prod-e2e-202611132215/shop/variants/v-p1-benefits",
+      "commit_url": "https://github.com/example-org/splitpath-demo/commit/3588ea617768d8fc0223deabfea58b2b4b3b1383",
+      "variant_id": "v-p1-benefits",
+      "revision": 0
+    },
+    "v-p2-benefits@r0": {
+      "ok": true,
+      "branch": "variants/prod-e2e-202611132215",
+      "commit": "319d83dc65bab74526ed5d636e4159aa5f66027a",
+      "url": "https://github.com/example-org/splitpath-demo/tree/variants/prod-e2e-202611132215/shop/variants/v-p2-benefits",
+      "commit_url": "https://github.com/example-org/splitpath-demo/commit/319d83dc65bab74526ed5d636e4159aa5f66027a",
+      "variant_id": "v-p2-benefits",
+      "revision": 0
+    },
+    "v-p3-offer-framing@r0": {
+      "ok": true,
+      "branch": "variants/prod-e2e-202611132215",
+      "commit": "b3e281587e76cc6f212939c2514a4bd77067cac9",
+      "url": "https://github.com/example-org/splitpath-demo/tree/variants/prod-e2e-202611132215/shop/variants/v-p3-offer-framing",
+      "commit_url": "https://github.com/example-org/splitpath-demo/commit/b3e281587e76cc6f212939c2514a4bd77067cac9",
+      "variant_id": "v-p3-offer-framing",
+      "revision": 0
+    }
+  }
+}
