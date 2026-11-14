@@ -1,0 +1,1 @@
+{"id": "v-p4-carousel", "pattern_id": "p4", "title": "Carusel cu ture și echipament", "slots": {"home.hero_after": "carousel.html"}, "css": "style.css", "js": "script.js"}
