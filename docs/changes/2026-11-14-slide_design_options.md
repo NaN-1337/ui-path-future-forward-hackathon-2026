@@ -12,6 +12,7 @@
 - New slide 2C explains an A/B test with one documented shop test: Muc-Off's bicycle page, shown as large A and B screenshots, with +106% sales for B. The source and caveats are in `slides/shots/ab/SOURCES.md`.
 - The team name is set to Team 1337, and the hackathon line is gone from the title slides.
 - Dark slides now use navy `#0e2e44` instead of Deep Blue, which looked grey (Dark Blue was tried and was too light). One variable, `--ground`, sets it, and muted text, lines and slots follow it.
+- The deck is now in Romanian, with a friendly and slightly funny tone, and has 4 slides: the opener (SplitPath, the agentic A/B testing platform), what an A/B test is (Muc-Off), why it matters (slow, hard, expensive, the market size and what is missing), and the close, without the repo link. The 20 design options moved to `slides/options.html`. Sources for the figures are in `slides/SOURCES.md`.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
