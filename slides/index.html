@@ -241,7 +241,7 @@
 <section class="item" data-tag="<b>B1</b> · Backup · Synthetic Lab">
 <div class="frame"><div class="slide" style="padding-top:88px">
   <style>
-    .lab3 { display:grid; grid-template-columns:1fr 56px 1fr 56px 1fr 56px 1fr; margin-top:72px; }
+    .lab3 { display:grid; grid-template-columns:1fr 56px 1.35fr 56px 1fr; margin-top:72px; }
     .lab3 .arr { align-self:start; justify-self:center; margin-top:34px; width:36px; height:36px; color:var(--ink-muted); }
     .lab3 .box { display:flex; flex-direction:column; box-sizing:border-box; padding:26px 26px 26px; border:1px solid var(--line); border-top:6px solid var(--agentic-teal); background:#fff; }
     .lab3 .n { font-family:var(--font-display); font-weight:700; font-size:20px; color:var(--ink-muted); }
@@ -260,7 +260,7 @@
     .lab3 .dec .go { border-left-color:var(--agentic-teal); }
     .lab3 .dec .rev { border-left-color:var(--people); }
     .lab3 .dec .drop { border-left-color:var(--ink-muted); }
-    .labfacts { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:40px; }
+    .labfacts { display:grid; grid-template-columns:repeat(2,1fr); gap:20px; margin-top:40px; }
     .labfacts div { display:flex; gap:14px; align-items:flex-start; padding:18px 22px; background:var(--neutral-1, #f4f4f4); font-size:19px; line-height:1.4; }
     .labfacts svg { flex:none; width:28px; height:28px; color:var(--agentic-teal); }
     .labfacts b { display:block; font-size:19px; }
@@ -277,21 +277,15 @@
     <svg class="ic arr"><use href="#i-arrow"/></svg>
     <div class="box anim" data-k="slide" style="--d:350ms">
       <span class="n">02</span>
-      <span class="hd"><svg class="ic"><use href="#i-window"/></svg><b>Votează</b></span>
-      <span class="big">20 <small>de voturi</small></span>
-      <p>Compară versiunea A cu B, dau note și spun de ce. Răspund 7 modele AI diferite, ca să nu decidă unul singur.</p>
+      <span class="hd"><svg class="ic"><use href="#i-window"/></svg><b>Votează și navighează</b></span>
+      <span class="big">20–100 <small>agenți</small></span>
+      <p>Compară A cu B, dau note și spun de ce. În sesiuni de navigare, deschid produse și adaugă în coș.</p>
+      <p>7 modele AI diferite, ca să nu decidă unul singur.</p>
       <span class="fams"><img src="logos/openai.svg" alt="OpenAI"><img src="logos/claude.svg" alt="Anthropic"><img src="logos/gemini.svg" alt="Google"><img src="logos/meta.svg" alt="Meta"><img src="logos/mistral.svg" alt="Mistral"><img src="logos/qwen.svg" alt="Qwen"><img src="logos/zai.svg" alt="Z.ai"></span>
     </div>
     <svg class="ic arr"><use href="#i-arrow"/></svg>
-    <div class="box anim" data-k="slide" style="--d:500ms">
+    <div class="box anim" data-k="slide" style="--d:500ms;border-top-color:var(--people)">
       <span class="n">03</span>
-      <span class="hd"><svg class="ic"><use href="#i-shop"/></svg><b>Navighează</b></span>
-      <span class="big">12 <small>vizite</small></span>
-      <p>Folosesc magazinul ca un client: derulează, deschid produse, adaugă în coș. Jumătate văd varianta, jumătate originalul.</p>
-    </div>
-    <svg class="ic arr"><use href="#i-arrow"/></svg>
-    <div class="box anim" data-k="slide" style="--d:650ms;border-top-color:var(--people)">
-      <span class="n">04</span>
       <span class="hd"><svg class="ic" style="color:var(--people)"><use href="#i-flag"/></svg><b>Verdict</b></span>
       <div class="dec">
         <div class="go"><b>Promovează</b><span>e clar mai bună: merge la testul live</span></div>
@@ -303,7 +297,6 @@
   <div class="labfacts anim" data-k="fade" style="--d:800ms">
     <div><svg class="ic"><use href="#i-gate"/></svg><span><b>Promovăm doar ce e clar mai bun</b>Încredere de cel puțin 80% și o diferență reală de notă, nu doar o preferință vagă.</span></div>
     <div><svg class="ic"><use href="#i-split"/></svg><span><b>Se verifică singur</b>Originalul comparat cu el însuși trebuie să iasă la egalitate.</span></div>
-    <div><svg class="ic"><use href="#i-clock"/></svg><span><b>~2 minute, sub 0,10 $</b>pentru fiecare variantă testată.</span></div>
   </div>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>B1 · Backup</span></div>
 </div></div>
