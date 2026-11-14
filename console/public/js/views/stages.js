@@ -88,21 +88,21 @@ export function scoreLine(run, siteOrDomain, { tag = 'p' } = {}) {
   if (p.assortment_overlap) {
     const bits = [`Sells ${OVERLAP_WORD[p.assortment_overlap] || p.assortment_overlap}`, PRICE_WORD[p.price_match], TYPE_WORD[p.shop_type], SIZE_WORD[p.size], `found by ${p.search_hits} ${p.search_hits === 1 ? 'search' : 'searches'}${p.best_rank ? ` (best #${p.best_rank})` : ''}`];
     if (b?.pool !== 'abroad') bits.push(p.tld_match ? `.${String(run.brief?.country || '').toLowerCase()} domain` : 'not a local domain');
-    words = `<span class="score-line__words">${esc(bits.filter(Boolean).join(' · '))}</span>`;
+    words = `<span class="stg-score__words">${esc(bits.filter(Boolean).join(' · '))}</span>`;
   }
-  const sum = b ? `<span class="score-sum" data-score-sum title="${esc(b.pool === 'abroad' ? 'Shops abroad: 75% relevance + 25% search, no language or domain term' : 'Local shops: 60% relevance + 25% search + 15% a domain from your country')}">${sumHtml(b.terms.map((t) => [t.weight, t.key === 'tld' ? String(t.value) : n2(t.value), t.label]), [], [], b.score)}</span>` : '';
+  const sum = b ? `<span class="stg-sum" data-score-sum title="${esc(b.pool === 'abroad' ? 'Shops abroad: 75% relevance + 25% search, no language or domain term' : 'Local shops: 60% relevance + 25% search + 15% a domain from your country')}">${sumHtml(b.terms.map((t) => [t.weight, t.key === 'tld' ? String(t.value) : n2(t.value), t.label]), [], [], b.score)}</span>` : '';
   if (!words && !sum) return '';
-  return `<${tag} class="score-line small muted" data-score-line>${words}${sum}</${tag}>`;
+  return `<${tag} class="stg-score small muted" data-score-line>${words}${sum}</${tag}>`;
 }
 
 /** The sum as HTML: "0.40·0.75 how common + … = 0.80", each term kept together on one line. */
 export function sumHtml(terms, extras, factors, total, adjustment = null) {
-  const t = terms.map(([w, v, label]) => `<span class="score-sum__t"><b>${w.toFixed(2)}${v === '' ? '' : `·${esc(v)}`}</b> ${esc(label)}</span>`);
-  const e = extras.map(([add, label]) => `<span class="score-sum__t"><b>${esc(n2(add))}</b> ${esc(label)}</span>`);
-  const body = [...t, ...e].join('<span class="score-sum__op">+</span>');
-  const f = factors.map(([x, label]) => `<span class="score-sum__op">×</span><span class="score-sum__t"><b>${esc(n2(x))}</b> ${esc(label)}</span>`).join('');
-  const adj = adjustment ? `<span class="score-sum__op">${adjustment[0] > 0 ? '+' : '−'}</span><span class="score-sum__t"><b>${esc(n2(Math.abs(adjustment[0])))}</b> ${esc(adjustment[1])}</span>` : '';
-  return `${factors.length ? `<span class="score-sum__p">(</span>${body}<span class="score-sum__p">)</span>${f}` : body}${adj}<span class="score-sum__op">=</span><span class="score-sum__total">${total.toFixed(2)}</span>`;
+  const t = terms.map(([w, v, label]) => `<span class="stg-sum__t"><b>${w.toFixed(2)}${v === '' ? '' : `·${esc(v)}`}</b> ${esc(label)}</span>`);
+  const e = extras.map(([add, label]) => `<span class="stg-sum__t"><b>${esc(n2(add))}</b> ${esc(label)}</span>`);
+  const body = [...t, ...e].join('<span class="stg-sum__op">+</span>');
+  const f = factors.map(([x, label]) => `<span class="stg-sum__op">×</span><span class="stg-sum__t"><b>${esc(n2(x))}</b> ${esc(label)}</span>`).join('');
+  const adj = adjustment ? `<span class="stg-sum__op">${adjustment[0] > 0 ? '+' : '−'}</span><span class="stg-sum__t"><b>${esc(n2(Math.abs(adjustment[0])))}</b> ${esc(adjustment[1])}</span>` : '';
+  return `${factors.length ? `<span class="stg-sum__p">(</span>${body}<span class="stg-sum__p">)</span>${f}` : body}${adj}<span class="stg-sum__op">=</span><span class="stg-sum__total">${total.toFixed(2)}</span>`;
 }
 
 /** "Score 0.40·0.75 how common + 0.25·1.0 visible + 0.20·0.5 cheap to build + 0.15 base = 0.80" for one pattern. */
@@ -115,7 +115,7 @@ export function patternScoreLine(run, p, { preselected = false, explain = false 
     b.score,
     b.adjustment ? [b.adjustment, b.adjustmentLabel] : null,
   );
-  return `<p class="score-line score-line--pattern small" data-pattern-score="${esc(p.id)}"${explain ? ' data-xp-host' : ''}><span class="score-line__k">Score${explain ? xp('pattern-score') : ''}</span><span class="score-sum">${html}</span>${preselected ? `<span class="score-line__pre" data-preselected>${ICONS.agent}Pre-selected: top 3 by score</span>` : ''}</p>`;
+  return `<p class="stg-score stg-score--pattern small" data-pattern-score="${esc(p.id)}"${explain ? ' data-xp-host' : ''}><span class="stg-score__k">Score${explain ? xp('pattern-score') : ''}</span><span class="stg-sum">${html}</span>${preselected ? `<span class="stg-score__pre" data-preselected>${ICONS.agent}Pre-selected: top 3 by score</span>` : ''}</p>`;
 }
 
 const LEFT_OUT_STAGE = {
@@ -133,19 +133,19 @@ export function leftOutList(run, { canAdd = false, addingBack = null, open = fal
   const order = { cap: 0, rejected: 1, filtered: 2 };
   const sorted = [...rows].sort((a, b) => order[a.stage] - order[b.stage] || (b.score ?? -1) - (a.score ?? -1));
   const max = run.brief?.options?.max_competitors || 5;
-  return `<details class="left-out" data-left-out${attr('open', open)}>
+  return `<details class="stg-left-out" data-left-out${attr('open', open)}>
     <summary>Left out by the agent (${rows.length})${xp('left-out')}</summary>
     <p class="muted small">Every site the agent looked at and did not propose, with why. The limit was ${max} competitors.${canAdd ? ' Add one back and tick it like any other.' : ''}</p>
-    <ul class="left-out__list">${sorted
+    <ul class="stg-left-out__list">${sorted
       .map((x) => {
         const [label, tone, title] = LEFT_OUT_STAGE[x.stage] || [x.stage, 'neutral', ''];
         const cc = String(x.country || '').toUpperCase();
         const ours = String(run.brief?.country || '').toUpperCase();
         const back = x.added_back || (run.competitors?.sites || []).some((s) => host(s.url) === x.domain);
-        return `<li class="left-out__row" data-key="lo-${esc(x.domain)}" data-left-out-row="${esc(x.domain)}">
-          <div class="left-out__head"><b>${esc(x.domain)}</b>${chip(label, tone, ` title="${esc(title)}" data-stage="${esc(x.stage)}"`)}${cc && cc !== ours ? `<span class="tag" title="Country">${esc(cc)}</span>` : ''}${typeof x.score === 'number' ? `<span class="muted small">${Math.round(x.score * 100)}% match</span>` : ''}</div>
-          <p class="left-out__why">${esc(x.why)}</p>${x.stage !== 'filtered' ? scoreLine(run, x.score_parts ? x : x.domain) : ''}
-          <div class="left-out__act">${
+        return `<li class="stg-left-out__row" data-key="lo-${esc(x.domain)}" data-left-out-row="${esc(x.domain)}">
+          <div class="stg-left-out__head"><b>${esc(x.domain)}</b>${chip(label, tone, ` title="${esc(title)}" data-stage="${esc(x.stage)}"`)}${cc && cc !== ours ? `<span class="tag" title="Country">${esc(cc)}</span>` : ''}${typeof x.score === 'number' ? `<span class="muted small">${Math.round(x.score * 100)}% match</span>` : ''}</div>
+          <p class="stg-left-out__why">${esc(x.why)}</p>${x.stage !== 'filtered' ? scoreLine(run, x.score_parts ? x : x.domain) : ''}
+          <div class="stg-left-out__act">${
             back
               ? `<span class="tag tag--people">${ICONS.person}Added back</span>`
               : canAdd
@@ -478,7 +478,7 @@ export function renderVariants(run, ui, S = { code: {} }) {
               <td><div class="row-title">${statusIcon(st, { size: 'sm' })}<div><div class="cell-title">${esc(x.title)}</div><div class="muted small">${esc(label)}${x.revision ? `, round ${x.revision + 1}` : ''}</div></div></div></td>
               <td>${vv ? checkChips(vv.checks) : '<span class="muted small">Waiting</span>'}</td>
               <td>${vv ? `${vv.attempts.length}${models.length > 1 ? ` <span class="tag tag--agent" title="${esc(models.map(modelName).join(' then '))}">escalated</span>` : ''}` : '–'}</td>
-              <td>${lr ? `<span class="lab-cell">${labScoreHtml(lr)} ${chip(DECISION_COPY[x.decision || lr.decision]?.label || lr.decision, DECISION_COPY[x.decision || lr.decision]?.tone)}</span>` : x.phase === 'voting' ? `<span class="muted small">Voting…</span>` : '–'}</td>
+              <td>${lr ? `<span class="stg-lab-cell">${labScoreHtml(lr)} ${chip(DECISION_COPY[x.decision || lr.decision]?.label || lr.decision, DECISION_COPY[x.decision || lr.decision]?.tone)}</span>` : x.phase === 'voting' ? `<span class="muted small">Voting…</span>` : '–'}</td>
               <td class="num">${vv ? money(vv.cost_usd) : '–'}</td>
             </tr>`;
           })
@@ -568,7 +568,7 @@ function codePanel(run, vid, v, S) {
   }
   const head = `<div class="codehead">
     <p class="codehead__path"><span class="muted small">Folder</span><code>${esc(data?.dir || `${run.where?.variantsDir || 'shop/variants'}/${vid}/`)}</code><span class="muted small">${data?.files ? `${data.files.length} ${data.files.length === 1 ? 'file' : 'files'} · ` : ''}read by the shop on every page view</span>
-      <button type="button" class="btn btn--quiet btn--sm" data-action="code-reload"${st?.loading ? ' disabled' : ''}>${st?.loading ? 'Loading…' : 'Reload'}</button></p>
+      <button type="button" class="btn btn--quiet btn--sm${st?.loading ? ' is-busy' : ''}" data-action="code-reload"${st?.loading ? ' disabled' : ''}>${st?.loading ? 'Reloading…' : 'Reload'}</button></p>
     ${gh}
   </div>`;
   if (!st || (st.loading && !data)) return `${head}<div class="loader-row pad">${statusIcon('running')}<span>Reading the variant folder…</span></div>`;

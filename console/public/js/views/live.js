@@ -1,6 +1,6 @@
 // Live test: real visitors split across the approved arms. Results come from the shop's /api/results.
 import { esc } from '../dom.js';
-import { statusIcon, pct, num, variantName, ICONS, clock, chip } from '../ui.js';
+import { statusIcon, pct, num, variantName, ICONS, clock, chip, skeleton } from '../ui.js';
 import { viewHead } from './stages.js';
 import { xp, noiseFloor } from '../explain.js';
 
@@ -76,7 +76,7 @@ export function noiseNote(run, results) {
 }
 
 export function resultsNote(results, ended = false) {
-  if (!results) return `<p class="muted small">Loading live results…</p>`;
+  if (!results) return skeleton({ lines: 1, title: false });
   if (ended && results.reachable) return `<p class="muted small live-updated">The test has ended. These are the final numbers. Primary metric: add to cart.</p>`;
   if (!results.reachable) return `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>We can’t reach the shop at ${esc(results.url?.replace(/\/api.*$/, '') || '')} right now (${esc(results.error || 'no answer')}). The numbers update as soon as it answers.</span></div>`;
   return `<p class="muted small live-updated">${statusIcon('running', { size: 'xs', label: false })}Updates every few seconds. Last update ${esc(clock(results.updated_at || new Date().toISOString()))}. Primary metric: add to cart.</p>`;

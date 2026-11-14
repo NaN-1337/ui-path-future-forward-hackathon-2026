@@ -1,6 +1,7 @@
 // History: one shop's history book (history/<shop_id>.jsonl). A timeline of its runs and every idea it has tried,
 // with the outcome. Future runs read the same book, so they don't repeat what already failed.
 import { esc, attr } from '../dom.js';
+import { dropdown } from '../dropdown.js';
 import { statusIcon, chip, dateTime, pct, headline, ICONS, TYPE_NAMES, PAGE_NAMES, OUTCOME_COPY, DECISION_COPY, ORIGIN_COPY, labScore, labScoreHtml } from '../ui.js';
 import { xp } from '../explain.js';
 
@@ -74,10 +75,14 @@ export function renderHistory(S) {
   const id = S.route.shopId;
   const h = id ? S.history[id] : null;
   const shops = idx?.shops || [];
-  const chooser = `<label class="field field--inline"><span>Shop</span>
-      <select class="select" data-action="history-shop" aria-label="Choose a shop">${shops
-        .map((s) => `<option value="${esc(s.id)}"${attr('selected', s.id === id)}>${esc(s.name)}${s.has_history ? '' : ' (no history yet)'}</option>`)
-        .join('')}</select></label>`;
+  const chooser = `<div class="hist-shop"><span class="hist-shop__label" id="hist-shop-l">Shop</span>${dropdown({
+    id: 'hist-shop',
+    label: 'Choose a shop',
+    labelledby: 'hist-shop-l',
+    value: id || '',
+    attrs: 'data-action="history-shop"',
+    options: shops.map((s) => ({ value: s.id, label: s.name, hint: s.has_history ? '' : 'No history yet' })),
+  })}</div>`;
   const head = `<header class="page__head page__head--row">
       <div>${headline('History.').replace('</h1>', `${xp('history-book')}</h1>`)}<p class="lede">What every run on a shop suggested, tested and kept. Future runs read this book too, so they don’t repeat what already failed.</p></div>
       ${shops.length ? chooser : ''}

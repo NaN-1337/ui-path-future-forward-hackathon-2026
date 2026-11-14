@@ -27,59 +27,6 @@ const FLAG_COPY = {
   majority_no_difference: (r) => `Most shoppers (${r.picks?.neither ?? '?'} of ${r.persona_count}) saw no real difference`,
   small_effect: (r, v) => `Small difference: ${fmtPts(v.effect)} out of 10 (at least +${v.minEffect} needed to promote)`,
 };
-const LAB_CSS = `
-.view--lab .lab-kicker{margin:0 0 4px;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted)}
-.view--lab .aa--calib{background:var(--bg-subtle);border:1px dashed var(--neutral-3,var(--line));box-shadow:none}
-.view--lab .aa--calib.aa--warn{border-left:3px solid var(--warn-mark)}
-.view--lab .aa--calib .ptile--neither{background:var(--bright-white);box-shadow:inset 0 0 0 1.5px var(--neutral-3,var(--line));color:var(--ink-muted)}
-.view--lab .aa__grid .pgrid{grid-template-columns:repeat(10,minmax(0,22px));gap:4px}
-.view--lab .aa__grid .ptile{font-size:8.5px}
-.view--lab .lab-variants{margin-top:32px}
-.view--lab .lab-variants__head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
-.view--lab .lab-variants__head p{margin:0}
-.view--lab .lab-variants .tabs{margin-top:10px;border-bottom:2px solid var(--test)}
-.view--lab .lab-variants .tab{border-top:3px solid transparent}
-.view--lab .lab-variants .tab.is-active{box-shadow:none;border-top-color:var(--test);background:var(--bright-white)}
-.view--lab .tab__kicker{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--test-ink,var(--test))}
-.view--lab .tab__eff{font-weight:700;font-variant-numeric:tabular-nums}
-.view--lab .tab__warn{white-space:nowrap}
-.view--lab .lab-result__head{margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.view--lab .lab-result__head .h2{margin:0}
-.view--lab .lab-result__head p.muted{margin:4px 0 0}
-.view--lab .lab-verdict{grid-template-columns:minmax(210px,270px) minmax(0,1fr);gap:14px 28px;margin-top:20px}
-.view--lab .lab-verdict__words > p:first-of-type{font-size:inherit;font-weight:inherit}
-.view--lab .bignum small{font-size:20px;letter-spacing:0;color:var(--ink-muted);margin-left:2px}
-.view--lab .bignum__label{max-width:20ch}
-.view--lab .lab-ratings{margin:10px 0 0;font-size:13px;color:var(--ink-muted)}
-.view--lab .lab-ratings b{color:var(--ink)}
-.view--lab .lab-facts{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:13.5px}
-.view--lab .lab-conf{margin:0;font-size:15px}
-.view--lab .lab-facts b{font-variant-numeric:tabular-nums}
-.view--lab .lab-flags{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
-.view--lab .lab-flags li{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-left:3px solid var(--warn-mark);background:var(--warn-tint);color:var(--warn-ink);font-size:13px;font-weight:600}
-.view--lab .lab-flags .ic{flex:none;margin-top:1px}
-.view--lab .lab-decision{margin-top:14px}
-.view--lab .lab-decision__head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:700;font-size:14px}
-.view--lab .lab-reasons{margin:6px 0 0;padding-left:18px;font-size:13.5px;line-height:1.45}
-.view--lab .lab-reasons li+li{margin-top:3px}
-.view--lab .lab-seven{margin:14px 0 0;padding:7px 10px;border-left:3px solid var(--agent);background:var(--agent-tint);font-size:12.5px;font-weight:400}
-.view--lab .lab-meta{margin:8px 0 0}
-.view--lab .panel-card{margin-bottom:24px}
-.view--lab .panel-card__head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:12px}
-.view--lab .panel-card__head .h3{margin:0}
-.view--lab .panel-card__meta{margin:0;font-size:13px;color:var(--ink-muted)}
-.view--lab .segs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
-.view--lab .seg-item{padding:10px 12px;background:var(--bg-subtle)}
-.view--lab .seg-item__name{display:flex;justify-content:space-between;gap:8px;margin:0 0 4px;font-weight:700;font-size:13.5px}
-.view--lab .seg-item__n{font-variant-numeric:tabular-nums;color:var(--ink-muted);font-weight:600;white-space:nowrap}
-.view--lab .seg-item__desc{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.view--lab .panel-card__inputs{margin-top:10px;font-size:13px}
-.view--lab .panel-card__inputs ul{margin:6px 0 0;padding-left:18px;color:var(--ink-muted)}
-.view--lab .lab-meter{position:relative;height:8px;margin:8px 0 2px;background:linear-gradient(90deg,var(--fail-tint) 0 var(--d),var(--bg-subtle) var(--d) var(--p),var(--ok-tint) var(--p) 100%);box-shadow:inset 0 0 0 1px var(--line)}
-.view--lab .lab-meter i{position:absolute;top:-4px;width:3px;height:16px;margin-left:-1px;background:var(--ink)}
-.view--lab .lab-meter__ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-muted)}
-@media (max-width:760px){.view--lab .aa__grid .pgrid{grid-template-columns:repeat(10,minmax(0,1fr))}.view--lab .lab-verdict{grid-template-columns:minmax(0,1fr)}}
-`;
 
 export const votesPath = (r, vid, rev) => r?.votes_file || `lab/votes/${vid}-r${rev}.jsonl`;
 const initials = (name = '') =>
@@ -194,7 +141,9 @@ export function headlineFor(r) {
 
 function meter(c, t) {
   const pos = (x) => `${(Math.max(0, Math.min(1, x)) * 100).toFixed(1)}%`;
-  return `<div class="lab-meter" style="--d:${pos(t.drop)};--p:${pos(t.promote)}" role="img" aria-label="Confidence ${prob(c)} on a scale from 0 (shoppers prefer your shop) to 1 (shoppers prefer the new version); drop at ${t.drop}, promotion possible from ${t.promote}."><i style="left:${pos(c)}"></i></div>
+  const d = Math.max(0, Math.min(1, t.drop));
+  const pr = Math.max(d, Math.min(1, t.promote));
+  return `<div class="lab-meter" role="img" aria-label="Confidence ${prob(c)} on a scale from 0 (shoppers prefer your shop) to 1 (shoppers prefer the new version); drop at ${t.drop}, promotion possible from ${t.promote}."><span class="lab-meter__z lab-meter__z--drop" style="width:${pos(d)}"></span><span class="lab-meter__z" style="width:${pos(pr - d)}"></span><span class="lab-meter__z lab-meter__z--promote"></span><i style="left:${pos(c)}"></i></div>
     <div class="lab-meter__ticks"><span>0 · your shop</span><span>0.50</span><span>1 · new version</span></div>`;
 }
 
@@ -230,13 +179,13 @@ function votingState(n, text) {
 }
 
 const flagList = (r, v, keys = v.flags) =>
-  keys.length ? `<ul class="lab-flags" aria-label="Warnings">${keys.map((f) => `<li data-flag="${esc(f)}">${ICONS.bang}<span>${esc(FLAG_COPY[f]?.(r, v) || f.replace(/_/g, ' '))}</span></li>`).join('')}</ul>` : '';
+  keys.length ? `<ul class="lab-flags" aria-label="Warnings">${keys.map((f) => `<li class="note note--warn" data-flag="${esc(f)}">${ICONS.bang}<span>${esc(FLAG_COPY[f]?.(r, v) || f.replace(/_/g, ' '))}</span></li>`).join('')}</ul>` : '';
 
 /** "Who judged this run": the run's shopper panel (lab/personas/pool.json), its groups and what it was built from. */
 function panelCard(run, S) {
   const p = S.personas?.[run.run_id];
-  const head = (meta) => `<div class="panel-card__head"><h3 class="h3">Who judged this run${xp('shopper-panel')}</h3>${meta ? `<p class="panel-card__meta">${meta}</p>` : ''}</div>`;
-  if (!p || (p.loading && !p.segments?.length)) return `<div class="card panel-card" data-key="lab-panel">${head('')}<div class="loader-row">${statusIcon('running', { size: 'sm' })}<span>Reading the shopper panel…</span></div></div>`;
+  const head = (meta) => `<div class="lab-panel__head"><h3 class="h3">Who judged this run${xp('shopper-panel')}</h3>${meta ? `<p class="lab-panel__meta">${meta}</p>` : ''}</div>`;
+  if (!p || (p.loading && !p.segments?.length)) return `<div class="card lab-panel" data-key="lab-panel">${head('')}<div class="loader-row">${statusIcon('running', { size: 'sm' })}<span>Reading the shopper panel…</span></div></div>`;
   const segs = p.segments || [];
   const fallback = p.source !== 'run';
   const made = fallback
@@ -245,12 +194,12 @@ function panelCard(run, S) {
       ? `reused${p.reused_from?.generated_at ? ` from ${esc(dateTime(p.reused_from.generated_at))}` : ''}: same inputs, no new calls`
       : `generated${p.model ? ` by ${esc(modelName(p.model))}` : ''}${p.cost_usd ? ` for ${esc(money(p.cost_usd))}` : ''}`;
   const meta = `${p.count || p.personas?.length || 0} shoppers${p.shop_name || p.shop_id ? ` for <b>${esc(p.shop_name || p.shop_id)}</b>` : ''} in ${segs.length} ${segs.length === 1 ? 'group' : 'groups'} · ${made}`;
-  return `<div class="card panel-card" data-key="lab-panel" data-panel-source="${esc(p.source || '')}" data-xp-host>
+  return `<div class="card lab-panel" data-key="lab-panel" data-panel-source="${esc(p.source || '')}" data-xp-host>
     ${head(meta)}
-    ${segs.length ? `<ul class="segs" aria-label="Shopper groups">${segs
-      .map((g) => `<li class="seg-item" data-segment="${esc(g.id)}"><p class="seg-item__name"><span>${esc(g.label)}</span>${g.personas ? `<span class="seg-item__n">${g.personas} ${g.personas === 1 ? 'shopper' : 'shoppers'}</span>` : ''}</p>${g.description && g.description !== g.label ? `<p class="seg-item__desc" title="${esc(g.description)}">${esc(g.description)}</p>` : ''}</li>`)
+    ${segs.length ? `<ul class="lab-segs" aria-label="Shopper groups">${segs
+      .map((g) => `<li class="lab-seg" data-segment="${esc(g.id)}"><p class="lab-seg__name"><span>${esc(g.label)}</span>${g.personas ? `<span class="lab-seg__n">${g.personas} ${g.personas === 1 ? 'shopper' : 'shoppers'}</span>` : ''}</p>${g.description && g.description !== g.label ? `<p class="lab-seg__desc" title="${esc(g.description)}">${esc(g.description)}</p>` : ''}</li>`)
       .join('')}</ul>` : '<p class="muted small">No shopper groups recorded.</p>'}
-    ${p.inputs?.length ? `<details class="panel-card__inputs"><summary>Built from ${p.inputs.length} ${p.inputs.length === 1 ? 'input' : 'inputs'}</summary><ul>${p.inputs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${p.inputs?.length ? `<details class="lab-panel__inputs"><summary>Built from ${p.inputs.length} ${p.inputs.length === 1 ? 'input' : 'inputs'}</summary><ul>${p.inputs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
   </div>`;
 }
 
@@ -320,7 +269,7 @@ function verdictBlock(r, v, { shown, earlier }) {
         <div class="lab-decision__head">${dc ? chip(dc.label, dc.tone) : ''}<span>Lab decision</span></div>
         <ul class="lab-reasons">${why.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       </div>
-      <div class="lab-seven">Synthetic shoppers predict the direction of real tests about 7 times in 10; the live test decides.</div>
+      <div class="callout callout--agent lab-seven">Synthetic shoppers predict the direction of real tests about 7 times in 10; the live test decides.</div>
       <div class="muted small lab-meta">${r.persona_count} valid votes${fams > 1 ? ` from ${fams} AI model families` : ` from one AI model (${esc(modelName(r.model))})`}${r.cost_usd != null ? ` · cost ${money(r.cost_usd)}` : ''}.</div>
     </div>
   </div>`;
@@ -330,13 +279,12 @@ export function renderLab(run, S) {
   const ui = S.ui;
   const ph = Object.values(run.phases).filter((p) => p.phase !== 'blocked');
   const n = run.brief.options?.persona_count || 20;
-  const style = `<style data-key="lab-css">${LAB_CSS}</style>`;
   const head = viewHead(
     'Lab',
     `${n} synthetic shoppers, each with their own budget, needs and habits, compare a screenshot of your current shop with each variant and say where they would rather buy.`,
   );
   const variantsHead = (count) => `<div class="lab-variants__head"><p class="lab-kicker">Variant results</p><h3 class="h3">${count} ${count === 1 ? 'variant' : 'variants'} tested against your current shop</h3><p class="muted small">Pick a variant tab to see its own shoppers, score and decision.</p></div>`;
-  if (!ph.length) return `<section class="view view--lab">${style}${head}${panelCard(run, S)}${aaCard(run, S)}<div class="lab-variants">${variantsHead(0)}<div class="card empty-card"><p class="muted">Variants show up here once they are built.</p></div></div></section>`;
+  if (!ph.length) return `<section class="view view--lab">${head}${panelCard(run, S)}${aaCard(run, S)}<div class="lab-variants">${variantsHead(0)}<div class="card empty-card"><p class="muted">Variants show up here once they are built.</p></div></div></section>`;
 
   const sel = ui.labVariant && run.phases[ui.labVariant] ? ui.labVariant : (ph.find((p) => p.phase === 'voting') || ph.find((p) => run.lab.results[p.variant_id]) || ph[0]).variant_id;
   const p = run.phases[sel];
@@ -409,7 +357,6 @@ export function renderLab(run, S) {
   }
 
   return `<section class="view view--lab">
-    ${style}
     ${head}
     ${panelCard(run, S)}
     ${aaCard(run, S)}

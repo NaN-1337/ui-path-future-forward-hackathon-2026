@@ -3,6 +3,7 @@ import { esc, attr } from '../dom.js';
 import { GATE_COPY, statusIcon, chip, host, DECISION_COPY, ICONS, headline, labScoreHtml } from '../ui.js';
 import { patternRow, siteKindChip, evidenceList, abroadChip, leftOutList, slotKeys, slotLabel, scoreLine, preselectedIds } from './stages.js';
 import { xp } from '../explain.js';
+import { HELP } from './run.js';
 import { armCards, resultsNote, liveArms, noiseNote } from './live.js';
 import { evenSplit, isValidSplit, splitSentence } from '../split.js';
 
@@ -167,7 +168,7 @@ export function renderPanel(run, S) {
         ${headline(`${copy.title}.`, 'h2', 'h1').replace('<h2 class="h1"', '<h2 class="h1" id="panel-title"')}
       </div>
       <span class="panel__tools">
-        <button type="button" class="xp-toggle xp-toggle--panel${S.ui.explain ? ' is-on' : ''}" data-action="toggle-explain" aria-pressed="${S.ui.explain}" title="Explain each part of this decision (press ?)"><span>Explain</span><kbd>?</kbd></button>
+        <button type="button" class="xp-toggle xp-toggle--panel${S.ui.explain ? ' is-on' : ''}" data-action="toggle-explain" aria-pressed="${S.ui.explain}" title="Explain each part of this decision (press ?)" aria-label="Explain">${HELP}<span>Explain</span><kbd>?</kbd></button>
         <button type="button" class="icon-btn" data-action="close-panel" aria-label="Close">${ICONS.close}</button>
       </span>
     </header>

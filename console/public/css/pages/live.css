@@ -1,0 +1,244 @@
+/* pages/live.css | owner: page: Live test (js/views/live.js.)
+   Classes owned here: .live-top, .live-summary, .live-updated, .qr-card, .arms, .arm, .ci, .tag, .noise, .panel, .ev.
+   Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
+/* ---------- live ---------- */
+.live-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.live-top > .card + .card {
+  margin-top: 0;
+}
+.live-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.live-summary__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.live-summary__total {
+  font-size: var(--text-lg);
+}
+.live-summary__total b {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  letter-spacing: -0.04em;
+}
+.live-summary__cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.live-summary__cta p {
+  margin: 0;
+  font-weight: 700;
+}
+.live-updated {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.live-updated .si--running i {
+  background: var(--test);
+}
+.qr-card {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.qr-card img {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  image-rendering: pixelated;
+}
+.qr-card p {
+  margin: 0 0 6px;
+}
+.qr-card .link {
+  display: flex;
+  width: max-content;
+  margin-top: 4px;
+}
+.arms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+.arm {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--test);
+  background: var(--bright-white);
+}
+.arm--control {
+  border-top-color: var(--slate-2);
+}
+.arm.is-paused {
+  border-color: var(--fail);
+  border-top-color: var(--fail);
+  background: var(--fail-tint);
+}
+.arm--pick {
+  cursor: pointer;
+  padding-left: 46px;
+}
+.arm--pick .pick-mark {
+  position: absolute;
+  left: 16px;
+  top: 20px;
+}
+.arm--pick.is-checked {
+  border-color: var(--deep-blue);
+  box-shadow: inset 0 0 0 1px var(--deep-blue);
+}
+.arm--pick.is-checked .pick-mark {
+  background-color: var(--deep-blue);
+  box-shadow: inset 0 0 0 4px var(--bright-white);
+  background-image: none;
+}
+.arm__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.arm__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 700;
+  font-size: var(--text-md);
+  line-height: 1.3;
+}
+.arm__swatch {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--test);
+}
+.arm__swatch--control {
+  background: var(--slate-2);
+}
+.arm__rate {
+  display: flex;
+  flex-direction: column;
+}
+.ci__track {
+  position: relative;
+  height: 12px;
+  background: var(--line-soft);
+}
+.ci__band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--test-tint-2);
+}
+.arm--control .ci__band {
+  background: var(--offset-grey);
+}
+.ci__dot {
+  position: absolute;
+  top: -2px;
+  width: 4px;
+  height: 16px;
+  margin-left: -2px;
+  background: var(--test);
+}
+.arm--control .ci__dot {
+  background: var(--deep-blue);
+}
+.ci__ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.arm__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+.arm__stats dt {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.arm__stats dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.arm .small {
+  margin: 0;
+}
+@media (max-width: 1180px) {
+  .lab-split,
+  .log-layout,
+  .live-top,
+  .onboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* ---------- live cards: plain-words numbers ---------- */
+.arm__head {
+  flex-wrap: wrap;
+}
+.arm__rate .bignum__sub {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.arm__range {
+  margin: -4px 0 0;
+  font-size: var(--text-sm);
+}
+.arm__range b {
+  font-variant-numeric: tabular-nums;
+}
+.arm__vs {
+  grid-column: 1 / -1;
+}
+.tag--early {
+  border-color: var(--warn-mark);
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+}
+.arms__key {
+  margin: 12px 0 0;
+  max-width: 100ch;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.arms__key b {
+  color: var(--ink);
+}
+.noise {
+  margin: 12px 0 0;
+}
+.panel .noise {
+  margin-bottom: 16px;
+}
+.ev__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+}

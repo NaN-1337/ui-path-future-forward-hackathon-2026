@@ -2,6 +2,7 @@
 import { esc, attr } from '../dom.js';
 import { STEP_NAMES, GATE_COPY, clock, chip, statusIcon, variantName, modelName, money, ICONS, fileUrl, num, labScore, flagChips } from '../ui.js';
 import { xp } from '../explain.js';
+import { dropdown } from '../dropdown.js';
 
 const DECISION_NAMES = {
   exa_search: 'Searched',
@@ -233,8 +234,9 @@ export function renderLogView(run, ui) {
       (!f.variant || e.variant_id === f.variant) &&
       (!f.kind || (f.kind === 'people' ? ['people', 'waiting', 'handoff'].includes(e.kind) : e.kind === f.kind)),
   );
+  const LABELS = { step: 'Filter by step', variant: 'Filter by variant', kind: 'Filter by kind of event' };
   const select = (name, value, opts) =>
-    `<select class="select" data-filter="${name}" aria-label="${name}">${opts.map(([v, t]) => `<option value="${esc(v)}"${attr('selected', v === value)}>${esc(t)}</option>`).join('')}</select>`;
+    dropdown({ id: `log-${name}`, label: LABELS[name], value, size: 'sm', attrs: `data-filter="${name}"`, options: opts.map(([v, t]) => ({ value: v, label: t })) });
   return `<section class="view">
     <header class="view__head">
       <div>

@@ -25,21 +25,21 @@ function diagram(run) {
   for (const s of STEPS) {
     const st = state(s.key);
     cols.push('minmax(0, 1fr)');
-    cells.push(`<div class="loop__node loop__node--${s.kind}${st ? ` is-${st.state}` : ''}" role="listitem" style="grid-column:${col};grid-row:2" data-step="${s.key}">
+    cells.push(`<div class="loop__node loop__node--${s.kind}${st ? ` is-${st.state}` : ''}" role="listitem" style="--c:${col};--r:2" data-step="${s.key}">
       <span class="loop__name">${st ? statusIcon(st.state, { size: 'xs' }) : ''}${esc(s.label)}</span>
       <span class="loop__tool">${esc(s.tool)}</span>
       ${st?.count ? `<span class="loop__count">${esc(s.key === 'winner' && run.approvals?.winner?.approved ? variantName(run, run.approvals.winner.items[0]) : st.count)}</span>` : ''}
       ${s.loop ? `<span class="loop__inline">${LOOP_SVG}${esc(s.loop)}</span>` : ''}
       ${s.key === 'lab' ? `<span class="loop__inline">${LOOP_SVG}Shoppers split? Revise</span>` : ''}
     </div>`);
-    if (s.key === 'build') cells.push(`<div class="loop__retry" aria-hidden="true" style="grid-column:${col};grid-row:1"><span class="loop__loop-label">${esc(s.loop)}</span><i class="loop__arc"></i></div>`);
-    if (s.key === 'build') cells.push(`<div class="loop__revise" aria-hidden="true" style="grid-column:${col} / span 2;grid-row:3"><i class="loop__arc"></i><span class="loop__loop-label">Shoppers split? Revise with their objections</span></div>`);
+    if (s.key === 'build') cells.push(`<div class="loop__retry" aria-hidden="true" style="--c:${col};--r:1"><span class="loop__loop-label">${esc(s.loop)}</span><i class="loop__arc"></i></div>`);
+    if (s.key === 'build') cells.push(`<div class="loop__revise" aria-hidden="true" style="--c:${col} / span 2;--r:3"><i class="loop__arc"></i><span class="loop__loop-label">Shoppers split? Revise with their objections</span></div>`);
     col++;
     if (s.gate) {
       const a = run?.approvals?.[['competitors', 'patterns', 'golive', 'winner'][s.gate.n - 1]];
       const waiting = run?.pendingGate === ['competitors', 'patterns', 'golive', 'winner'][s.gate.n - 1];
       cols.push('44px');
-      cells.push(`<div class="loop__gate${a?.approved ? ' is-done' : waiting ? ' is-waiting' : ''}" role="listitem" style="grid-column:${col};grid-row:2">
+      cells.push(`<div class="loop__gate${a?.approved ? ' is-done' : waiting ? ' is-waiting' : ''}" role="listitem" style="--c:${col};--r:2">
         <span class="loop__gate-mark" title="Your approval ${s.gate.n} of 4">${ICONS.person}</span>
         <span class="loop__gate-label"><b>${s.gate.n}</b> ${esc(s.gate.label)}</span>
       </div>`);

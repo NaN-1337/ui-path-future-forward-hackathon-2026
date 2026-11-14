@@ -1304,7 +1304,7 @@ test('views: pattern cards carry the score sum and "Pre-selected", competitor ca
   const line = scoreLine(run, site).replace(/<[^>]+>/g, '');
   assert.match(line, /Sells most of your range · same price level · specialist shop · large · found by 2 searches \(best #1\) · \.ro domain/);
   assert.match(line, /0\.60·0\.85 relevance\+0\.25·0\.7 search\+0\.15·1 local domain=0\.86/);
-  assert.match(scoreLine(run, site, { tag: 'span' }), /^<span class="score-line/);
+  assert.match(scoreLine(run, site, { tag: 'span' }), /^<span class="stg-score/);
   // Older runs: score_parts from the candidates_ready log entry.
   const oldRun = { ...run, log: [{ decision: 'candidates_ready', data: { score_parts: { 'o.ro': { relevance: 0.6, search_hits: 0.67, tld_match: 1 } } } }] };
   assert.match(scoreLine(oldRun, { url: 'https://o.ro', score: 0.68 }).replace(/<[^>]+>/g, ''), /0\.60·0\.6 relevance\+0\.25·0\.67 searches\+0\.15·1 local domain=0\.68/);

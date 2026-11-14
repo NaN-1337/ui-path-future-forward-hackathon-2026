@@ -1,0 +1,100 @@
+/* components/surfaces.css | owner: design system. Cards, blocks, notes, callouts, empty cards, loader rows, two-column grid.
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+/* ---------- surfaces ---------- */
+.card {
+  background: var(--bright-white);
+  border: 1px solid var(--line);
+  padding: 20px;
+  min-width: 0;
+}
+.card + .card {
+  margin-top: 16px;
+}
+.card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.card__head--wrap {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.card__head p {
+  margin: 2px 0 0;
+}
+.table-card {
+  padding: 0;
+  overflow-x: auto;
+}
+.empty-card {
+  padding: 32px 24px;
+}
+.empty-card p {
+  margin: 0 0 4px;
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.grid-2 > .card + .card {
+  margin-top: 0;
+}
+.cards {
+  display: grid;
+  gap: 16px;
+}
+.cards--3 {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.cards > .card + .card {
+  margin-top: 0;
+}
+.note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ok);
+  background: var(--bright-white);
+  font-size: 13.5px;
+}
+.note .si,
+.note .ic {
+  margin-top: 2px;
+}
+.note--warn {
+  border-left-color: var(--warn-mark);
+  background: var(--warn-tint);
+}
+.note--fail {
+  border-left-color: var(--fail);
+  background: var(--fail-tint);
+}
+.note--agent {
+  border-left-color: var(--agent);
+  background: var(--agent-tint);
+}
+.note--people {
+  border-left-color: var(--people);
+  background: var(--bg-subtle);
+}
+.callout {
+  margin: 8px 0;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.callout--agent {
+  background: var(--agent-tint);
+  border-left: 3px solid var(--agent);
+  color: var(--deep-blue);
+}
+.loader-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

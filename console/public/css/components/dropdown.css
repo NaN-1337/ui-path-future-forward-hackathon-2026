@@ -1,0 +1,168 @@
+/* components/dropdown.css | owner: design system. Dropdown (js/dropdown.js): the only select control. Rules: console/DESIGN.md. */
+/* ---------- Dropdown (js/dropdown.js) ----------
+   The only select control. Square, 1px field border, ink border when open or hovered, no shadow:
+   the list separates from the page with an ink border and sits on --z-dropdown. */
+.dd {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-weight: 400;
+  vertical-align: middle;
+}
+.dd__label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.dd__native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.dd__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 10px 0 12px;
+  border: var(--border-field);
+  border-radius: 0;
+  background: var(--bright-white);
+  font-size: var(--text-md);
+  text-align: left;
+  transition: border-color var(--dur-instant) var(--ease-out);
+}
+.dd--sm .dd__btn {
+  height: var(--control-sm);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.dd__btn:hover,
+.dd.is-open .dd__btn {
+  border-color: var(--ink);
+}
+.dd__value {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font-weight: 400;
+  font-size: var(--text-xs);
+}
+.dd__btn > .ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.dd.is-open .dd__btn > .ic {
+  transform: rotate(180deg);
+}
+.dd__pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--z-dropdown);
+  min-width: 100%;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 0;
+  border: var(--border-strong);
+  background: var(--bright-white);
+  animation: dd-in var(--dur-fast) var(--ease-out);
+}
+.dd--up .dd__pop {
+  top: auto;
+  bottom: calc(100% + 4px);
+  animation-name: dd-in-up;
+}
+.dd--end .dd__pop {
+  left: auto;
+  right: 0;
+}
+.dd__pop[hidden] {
+  display: none;
+}
+@keyframes dd-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes dd-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.dd__group + .dd__group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+.dd__group-label {
+  margin: 0;
+  padding: 6px 12px 2px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.dd__opt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 7px 36px 7px 12px;
+  cursor: pointer;
+  font-size: var(--text-md);
+}
+.dd__opt.is-active {
+  background: var(--neutral-1);
+}
+.dd__opt.is-selected {
+  font-weight: 600;
+}
+.dd__opt-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd__opt-hint {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.dd__tick {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: none;
+  line-height: 0;
+  transform: translateY(-50%);
+}
+.dd__opt.is-selected .dd__tick {
+  display: block;
+}
+.dd__tick .ic {
+  display: block;
+  width: 14px;
+  height: 14px;
+}

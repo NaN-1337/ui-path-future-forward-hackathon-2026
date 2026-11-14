@@ -1,0 +1,421 @@
+/* pages/how.css | owner: page: How it works (js/views/how.js.)
+   Classes owned here: .page, .how, .how-loop, .loop, .how-cols, .how-side, .howsteps, .howstep, .where, .gloss.
+   Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
+/* ---------- How it works ---------- */
+.page--how {
+  max-width: 1240px;
+}
+.how__run {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--text-md);
+}
+.how-loop {
+  container-type: inline-size;
+  padding: 20px 24px 22px;
+}
+.loop {
+  --g: 22px;
+}
+.loop__grid {
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: var(--g);
+  align-items: stretch;
+}
+/* grid places come from how.js as custom properties (--c, --r), so the narrow layout can reset them without overriding inline styles */
+.loop__grid > * {
+  grid-column: var(--c, auto);
+  grid-row: var(--r, auto);
+}
+.loop__node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 10px 10px 12px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--agentic-teal);
+  background: var(--bright-white);
+}
+.loop__node--test {
+  border-top-color: var(--test);
+}
+.loop__node--people {
+  border-top-color: var(--black);
+}
+.loop__node.is-waiting {
+  border-color: var(--robotic-orange);
+  border-top-color: var(--robotic-orange);
+  background: var(--attn-tint);
+}
+.loop__node + .loop__node::before,
+.loop__gate + .loop__node::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  width: 7px;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--deep-blue);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.loop__node + .loop__node::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(-1 * var(--g) - 1px);
+  width: calc(var(--g) - 8px);
+  height: 2px;
+  margin-top: -1px;
+  background: var(--deep-blue);
+}
+.loop__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  letter-spacing: -0.02em;
+}
+.loop__tool {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+.loop__count {
+  margin-top: auto;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.loop__inline {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--dark-blue);
+}
+.loop__inline .ic {
+  width: 13px;
+  height: 13px;
+}
+.loop__gate {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.loop__gate::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(-1 * var(--g) - 1px);
+  right: calc(-1 * var(--g) + 8px);
+  height: 2px;
+  margin-top: -1px;
+  background: var(--deep-blue);
+}
+.loop__gate-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--black);
+  color: var(--bright-white);
+}
+.loop__gate.is-waiting .loop__gate-mark {
+  background: var(--robotic-orange);
+}
+.loop__gate-mark .ic {
+  width: 16px;
+  height: 16px;
+}
+.loop__gate-label {
+  position: absolute;
+  top: calc(50% + 22px);
+  left: 50%;
+  width: 92px;
+  margin-left: -46px;
+  text-align: center;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+.loop__retry,
+.loop__revise {
+  position: relative;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+.loop__arc {
+  position: relative;
+  display: block;
+  border: 2px solid var(--agentic-teal);
+}
+.loop__retry .loop__arc {
+  height: 16px;
+  margin: 0 28%;
+  border-bottom: 0;
+}
+.loop__retry .loop__arc::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  bottom: -8px;
+  width: 10px;
+  height: 8px;
+  background: var(--agentic-teal);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.loop__revise .loop__arc {
+  height: 20px;
+  margin: 0 calc((100% - var(--g)) / 4);
+  border-top: 0;
+}
+.loop__revise .loop__arc::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -8px;
+  width: 10px;
+  height: 8px;
+  background: var(--agentic-teal);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.loop__loop-label {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--dark-blue);
+}
+.loop__retry .loop__loop-label {
+  margin-bottom: 4px;
+}
+.loop__revise .loop__loop-label {
+  margin: 6px calc((100% - var(--g)) / 4) 0;
+}
+.loop__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 44px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.loop__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.loop__key {
+  width: 10px;
+  height: 10px;
+}
+.loop__key--agent {
+  background: var(--agentic-teal);
+}
+.loop__key--test {
+  background: var(--test);
+}
+.loop__key--people {
+  background: var(--black);
+}
+@container (max-width: 980px) {
+  .loop__grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .loop__grid > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .loop__retry,
+  .loop__revise,
+  .loop__node::before,
+  .loop__node::after,
+  .loop__gate::before {
+    display: none;
+  }
+  .loop__node {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(120px, 0.6fr) minmax(0, 1fr);
+    gap: 2px 16px;
+    align-items: baseline;
+  }
+  .loop__count {
+    margin: 0;
+  }
+  .loop__inline {
+    display: flex;
+    grid-column: 1 / -1;
+  }
+  .loop__gate {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+    padding-left: 10px;
+  }
+  .loop__gate-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .loop__gate-label {
+    position: static;
+    width: auto;
+    margin: 0;
+    text-align: left;
+    font-size: var(--text-sm);
+  }
+  .loop__legend {
+    margin-top: 16px;
+  }
+}
+.how-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.how-side > .card + .card {
+  margin-top: 16px;
+}
+.howsteps {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.howstep {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.howstep p {
+  margin: 4px 0 0;
+  max-width: 72ch;
+}
+.howstep__mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border-top: 4px solid var(--agentic-teal);
+  background: var(--bright-blue);
+}
+.howstep__mark--test {
+  border-top-color: var(--test);
+  background: var(--test-tint);
+}
+.howstep__mark--people {
+  border-top-color: var(--black);
+  background: var(--bg-subtle);
+}
+.howstep--gate {
+  padding: 12px 0;
+}
+.howstep--gate .howstep__mark {
+  border: 0;
+  background: var(--black);
+  color: var(--bright-white);
+}
+.howstep__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.howstep--gate .howstep__name {
+  font-size: var(--text-md);
+  letter-spacing: 0;
+  word-spacing: 0.08em;
+}
+.how-loop .card__head {
+  flex-wrap: wrap;
+}
+.howstep p.howstep__name {
+  margin: 0;
+}
+.howstep__name .tag {
+  font-family: var(--font-body);
+  letter-spacing: 0;
+}
+.howstep p.howstep__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+.howstep p.howstep__nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.howstep__k {
+  font-weight: 700;
+  color: var(--dark-blue);
+}
+.howstep p.howstep__files {
+  margin-top: var(--space-2);
+  line-height: 2;
+}
+.howstep__now {
+  color: var(--offset-orange);
+}
+.where {
+  display: grid;
+  gap: 16px;
+}
+.where__col + .where__col {
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.where__col .h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.where__col p {
+  margin: 6px 0 0;
+}
+.where__col .link {
+  margin-top: 8px;
+}
+.gloss {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.gloss dt {
+  font-weight: 700;
+}
+.gloss dd {
+  margin: 2px 0 0;
+  font-size: var(--text-md);
+}
+@media (max-width: 1180px) {
+  .how-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

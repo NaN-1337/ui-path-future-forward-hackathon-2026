@@ -320,7 +320,7 @@ async function main() {
     await page.fill('#run_id', runId);
 
     // 1b. More options: competitors to propose, shops from other countries, pages to capture (+ how many), live estimate
-    await page.click('details.more-options > summary');
+    await page.click('details.ov-more > summary');
     await page.waitForSelector('#max_competitors');
     assert.equal(await page.inputValue('#max_competitors'), '5', 'competitors to propose defaults to 5');
     assert.equal(await page.isChecked('#competitors_abroad'), true, 'shops from other countries: on by default');
@@ -328,7 +328,7 @@ async function main() {
     await page.click('[data-action="competitors-step"][data-dir="1"]');
     await page.waitForFunction(() => document.getElementById('max_competitors')?.value === '6');
     await page.fill('#max_competitors', '7');
-    await page.click('.opt-switch');
+    await page.click('.ov-opt-switch');
     await page.waitForFunction(() => document.getElementById('competitors_abroad')?.checked === false);
     await page.click('label.seg__opt:has(input[data-capture-page="cart"])');
     await page.click('label.seg__opt:has(input[name="capture_product"][value="2"])');
@@ -336,8 +336,8 @@ async function main() {
     const capEst = await page.locator('#capture-est').innerText();
     assert.match(capEst, /more than the default/, 'more pages -> more vision cost, said in the estimate');
     assert.match(await page.locator('[data-options-summary]').innerText(), /7 competitors · this country only · 4 pages per shop/);
-    assert.equal(await page.isDisabled('fieldset.opt-count:has(input[name="capture_category"])'), false);
-    await scrollTo(page, '.more-options');
+    assert.equal(await page.isDisabled('fieldset.ov-opt-count:has(input[name="capture_category"])'), false);
+    await scrollTo(page, '.ov-more');
     await shot(page, '01c-new-run-more-options');
     // Explain mode covers the new options, even before a run exists
     await page.click('.xp-toggle');
@@ -393,13 +393,13 @@ async function main() {
     await page.fill('#appr-comment', 'All three look like us');
     await shot(page, '03-approval-competitors');
     // 2b. "Left out by the agent": stages, scores, why; add one back -> it joins the list, ticked, approvals untouched
-    const lo = page.locator('[data-panel="competitors"] details.left-out');
+    const lo = page.locator('[data-panel="competitors"] details.stg-left-out');
     assert.match(await lo.locator('summary').innerText(), /Left out by the agent \(4\)/);
     await lo.locator('summary').click();
     await page.waitForSelector('[data-panel="competitors"] [data-left-out-row="d.test"]');
     const loText = await lo.innerText();
     for (const t of ['Over the limit', 'Not a match', 'Filtered', '71% match', 'Same niche abroad (DE)', 'Add back']) assert.ok(loText.includes(t), `left-out list shows "${t}"`);
-    await scrollTo(page, '[data-panel="competitors"] details.left-out');
+    await scrollTo(page, '[data-panel="competitors"] details.stg-left-out');
     await page.click('[data-panel="competitors"] [data-action="add-back"][data-domain="d.test"]');
     await page.waitForSelector('[data-panel="competitors"] .pick-card[data-key="d-test"] input:checked', { timeout: 5000 });
     await page.waitForSelector('[data-panel="competitors"] [data-left-out-row="d.test"] .tag--people');
@@ -539,8 +539,8 @@ async function main() {
 
     // 4b. Lab: who judged this run (the run's own shopper panel), honest numbers, explain on the panel
     await page.goto(`${BASE_URL}/runs/${runId}/lab`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('.panel-card[data-panel-source="run"] .seg-item', { timeout: 10000 });
-    const panelText = await page.locator('.panel-card').innerText();
+    await page.waitForSelector('.lab-panel[data-panel-source="run"] .lab-seg', { timeout: 10000 });
+    const panelText = await page.locator('.lab-panel').innerText();
     assert.match(panelText, /12 shoppers for Poteca in 4 groups/);
     assert.ok(panelText.includes(oldPool.segments[0].split(/[(:,]/)[0].trim()), 'segment labels from pool.json');
     await page.click('.tab[data-variant="v-p1-banner"]');
@@ -559,7 +559,7 @@ async function main() {
     // Variants table: the honest score and its flag, never the old probability
     await page.goto(`${BASE_URL}/runs/${runId}/variants`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.variants-table tr[data-variant="v-p1-banner"] [data-labscore]');
-    assert.match(await page.locator('.variants-table tr[data-variant="v-p1-banner"] .lab-cell').innerText(), /\+0\.6\/10 · confidence medium \(0\.84\)/);
+    assert.match(await page.locator('.variants-table tr[data-variant="v-p1-banner"] .stg-lab-cell').innerText(), /\+0\.6\/10 · confidence medium \(0\.84\)/);
     assert.ok(!/\bP 0\.\d/.test(await page.locator('.variants-table').innerText()), 'no "P 0.xx" in the variants table');
 
     await page.click('.turn [data-gate="golive"]');
@@ -615,7 +615,7 @@ async function main() {
     await page.click('.pnode[data-key="live"] button');
     await page.waitForSelector('.arm .bignum');
     await page.waitForFunction(() => document.querySelectorAll('.arm.is-paused').length >= 1, null, { timeout: 8000 });
-    await page.waitForFunction(() => !document.querySelector('.view--live')?.innerText.includes('Loading live results'), null, { timeout: 8000 });
+    await page.waitForFunction(() => !document.querySelector('.view--live .skel'), null, { timeout: 8000 }); // the results skeleton is gone
     await shot(page, '07-live-test');
     await page.waitForSelector('.view--live .noise');
     const liveText = await page.locator('.view--live').innerText();
@@ -666,10 +666,10 @@ async function main() {
     await page.goto(`${BASE_URL}/runs/${runId}/competitors`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.site');
     assert.ok((await page.locator('.site .chip[data-abroad="DE"]').count()) === 1, 'abroad badge with its country');
-    await page.click('details.left-out > summary');
+    await page.click('details.stg-left-out > summary');
     await page.waitForSelector('[data-left-out-row="d.test"] .tag--people');
     assert.equal(await page.locator('[data-action="add-back"]').count(), 0, 'no Add back once the list is approved');
-    await scrollTo(page, 'details.left-out');
+    await scrollTo(page, 'details.stg-left-out');
     await shot(page, '03c-competitors-left-out');
     // Capture extras (the stub writes none; the run is finished, so nothing rewrites these): a popup saved before it was
     // closed, top-level `popup` (current format) on our shop's home and the older `structure.popup` on a competitor's.

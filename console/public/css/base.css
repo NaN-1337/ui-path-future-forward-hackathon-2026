@@ -1,0 +1,196 @@
+/* base.css | owner: design system. Reset, type (.h1–.h5, .lede, .link), utilities, focus, selection, scrollbars, reduced motion.
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bright-white);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+body.has-overlay {
+  overflow: hidden;
+}
+img {
+  max-width: 100%;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.muted {
+  color: var(--ink-muted);
+}
+.small {
+  font-size: 12.5px;
+}
+.pad {
+  padding: 20px;
+}
+.noscript {
+  padding: 40px;
+}
+.row-gap {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* ---------- type ---------- */
+.h1,
+.h2,
+.h3,
+.h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  color: var(--ink);
+}
+.h1 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.h2 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+}
+.h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.h4 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.h5 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.lede {
+  margin: 6px 0 0;
+  max-width: 72ch;
+  color: var(--ink-muted);
+  font-size: 15px;
+}
+.body-copy {
+  margin: 8px 0 0;
+  max-width: 75ch;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.link .ic {
+  width: 12px;
+  height: 12px;
+}
+.link--quiet {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.uip-stop {
+  color: var(--robotic-orange);
+}
+.ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+@media (max-width: 1380px) {
+  .h1 {
+    font-size: 27px;
+  }
+}
+@media (max-width: 760px) {
+  .h1 {
+    font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* =====================================================================================================
+   Explain mode, gallery, variant code, live clarity, How it works.
+   Teal = the agent (markers, explain cards, loops); purple = testing; black = you.
+   ===================================================================================================== */
+::selection {
+  background: var(--teal-1);
+  color: var(--deep-blue);
+}
+/* ---------- browser surfaces: scrollbars and numbers (DESIGN.md "Browser surfaces") ---------- */
+html {
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+* {
+  scrollbar-width: thin;
+}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--neutral-4);
+  }
+}
+.num,
+table {
+  font-variant-numeric: tabular-nums;
+}

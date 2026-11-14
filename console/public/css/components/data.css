@@ -1,0 +1,34 @@
+/* components/data.css | owner: design system. Grouping data: .stats label-over-value rows. Rules: console/DESIGN.md. */
+/* ---------- Data grouping (DESIGN.md "Grouping data") ----------
+   .stats: a row of label-over-value pairs (<dl class="stats"><div><dt>Label</dt><dd>Value</dd></div>…</dl>).
+   The one way to show several small facts side by side; values are tabular numbers. */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0;
+}
+.stats div {
+  display: flex;
+  flex-direction: column;
+}
+.stats dt {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.stats dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Lab score (ui.js labScoreHtml): "+0.8/10 · confidence high (0.92)", then amber flag chips (merged from lead) ---------- */
+.labscore {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.labscore--old {
+  font-weight: 400;
+  color: var(--ink-muted);
+}

@@ -1,0 +1,81 @@
+/* components/table.css | owner: design system. .table, .table-card cells, row links.
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+/* ---------- tables ---------- */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.table th,
+.table td {
+  padding: 12px 16px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line-soft);
+}
+.table thead th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table .actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.table .actions > * + * {
+  margin-left: 4px;
+}
+.row-link,
+.row-select {
+  cursor: pointer;
+}
+.row-link:hover,
+.row-select:hover {
+  background: var(--bg-subtle);
+}
+.row-select.is-selected {
+  background: var(--test-tint);
+  box-shadow: inset 3px 0 0 var(--test);
+}
+.cell-title {
+  font-weight: 700;
+  text-decoration: none;
+}
+a.cell-title:hover {
+  text-decoration: underline;
+}
+.stage-cell,
+.row-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.row-title {
+  align-items: flex-start;
+}
+.row-title .si {
+  margin-top: 3px;
+}
+@media (max-width: 760px) {
+  .table th,
+  .table td {
+    padding: 10px 12px;
+  }
+}
+
+/* Absolutely positioned bits (sr-only labels) stay inside the horizontally scrolling table card (merged from lead). */
+.table-card {
+  position: relative;
+}

@@ -1,0 +1,122 @@
+/* pages/history.css | owner: page: History (js/views/history.js.)
+   Classes owned here: .hist-shop, .hist-bar, .ideas-table, .tl, .hist-lab, .hist-score, .hist-gh.
+   Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
+/* ---------- History ---------- */
+.hist-shop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.hist-shop__label {
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+.hist-shop .dd {
+  width: 240px;
+}
+.hist-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+}
+.hist-bar .stats {
+  margin: 0;
+}
+.ideas-table td {
+  vertical-align: top;
+}
+.ideas-table td.small {
+  max-width: 42ch;
+}
+.tl {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 26px;
+  list-style: none;
+}
+.tl::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--line);
+}
+.tl__item {
+  position: relative;
+}
+.tl__mark {
+  position: absolute;
+  left: -25px;
+  top: 18px;
+  width: 12px;
+  height: 12px;
+  background: var(--slate-2);
+}
+.tl__mark--adopted {
+  background: var(--people);
+}
+.tl__mark--winner {
+  background: var(--ok);
+}
+.tl__mark--live {
+  background: var(--test);
+}
+.tl__mark--lab,
+.tl__mark--build {
+  background: var(--agent);
+}
+.tl__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.tl__rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.tl__rows > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+}
+.tl__rows dt {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.tl__rows dd {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.hist-lab {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+@media (max-width: 760px) {
+  .tl__rows > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* ---------- lab score and GitHub link in the ideas table ---------- */
+.hist-score {
+  flex-wrap: wrap;
+}
+.hist-gh {
+  display: inline-flex;
+  align-items: center;
+}

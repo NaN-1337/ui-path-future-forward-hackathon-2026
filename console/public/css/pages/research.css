@@ -1,0 +1,48 @@
+/* pages/research.css | owner: page: Research (js/views/research.js.)
+   Classes owned here: .research, .findings, .finding, .pattern.
+   Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
+/* ---------- Research view ---------- */
+.research__key {
+  margin: -6px 0 14px;
+}
+.findings {
+  display: grid;
+  gap: 12px;
+}
+.findings > .card + .card {
+  margin-top: 0;
+}
+.finding {
+  scroll-margin-top: 80px;
+}
+.finding__head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.finding__id {
+  flex: none;
+  padding: 0 6px;
+  background: var(--deep-blue);
+  color: var(--bright-white);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.finding__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+.finding__claim {
+  margin: 0 0 10px;
+  max-width: 72ch;
+}
+.finding .srcs {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.pattern {
+  scroll-margin-top: 80px;
+}

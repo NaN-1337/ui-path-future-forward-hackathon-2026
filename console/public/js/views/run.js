@@ -1,7 +1,8 @@
 import { FEATURES } from '../features.js';
 // App chrome (sidebar, top bar) and the run page: header, pipeline, "your turn" banner, the selected stage view, activity rail.
 import { esc, attr } from '../dom.js';
-import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, ICONS, num, pixels, variantName, chip } from '../ui.js';
+import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, RUN_STATUS, ICONS, num, pixels, variantName, chip } from '../ui.js';
+import { dropdown } from '../dropdown.js';
 import { renderCompetitors, renderCapture, renderPatterns, renderVariants } from './stages.js';
 import { renderLab } from './lab.js';
 import { renderLive } from './live.js';
@@ -9,7 +10,8 @@ import { renderRail, renderLogView } from './feed.js';
 import { renderResearch } from './research.js';
 import { xp } from '../explain.js';
 
-const HELP = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><rect x="7.25" y="10.8" width="1.5" height="1.5" fill="currentColor"/></svg>`;
+/** The Explain icon (also on the approval panel's own Explain toggle). */
+export const HELP = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><rect x="7.25" y="10.8" width="1.5" height="1.5" fill="currentColor"/></svg>`;
 
 export const RUN_VIEWS = [
   ['competitors', 'Competitors', 'discover'],
@@ -73,6 +75,26 @@ export function renderSidebar(S) {
   </div></aside>`;
 }
 
+/** Run switcher options: grouped by shop, newest first inside a shop; the hint says what the run needs. */
+function runOptions(runs) {
+  if (!runs.length) return [{ value: '', label: 'No runs yet' }];
+  const byShop = new Map();
+  for (const r of runs) {
+    const h = host(r.brief.shop_url);
+    if (!byShop.has(h)) byShop.set(h, []);
+    byShop.get(h).push(r);
+  }
+  const when = (r) => r.brief.created_at || '';
+  const opts = [{ value: '', label: 'Choose a run' }];
+  for (const [h, list] of byShop) {
+    for (const r of list.sort((a, b) => when(b).localeCompare(when(a)))) {
+      const status = r.pendingGate && r.status !== 'error' ? `Needs you: ${GATE_COPY[r.pendingGate].short}` : RUN_STATUS[r.status]?.[1] || r.status;
+      opts.push({ value: r.run_id, label: r.run_id, hint: [status, dateTime(when(r))].filter(Boolean).join(' · '), group: h, button: r.run_id });
+    }
+  }
+  return opts;
+}
+
 export function renderTopbar(S) {
   const runs = S.runs || [];
   const cur = S.route.name === 'run' || S.route.name === 'how' ? S.route.runId || '' : '';
@@ -80,14 +102,10 @@ export function renderTopbar(S) {
   const first = actions[0];
   return `<header class="topbar">
     <button type="button" class="icon-btn topbar__menu" data-action="toggle-nav" aria-label="Menu">${ICONS.menu}</button>
-    <label class="switcher">
-      <span class="switcher__label">Run</span>
-      <select data-action="switch-run" aria-label="Switch run">
-        <option value=""${attr('selected', !cur)}>${runs.length ? 'Choose a run' : 'No runs yet'}</option>
-        ${runs.map((r) => `<option value="${esc(r.run_id)}"${attr('selected', r.run_id === cur)}>${esc(host(r.brief.shop_url))}  (${esc(r.run_id)})</option>`).join('')}
-      </select>
-      ${ICONS.down}
-    </label>
+    <div class="switcher">
+      <span class="switcher__label" id="run-switch-l">Run</span>
+      ${dropdown({ id: 'run-switch', label: 'Switch run', labelledby: 'run-switch-l', value: cur, size: 'sm', attrs: 'data-action="switch-run"', options: runOptions(runs) })}
+    </div>
     <div class="topbar__right">
       <button type="button" class="xp-toggle${S.ui.explain ? ' is-on' : ''}" data-action="toggle-explain" aria-pressed="${S.ui.explain}" title="Explain what each part of the screen is (press ?)">${HELP}<span>Explain</span><kbd>?</kbd></button>
       ${
@@ -192,7 +210,7 @@ function runHeader(run, view, ui) {
       ${
         ['done', 'stopped'].includes(run.status)
           ? ''
-          : `<span class="follow-wrap"><label class="switch follow-switch" title="Move this page to each new step the agent starts">
+          : `<span class="run-follow"><label class="switch run-follow__switch" title="Move this page to each new step the agent starts">
               <input type="checkbox" id="follow-agent" data-action="toggle-agent-follow"${ui.follow ? ' checked' : ''}>
               <span class="switch__track" aria-hidden="true"></span><span>Follow the agent</span>
             </label>${xp('follow')}</span>`

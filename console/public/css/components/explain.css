@@ -1,0 +1,228 @@
+/* components/explain.css | owner: design system. Explain mode: markers (.xp), cards (.xp-card), bar (.xp-bar).
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+/* ---------- explain markers ---------- */
+body.is-explaining {
+  counter-reset: xp;
+}
+.xp {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 0 0 8px;
+  padding: 0;
+  border: 0;
+  vertical-align: 2px;
+  background: var(--agentic-teal);
+  color: var(--deep-blue);
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.xp[data-xp]::before {
+  counter-increment: xp;
+  content: counter(xp);
+}
+.xp--static::before {
+  content: '?';
+}
+.xp:hover,
+.xp[aria-expanded='true'] {
+  background: var(--deep-blue);
+  color: var(--bright-white);
+}
+.xp:focus-visible {
+  outline: 2px solid var(--deep-blue);
+  outline-offset: 2px;
+}
+.xp--corner {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: calc(-1 * var(--gutter) + 5px);
+  margin: 0;
+}
+:has(> .xp--corner) {
+  position: relative;
+}
+/* the banner clips its own content; let its marker show (the pipeline keeps its phone-width scroller) */
+.turn:has(> .xp--corner) {
+  overflow: visible;
+}
+:has(> .xp--corner[aria-expanded='true']) {
+  outline: 2px solid var(--agentic-teal);
+  outline-offset: 4px;
+}
+.xp-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px var(--gutter);
+  background: var(--bright-blue);
+  border-bottom: 1px solid var(--teal-1);
+  font-size: 13.5px;
+  color: var(--deep-blue);
+}
+.xp-bar p {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.xp-bar .xp {
+  margin: 0;
+  cursor: default;
+}
+/* ---------- explain card ---------- */
+.xp-card {
+  position: fixed;
+  z-index: var(--z-explain);
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100vh - var(--topbar-h) - 32px);
+  overflow: auto;
+  padding: 14px 18px 12px;
+  background: var(--bright-white);
+  border: 1px solid var(--deep-blue);
+  border-top: 4px solid var(--agentic-teal);
+  font-size: 13.5px;
+  line-height: 1.5;
+  animation: xp-in 0.16s var(--ease);
+}
+@keyframes xp-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.xp-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.xp-card__n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: var(--agentic-teal);
+  color: var(--deep-blue);
+  font-weight: 800;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.xp-card__title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.xp-card__what {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.xp-card__sec {
+  margin-top: 14px;
+}
+.xp-card__k {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.xp-card__how {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.xp-card__how li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.xp-card__how .tag {
+  flex: none;
+}
+.xp-card__read {
+  margin: 0;
+  padding-left: 16px;
+}
+.xp-card__read li + li {
+  margin-top: 4px;
+}
+.xp-card__read li::marker {
+  color: var(--agentic-teal);
+}
+.xp-card__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+.xp-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  background: var(--bg-subtle);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.xp-file:hover {
+  border-color: var(--deep-blue);
+  background: var(--bright-white);
+}
+.xp-file .ic {
+  width: 13px;
+  height: 13px;
+}
+.xp-where {
+  flex-basis: 100%;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.xp-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.xp-card__steps {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .xp-bar {
+    flex-wrap: wrap;
+  }
+  .xp-card {
+    left: 12px !important;
+  }
+}
+
+/* ---------- Explain inside approval panels and the image viewer: their markers count from 1 (merged from lead) ---------- */
+body.is-explaining .panel,
+body.is-explaining .lightbox {
+  counter-reset: xp;
+}
+.lb__caption .xp {
+  vertical-align: 1px;
+}

@@ -1,0 +1,274 @@
+/* pages/run.css | owner: page: Run (Run header, stats placement, pipeline, "your turn" banner, view wrapper. js/views/run.js.)
+   Classes owned here: .runtop, .runhead, .stats-wrap, .pipeline, .pnode, .turn, .now, .rail-toggle, .view, .run-follow (follow-the-agent switch).
+   Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
+/* ---------- run page ---------- */
+.runtop {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.runhead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title actions' 'stats actions';
+  gap: 10px 16px;
+  align-items: start;
+}
+.runhead__title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.runhead__actions {
+  grid-area: actions;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.stats-wrap {
+  grid-area: stats;
+  position: relative;
+}
+.stats-wrap > .stats {
+  grid-area: stats;
+}
+.pipeline ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line);
+}
+.pnode {
+  position: relative;
+  min-width: 0;
+}
+.pnode + .pnode {
+  border-left: 1px solid var(--line);
+}
+.pnode::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: var(--line-soft);
+}
+.pnode--done::before {
+  background: var(--ok);
+}
+.pnode--running::before {
+  background: repeating-linear-gradient(90deg, var(--agent) 0 12px, var(--agent-tint) 12px 24px);
+  background-size: 48px 3px;
+  animation: px-run 0.9s steps(4, end) infinite;
+}
+.pnode--waiting::before {
+  background: var(--robotic-orange);
+}
+.pnode--failed::before {
+  background: var(--fail);
+}
+.pnode--paused::before,
+.pnode--stopped::before {
+  background: var(--neutral-3);
+}
+@keyframes px-run {
+  to {
+    background-position: 48px 0;
+  }
+}
+.pnode button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  align-items: center;
+  align-content: start;
+  column-gap: 7px;
+  row-gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 10px 12px;
+  border: 0;
+  background: var(--bright-white);
+  text-align: left;
+}
+.pnode button:hover {
+  background: var(--bg-subtle);
+}
+.pnode.is-selected button {
+  background: var(--bg-subtle);
+  box-shadow: inset 0 -3px 0 var(--deep-blue);
+}
+.pnode--waiting button {
+  background: var(--attn-tint);
+}
+.pnode__label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--text-md);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pnode__count {
+  grid-column: 1 / -1;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.5em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pnode--done .pnode__count,
+.pnode--running .pnode__count,
+.pnode--waiting .pnode__count {
+  color: var(--ink);
+}
+.pnode__note {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+.pnode__note--warn {
+  font-weight: 700;
+  color: var(--warn-ink);
+}
+.turn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--robotic-orange);
+  color: var(--deep-blue);
+  overflow: hidden;
+}
+.turn__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  background: var(--deep-blue);
+  color: var(--bright-white);
+}
+.turn__icon .ic {
+  width: 22px;
+  height: 22px;
+}
+.turn__text {
+  flex: 1;
+  min-width: 0;
+}
+.turn__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.turn__why {
+  margin: 2px 0 0;
+  font-size: var(--text-md);
+}
+.turn .uip-cta {
+  font-size: var(--text-lg);
+  padding: 11px 16px;
+}
+.now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--agent);
+}
+.now p {
+  margin: 0;
+  flex: 1;
+}
+.now--done {
+  border-left-color: var(--ok);
+}
+.now--failed {
+  border-left-color: var(--fail);
+  background: var(--fail-tint);
+}
+.now--paused,
+.now--stopped {
+  border-left-color: var(--neutral-3);
+}
+.rail-toggle {
+  flex: none;
+}
+.view__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+@media (max-width: 1380px) {
+  .pnode button {
+    padding: 13px 10px 11px;
+  }
+  .pnode__label {
+    font-size: var(--text-md);
+  }
+}
+@media (max-width: 1180px) {
+  .pipeline ol {
+    grid-template-columns: repeat(7, minmax(108px, 1fr));
+    overflow-x: auto;
+  }
+}
+@media (max-width: 760px) {
+  .runhead {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'stats' 'actions';
+  }
+  .runhead__actions {
+    justify-content: flex-start;
+  }
+  .pipeline {
+    overflow-x: auto;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+  }
+  .pipeline ol {
+    width: max-content;
+    grid-template-columns: repeat(7, 120px);
+  }
+  .turn {
+    flex-wrap: wrap;
+  }
+  .view__head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 760px) {
+  /* the pipeline scrolls sideways here, so its marker sits inside its padding instead of in the gutter */
+  .pipeline > .xp--corner {
+    left: 0;
+  }
+}
+
+/* ---------- follow the agent (switch in the run header) ---------- */
+.run-follow {
+  display: inline-flex;
+  align-items: center;
+}
+.run-follow__switch {
+  white-space: nowrap;
+}

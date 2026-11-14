@@ -1,7 +1,7 @@
 import { FEATURES } from '../features.js';
 // "Start a run" (the onboarding card with the shop picker) and the runs table.
 import { esc, attr } from '../dom.js';
-import { statusPill, statusIcon, dateTime, host, money, headline, ICONS, pixels, GATE_COPY, chip, TYPE_NAMES } from '../ui.js';
+import { statusPill, statusIcon, dateTime, host, money, headline, ICONS, pixels, GATE_COPY, chip, TYPE_NAMES, skeleton } from '../ui.js';
 import { estimate, dollars, seconds, shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX, captureEstimate, competitorsValue, COMPETITORS_MIN, COMPETITORS_MAX, CAPTURE_PAGES } from '../estimate.js';
 import { xp } from '../explain.js';
 import { healthLine, thumb, capabilityChip, ANALYSIS_NOTE } from './shops.js';
@@ -114,13 +114,13 @@ function moreOptions(S) {
   const abroadMax = Math.round(0.4 * (n ?? 5));
   const count = (key, label) => {
     const on = pages.includes(key);
-    return `<fieldset class="field opt-count${on ? '' : ' is-off'}"${attr('disabled', !on)}><legend>How many ${label} pages</legend><div class="seg">${[1, 2, 3]
+    return `<fieldset class="field ov-opt-count${on ? '' : ' is-off'}"${attr('disabled', !on)}><legend>How many ${label} pages</legend><div class="seg">${[1, 2, 3]
       .map((k) => `<label class="seg__opt"><input type="radio" name="capture_${key}" value="${k}" data-bind="newRun.capture_${key}"${attr('checked', Number(f[`capture_${key}`] || 1) === k)}><span>${k}</span></label>`)
       .join('')}</div></fieldset>`;
   };
   const summary = `${n ?? '?'} competitors · ${f.competitors_abroad === false ? 'this country only' : 'abroad too'} · ${e ? `${e.perShop} ${e.perShop === 1 ? 'page' : 'pages'} per shop` : 'no pages picked'}`;
   const err = ui.newRunError && OPTIONS_ERROR.test(ui.newRunError) ? ui.newRunError : '';
-  return `<details class="disclosure more-options"${attr('open', ui.optionsOpen || Boolean(err))} data-action="toggle-options">
+  return `<details class="disclosure ov-more"${attr('open', ui.optionsOpen || Boolean(err))} data-action="toggle-options">
     <summary>${ICONS.chevron}<span>More options</span><span class="muted" data-options-summary>${esc(summary)}</span></summary>
     <div class="grid-2">
       <div class="field">
@@ -133,8 +133,8 @@ function moreOptions(S) {
         <p class="field__hint" id="competitors-hint">${n == null ? `<span class="field__error">A whole number from ${COMPETITORS_MIN} to ${COMPETITORS_MAX}.</span>` : 'Shops you named are always in. A big marketplace may be added on top, as a reference.'}</p>
       </div>
       <div class="field">
-        <span class="field__label">Shops from other countries${xp('new-abroad')}</span>
-        <label class="switch opt-switch"><input type="checkbox" id="competitors_abroad" name="competitors_abroad" data-bind="newRun.competitors_abroad"${attr('checked', f.competitors_abroad !== false)}><span class="switch__track" aria-hidden="true"></span><span>Include shops from other countries</span></label>
+        <span class="ov-label">Shops from other countries${xp('new-abroad')}</span>
+        <label class="switch ov-opt-switch"><input type="checkbox" id="competitors_abroad" name="competitors_abroad" data-bind="newRun.competitors_abroad"${attr('checked', f.competitors_abroad !== false)}><span class="switch__track" aria-hidden="true"></span><span>Include shops from other countries</span></label>
         <p class="field__hint">Same-niche shops abroad often show ideas your local rivals don’t have yet. They take at most ${abroadMax} of the ${n ?? 5} places; local shops come first.</p>
       </div>
       <fieldset class="field field--wide">
@@ -260,7 +260,7 @@ export function renderOverview(S) {
 export const renderNewRun = renderOverview;
 
 export function runsTable(runs, { compact = false } = {}) {
-  if (!runs) return '<div class="card"><p class="muted pad">Loading runs…</p></div>';
+  if (!runs) return `<div class="card table-card"><div class="pad">${skeleton({ lines: 4, title: false })}</div></div>`;
   if (!runs.length) {
     return `<div class="card empty-card"><p class="h3">No runs yet</p><p class="muted"><a class="link" href="/" data-nav>Start a run</a> and it shows up here.</p></div>`;
   }

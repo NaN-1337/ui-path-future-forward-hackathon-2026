@@ -1,0 +1,47 @@
+/* components/loading.css | owner: design system. Skeletons and the arrive transition. Pixel loader lives in status.css. Rules: console/DESIGN.md. */
+/* ---------- Loading (DESIGN.md "Loading states") ----------
+   Three tools, nothing else:
+   1. statusIcon('running') — the 2x2 pixel loader (status.css) for "the agent is working on this".
+   2. .skel — a placeholder in the shape of the content that is coming, for first loads over ~300ms.
+   3. .btn.is-busy — a button whose action is in flight (buttons.css).
+   Skeleton blocks pulse in steps, like the pixel loader; never a sweeping shimmer gradient. */
+.skel {
+  display: block;
+  background: var(--skel);
+  animation: skel-pulse 1.2s steps(2, jump-none) infinite;
+}
+.skel--line {
+  height: 0.9em;
+  margin: 0.35em 0;
+}
+.skel--line:last-child:not(:first-child) {
+  width: 62%;
+}
+.skel--title {
+  width: 40%;
+  height: 1.3em;
+  margin-bottom: 0.6em;
+}
+.skel--block {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+.skel-stack {
+  display: grid;
+  gap: var(--space-3);
+}
+@keyframes skel-pulse {
+  50% {
+    background: var(--skel-hi);
+  }
+}
+/* Content that replaces a skeleton (or arrives with new data) settles in; it is visible from frame one. */
+.arrive {
+  animation: arrive var(--dur-base) var(--ease-out);
+}
+@keyframes arrive {
+  from {
+    opacity: 0.4;
+    transform: translateY(3px);
+  }
+}

@@ -1,0 +1,384 @@
+/* shell.css | owner: design system. App frame: sidebar, nav, top bar, workspace, main column, page wrapper, rail column, Explain toggle.
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+/* ---------- app shell ---------- */
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.frame {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar {
+  scrollbar-color: var(--scroll-thumb-dark) transparent;
+  min-height: 100vh;
+  background: var(--deep-blue);
+}
+.sidebar__inner {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 14px 18px;
+  color: var(--slate-1);
+  --pixel-fill: var(--slate-4);
+  --focus: var(--bright-white);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 6px;
+  text-decoration: none;
+  color: var(--bright-white);
+}
+.brand__mark {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.brand__mark i {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+}
+.brand__mark i:first-child {
+  left: 0;
+  top: 0;
+  background: var(--robotic-orange);
+}
+.brand__mark i:last-child {
+  right: 0;
+  bottom: 0;
+  background: var(--agentic-teal);
+}
+.brand__name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.045em;
+}
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-left: 3px solid transparent;
+  text-decoration: none;
+  color: var(--slate-1);
+  font-size: 14px;
+}
+.nav__item:hover {
+  color: var(--bright-white);
+  background: rgb(255 255 255 / 0.04);
+}
+.nav__item.is-active {
+  color: var(--bright-white);
+  background: var(--slate-4);
+  border-left-color: var(--robotic-orange);
+  font-weight: 700;
+}
+.nav__run {
+  border-top: 1px solid var(--slate-3);
+  padding-top: 16px;
+}
+.nav__run-label {
+  margin: 0 10px 8px;
+  display: flex;
+  flex-direction: column;
+  color: var(--bright-white);
+  font-weight: 700;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.nav__run-id {
+  color: var(--slate-1);
+  font-weight: 400;
+  font-size: 12px;
+}
+.nav--run .si--pending {
+  background: transparent;
+  border-color: var(--slate-2);
+}
+.si--log {
+  border: 1.5px solid var(--slate-1);
+  background: transparent;
+}
+.sidebar__foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sidebar__who {
+  margin: 0;
+  padding: 0 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+}
+.sidebar__who b {
+  color: var(--bright-white);
+}
+/* pixels: one unit size everywhere, diagonal runs only */
+.px {
+  --u: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, var(--u));
+  grid-auto-rows: var(--u);
+}
+.px i {
+  grid-column: var(--c);
+  grid-row: var(--r);
+  background: var(--pixel-fill);
+}
+.px i.teal {
+  background: var(--agentic-teal);
+}
+.px i.orange {
+  background: var(--robotic-orange);
+}
+.px--side {
+  margin-left: 10px;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 var(--gutter);
+  background: var(--bright-white);
+  border-bottom: 1px solid var(--line);
+}
+.topbar .topbar__menu {
+  display: none;
+}
+.topbar__right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.switcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.switcher__label {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.switcher .dd {
+  width: 260px;
+  max-width: 44vw;
+}
+.attn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 0;
+  border: 1px solid var(--robotic-orange);
+  background: var(--attn-tint);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.attn__count {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  margin: -1px 0 -1px -1px;
+  background: var(--robotic-orange);
+  color: var(--bright-white);
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+.attn--clear {
+  border-color: var(--line);
+  background: var(--bright-white);
+  padding: 0 12px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.workspace.has-rail {
+  grid-template-columns: minmax(0, 1fr) var(--rail-w);
+}
+.main {
+  min-width: 0;
+  padding: 28px var(--gutter) 72px;
+}
+.page {
+  max-width: 1180px;
+}
+.page__head {
+  margin-bottom: 24px;
+}
+.page__head--row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.block {
+  margin-top: 28px;
+}
+.block__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+.block__head .h2,
+.block > .h2 {
+  margin-bottom: 12px;
+}
+.block__head .h2 {
+  margin-bottom: 0;
+}
+/* ---------- responsive ---------- */
+@media (min-width: 1700px) {
+  .main > .runtop,
+  .main > .stage {
+    max-width: 1320px;
+  }
+}
+@media (max-width: 1180px) {
+  .workspace.has-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar__inner {
+    position: static;
+    height: 100%;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 70;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    min-height: 0;
+    width: 260px;
+    transform: translateX(-100%);
+    transition: transform 0.2s var(--ease);
+  }
+  .sidebar.is-open {
+    transform: none;
+  }
+  .topbar .topbar__menu {
+    display: grid;
+    margin-left: -8px;
+  }
+  .switcher__label {
+    display: none;
+  }
+  .switcher .dd {
+    width: 52vw;
+    max-width: none;
+  }
+  .attn span:last-child {
+    display: none;
+  }
+  .attn {
+    padding: 0;
+  }
+  .attn--clear {
+    display: none;
+  }
+  .main {
+    padding-top: 20px;
+  }
+}
+.nav .nav__item > .ic {
+  width: 12px;
+  height: 12px;
+}
+/* ---------- top bar: explain toggle and refresh ---------- */
+.xp-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--field);
+  background: var(--bright-white);
+  color: var(--deep-blue);
+  font-weight: 700;
+  font-size: 13.5px;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.xp-toggle:hover {
+  background: var(--bg-subtle);
+}
+.xp-toggle kbd {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--field);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.xp-toggle.is-on {
+  border-color: var(--agentic-teal);
+  background: var(--bright-blue);
+}
+.xp-toggle.is-on kbd {
+  border-color: var(--agentic-teal);
+  color: var(--deep-blue);
+}
+@media (max-width: 760px) {
+  .xp-toggle span,
+  .xp-toggle kbd {
+    display: none;
+  }
+  .xp-toggle {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+.nav .nav__item .ic {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  opacity: 0.85;
+}
+
+/* The Explain toggle inside an approval panel's head, next to its close button (merged from lead). */
+.xp-toggle--panel {
+  padding: var(--space-1) var(--space-2);
+}

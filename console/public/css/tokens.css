@@ -1,0 +1,122 @@
+/* tokens.css | owner: design system. Console tokens on top of /ds/tokens.css. Read-only for page work: propose a token in your report. Rules: console/DESIGN.md. */
+/* Splitpath console. Builds on the UiPath tokens (/ds/tokens.css): square corners, no shadows, Poppins headings, Inter UI.
+   Colour roles: teal = the agent's work, ink/black = the user's approvals, purple = testing (lab and live test),
+   orange = the one thing to act on. Green/red/amber are functional status colours (not brand accents). */
+
+:root {
+  --sidebar-w: 232px;
+  --rail-w: 360px;
+  --topbar-h: 56px;
+  --gutter: 32px;
+
+  --line: var(--offset-grey);
+  --line-soft: #ececec;
+  --field: var(--neutral-3);
+  --bg-subtle: var(--neutral-1);
+
+  --ok: #1d7f4e;
+  --ok-ink: #145c38;
+  --ok-tint: #e6f3ec;
+  --fail: var(--offset-orange);
+  --fail-ink: #8a1d00;
+  --fail-tint: #fbebe5;
+  --warn-mark: #f0a01e;
+  --warn-ink: #8a4b00;
+  --warn-tint: #fdf2df;
+  --attn-tint: #fff0ea;
+
+  --agent: var(--agentic-teal);
+  --agent-ink: var(--dark-blue);
+  --agent-tint: var(--bright-blue);
+  --test: var(--testing-purple);
+  --test-ink: var(--purple-3);
+  --test-tint: #f7edf7;
+  --test-tint-2: #e9cfe9;
+  --people: var(--black);
+
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* ---------- responsive ---------- */
+@media (min-width: 1700px) {
+  :root {
+    --rail-w: 400px;
+    --gutter: 40px;
+  }
+}
+@media (max-width: 1440px) {
+  :root {
+    --rail-w: 340px;
+  }
+}
+@media (max-width: 1380px) {
+  :root {
+    --sidebar-w: 212px;
+    --rail-w: 320px;
+    --gutter: 24px;
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+/* =====================================================================================================
+   Shops, New run, History, Connections, Research, go-live percentages (round 3)
+   ===================================================================================================== */
+:root {
+  --cross: var(--agentic-teal);
+  --cross-ink: var(--dark-blue);
+  --cross-tint: var(--bright-blue);
+  --research-ink: var(--offset-orange);
+  --research-tint: #fff0ea;
+  --thumb-bg: var(--neutral-1);
+}
+
+/* =====================================================================================================
+   Design system v2 (console/DESIGN.md). New and rewritten CSS uses only these and the UiPath tokens
+   (/ds/tokens.css: colours, --space-1..16, fonts). No raw hex, no off-scale font sizes, no ad-hoc durations.
+   ===================================================================================================== */
+:root {
+  /* Type scale. Headings use .h1–.h5 (Poppins); everything else picks one of these. */
+  --text-xs: 12px; /* captions, table meta, chip text */
+  --text-sm: 13px; /* secondary lines, labels, dense lists */
+  --text-md: 14px; /* body, controls */
+  --text-lg: 16px; /* card titles, emphasised lines */
+  --text-xl: 20px; /* section numbers that matter */
+  --text-2xl: 24px; /* one key figure per card */
+  --text-num: 44px; /* one hero figure per view, at most */
+  --lh-tight: 1.15;
+  --lh-snug: 1.35;
+  --lh-body: 1.5;
+
+  /* Motion: exponential ease-out, short. prefers-reduced-motion is handled once in base.css. */
+  --dur-instant: 80ms; /* hover colour, pressed state */
+  --dur-fast: 140ms; /* dropdowns, tooltips, small reveals */
+  --dur-base: 220ms; /* panels, expanding groups, tab content */
+  --dur-slow: 360ms; /* one authored moment per view (a verdict, a winner) */
+  --ease-out: var(--ease);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Layers: pick a name, never a number. */
+  --z-raised: 2;
+  --z-sticky: 20;
+  --z-topbar: 30;
+  --z-dropdown: 40;
+  --z-panel: 60;
+  --z-explain: 85; /* above approval panels and the image viewer (Explain works inside both), under toasts */
+  --z-modal: 80;
+  --z-toast: 90;
+
+  /* Controls */
+  --control-sm: 34px; /* toolbars, top bar */
+  --control-md: 38px; /* form fields */
+  --border-field: 1px solid var(--field);
+  --border-strong: 1px solid var(--ink);
+
+  /* Browser surfaces */
+  --scroll-thumb: var(--neutral-2);
+  --scroll-thumb-dark: var(--slate-3);
+  --skel: var(--neutral-1);
+  --skel-hi: #ececec;
+}

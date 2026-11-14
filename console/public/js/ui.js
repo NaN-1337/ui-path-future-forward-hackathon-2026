@@ -269,3 +269,8 @@ export const headline = (text, tag = 'h1', cls = 'h1') => {
   const body = t.endsWith('.') ? `${esc(t.slice(0, -1))}<span class="uip-stop">.</span>` : esc(t);
   return `<${tag} class="${cls}">${body}</${tag}>`;
 };
+
+/** Placeholder in the shape of content that is still loading (DESIGN.md, "Loading states"). Hidden from screen readers. */
+export function skeleton({ lines = 3, title = true, block = false } = {}) {
+  return `<div class="skel-stack" aria-hidden="true">${title ? '<span class="skel skel--title"></span>' : ''}${block ? '<span class="skel skel--block"></span>' : ''}<div>${'<span class="skel skel--line"></span>'.repeat(lines)}</div></div>`;
+}

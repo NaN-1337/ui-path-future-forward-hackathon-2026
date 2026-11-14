@@ -1,0 +1,124 @@
+/* components/buttons.css | owner: design system. .btn (+ variants), .btn-cta, .uip-cta, .icon-btn, .block-btn, busy state.
+   Page work never edits this file: propose the change in your report (console/DESIGN.md). */
+/* ---------- buttons ---------- */
+.btn-cta {
+  gap: 8px;
+  font-size: 15px;
+  padding: 10px 14px;
+}
+.btn-cta .ic {
+  width: 14px;
+  height: 14px;
+}
+.uip-cta:hover:not(:disabled) {
+  background: var(--orange-4);
+  border-color: var(--orange-4);
+}
+.uip-cta--white:hover:not(:disabled) {
+  background: var(--neutral-1);
+  border-color: var(--neutral-1);
+}
+.uip-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--deep-blue);
+  border-radius: 0;
+  background: var(--bright-white);
+  color: var(--deep-blue);
+  font-weight: 700;
+  font-size: 13.5px;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn .ic {
+  width: 14px;
+  height: 14px;
+}
+.btn--sm {
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+.btn--ghost {
+  border-color: var(--field);
+}
+.btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+.btn--quiet:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--bg-subtle);
+}
+.btn--danger:hover:not(:disabled) {
+  color: var(--fail-ink);
+  background: var(--fail-tint);
+}
+.btn--attn {
+  border-color: var(--robotic-orange);
+  background: var(--attn-tint);
+}
+.block-btn {
+  display: flex;
+  width: 100%;
+  margin-top: 12px;
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0;
+}
+.icon-btn:hover {
+  background: var(--bg-subtle);
+}
+.icon-btn .ic {
+  width: 18px;
+  height: 18px;
+}
+/* ---------- lightbox, modal, toasts ---------- */
+.icon-btn--light {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  color: var(--bright-white);
+}
+.icon-btn--light:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.icon-btn--sm {
+  width: 30px;
+  height: 30px;
+}
+.icon-btn--sm .ic {
+  width: 14px;
+  height: 14px;
+}
+/* Busy: the action is in flight. Set disabled too; the label says what is happening ("Reloading…"). */
+.btn.is-busy .ic {
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
