@@ -1,0 +1,1 @@
+{"id": "v-p2-popup", "pattern_id": "p2", "title": "Memento transport gratuit în coș", "slots": {"global.body_end": "toast.html"}, "css": "style.css", "js": "script.js"}
