@@ -31,6 +31,7 @@
 - New slide 06, "Cel mai tare: se corectează singur": the builder, its 5 checks, the synthetic lab and the decision in a row, with the two loops (a failed check goes back to the builder up to 3 times; an unclear lab result sends the shoppers' objections back for a rewrite), and three strong points from the code: a vision design check, browsing that can veto a vote win, and asking you when the models disagree. The deck now has 9 slides.
 - Slide 5: one technology per row; the lab card shows only OpenAI, Claude, Gemini and Meta Llama.
 - The "Cel mai tare: se corectează singur" slide and the four-point "De ce merge" slide are removed: they were hard to follow. The synthetic lab is now slide 06 and the deck has 7 slides.
+- The synthetic lab slide is rebuilt around one number: "Fiecare variantă primește o probabilitate." The builder agent makes the variant, AI shoppers compare it with the original, it gets a probability (0,86 as an example), and the 0,20 / 0,80 scale says what happens next: drop, back to the builder agent with the shoppers' reasons, or to you for OK. The three text columns and the footnote are gone.
 
 ## Why
 The team needs to pick a slide look before writing the final story.

@@ -215,40 +215,43 @@
 <section class="item" data-tag="<b>06</b> · Lab sintetic">
 <div class="frame"><div class="slide" style="padding-top:88px">
   <style>
-    .lab { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; margin-top:44px; }
-    .lab .col { border-top:6px solid var(--testing-purple); padding-top:24px; display:flex; flex-direction:column; align-items:flex-start; }
-    .lab .big { margin-top:auto; padding-top:20px; }
-    .lab .h3 { display:block; margin-top:20px; }
-    .lab p { margin:12px 0 0; }
-    .lab .dp__n { display:block; font-size:64px; }
-    .scale { position:relative; margin-top:56px; height:64px; display:grid; grid-template-columns:20fr 60fr 20fr; font-size:22px; font-weight:700; }
-    .scale > span { display:flex; align-items:center; justify-content:center; }
-    .scale__drop { background:var(--neutral-2); }
-    .scale__mid { background:#fff; box-shadow:inset 0 0 0 1px var(--line); }
-    .scale__go { background:var(--testing-purple); color:#fff; }
-    .scale__ticks { position:relative; height:28px; margin-top:10px; font-size:20px; color:var(--ink-muted); }
-    .scale__ticks span { position:absolute; top:0; transform:translateX(-50%); }
+    .pr { display:grid; grid-template-columns:1fr 72px 1fr 72px 1fr; align-items:stretch; margin-top:150px; }
+    .pr .bx { border:1px solid var(--line); border-top:6px solid var(--agentic-teal); padding:26px 28px; background:#fff; }
+    .pr .bx--test { border-top-color:var(--testing-purple); }
+    .pr .bx b { display:block; margin-top:16px; font-family:var(--font-display); font-weight:600; font-size:32px; letter-spacing:-0.025em; line-height:1.15; }
+    .pr .bx span { display:block; margin-top:8px; font-size:22px; color:var(--ink-muted); }
+    .pr .arr { width:40px; height:40px; align-self:center; justify-self:center; color:var(--ink-muted); }
+    .pr .p { display:flex; flex-direction:column; justify-content:center; padding-left:12px; }
+    .pr .p .dp__n { font-size:150px; color:var(--testing-purple); }
+    .pr .p span { font-size:22px; color:var(--ink-muted); margin-top:10px; }
+    .sc { position:relative; margin-top:120px; }
+    .sc__bar { height:56px; display:grid; grid-template-columns:20fr 60fr 20fr; }
+    .sc__bar i { display:block; }
+    .sc__pin { position:absolute; top:-30px; width:0; height:0; border:12px solid transparent; border-top:18px solid var(--testing-purple); transform:translateX(-50%); }
+    .sc__ticks { position:relative; height:26px; margin-top:8px; font-size:20px; color:var(--ink-muted); }
+    .sc__ticks span { position:absolute; top:0; transform:translateX(-50%); }
+    .sc__out { display:grid; grid-template-columns:20fr 60fr 20fr; margin-top:18px; font-size:23px; font-weight:700; }
+    .sc__out span { display:flex; align-items:center; justify-content:center; gap:10px; text-align:center; }
+    .sc__out svg { flex:none; }
   </style>
-  <h1 class="h1" style="max-width:none">Lab sintetic: cumpărătorii votează <span class="testing">înainte</span> de vizitatori<span class="uip-stop">.</span></h1>
-  <div class="lab">
-    <div class="col anim" data-k="slide" style="--d:300ms"><svg class="ic testing"><use href="#i-people"/></svg>
-      <span class="h3">Cumpărători din catalogul tău</span>
-      <p class="small muted">Generați pentru fiecare magazin, în 5 tipuri: fideli, începători, cumpărători de cadouri sau cu plata ramburs, sceptici care compară prețuri.</p>
-      <span class="big"><span class="dp__n testing">20–100</span><span class="small muted">de cumpărători pe magazin</span></span></div>
-    <div class="col anim" data-k="slide" style="--d:500ms"><svg class="ic testing"><use href="#i-split"/></svg>
-      <span class="h3">Votează pe capturi</span>
-      <p class="small muted">Văd „Versiunea A” și „Versiunea B”, fără să știe care e nouă. Dau note și spun de ce.</p>
-      <span class="big"><span class="dp__n testing">7 familii</span><span class="small muted">de modele AI, ca să nu decidă unul singur</span></span></div>
-    <div class="col anim" data-k="slide" style="--d:700ms"><svg class="ic testing"><use href="#i-browser"/></svg>
-      <span class="h3">Navighează magazinul</span>
-      <p class="small muted">Într-un browser real: derulează, deschid produse, închid pop-up-uri, pun în coș sau pleacă.</p>
-      <span class="big"><span class="dp__n testing">12 sesiuni</span><span class="small muted">de cumpărături, pe variantă</span></span></div>
+  <h1 class="h1" style="max-width:none">Fiecare variantă primește o <span class="testing">probabilitate</span><span class="uip-stop">.</span></h1>
+  <div class="pr">
+    <div class="bx anim" data-k="slide" style="--d:300ms"><svg class="ic agents"><use href="#i-code"/></svg><b>Agentul builder</b><span>construiește varianta</span></div>
+    <svg class="ic arr anim" data-k="fade" style="--d:450ms"><use href="#i-arrow"/></svg>
+    <div class="bx bx--test anim" data-k="slide" style="--d:600ms"><svg class="ic testing"><use href="#i-people"/></svg><b>Cumpărători AI</b><span>o compară cu originalul</span></div>
+    <svg class="ic arr anim" data-k="fade" style="--d:750ms"><use href="#i-arrow"/></svg>
+    <div class="p anim" data-k="pop" style="--d:900ms"><span class="dp__n">0,86</span><span>șansa să bată originalul</span></div>
   </div>
-  <div class="anim" data-k="fade" style="--d:1100ms">
-    <div class="scale"><span class="scale__drop">renunță</span><span class="scale__mid">revizuiește o dată sau te întreabă</span><span class="scale__go">promovează</span></div>
-    <div class="scale__ticks"><span style="left:0;transform:none">0</span><span style="left:20%">0,20</span><span style="left:50%">șansa ca varianta să fie mai bună</span><span style="left:80%">0,80</span><span style="left:auto;right:0;transform:none">1</span></div>
+  <div class="sc anim" data-k="fade" style="--d:1200ms">
+    <span class="sc__pin" style="left:86%"></span>
+    <div class="sc__bar"><i style="background:var(--neutral-2)"></i><i style="background:#fff;box-shadow:inset 0 0 0 1px var(--line)"></i><i style="background:var(--testing-purple)"></i></div>
+    <div class="sc__ticks"><span style="left:0;transform:none">0</span><span style="left:20%">0,20</span><span style="left:80%">0,80</span><span style="left:auto;right:0;transform:none">1</span></div>
+    <div class="sc__out">
+      <span style="color:var(--ink-muted)">renunță</span>
+      <span style="color:var(--agent-ink)"><svg class="ic ic--sm agents"><use href="#i-loop"/></svg>înapoi la agentul builder, cu motivele cumpărătorilor</span>
+      <span><svg class="ic ic--sm"><use href="#i-gate"/></svg>la tine, pentru OK</span>
+    </div>
   </div>
-  <p class="small muted" style="margin-top:28px">~2 minute pe variantă. Testul A/A, cu două pagini identice, iese pe la 0,5. Labul e un filtru, nu verdictul: studiile arată că astfel de paneluri ghicesc direcția corectă cam 7 din 10 ori. Decid vizitatorii reali.</p>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>06</span></div>
 </div></div>
 </section>

@@ -22,7 +22,7 @@ The slides do not show sources. They are kept here for questions.
 
 Facts come from the code on main (commit c7162bd): `docs/BRIEF.md`, `agent/lab/README.md`, `agent/builder/`, `agent/runner/`, `shop/README.md` (kill switch: an arm pauses on errors, control never).
 
-- **Slide 06, "cam 7 din 10 ori".** Synthetic A/B panels predict the winning direction about 70% of the time:
+- **Slide 06, the probability.** 0,86 is an illustrative value. The thresholds are real: promote at 0.80 or more, drop at 0.20 or less, otherwise one revise round with the shoppers' objections, then you decide (`agent/lab/verdict.js`, `agent/runner/index.js`). For questions, synthetic A/B panels predict the winning direction about 70% of the time:
   - SimAB: 67% overall, 75–83% on high-confidence cases. https://arxiv.org/html/2603.01024v1
   - SimGym v2: 77%. https://arxiv.org/html/2605.19219v1
   - Data-driven personas: 0.75–0.90. https://arxiv.org/html/2609.01038
