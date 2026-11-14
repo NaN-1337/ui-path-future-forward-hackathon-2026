@@ -25,6 +25,7 @@
 - Slide 5, discovery: the agent line no longer mentions blocked sites; it now says the agent picks the right rivals itself.
 - Slide 5, patterns: the agent line now says it finds what rivals have and you do not, then ranks it.
 - Slide 5, builder: the agent line is simpler, it generates a variant from one pattern.
+- Slide 5, synthetic lab: the agent line now says it simulates shoppers who vote on the variants.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
