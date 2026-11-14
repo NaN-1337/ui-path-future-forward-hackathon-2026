@@ -215,16 +215,25 @@
 <section class="item" data-tag="<b>06</b> · Lab sintetic">
 <div class="frame"><div class="slide" style="padding-top:88px">
   <style>
-    .pr { display:grid; grid-template-columns:1fr 72px 1fr 72px 1fr; align-items:stretch; margin-top:150px; }
+    .pr { display:grid; grid-template-columns:1fr 72px 1.25fr 72px 1fr; align-items:stretch; margin-top:80px; }
     .pr .bx { border:1px solid var(--line); border-top:6px solid var(--agentic-teal); padding:26px 28px; background:#fff; }
     .pr .bx--test { border-top-color:var(--testing-purple); }
     .pr .bx b { display:block; margin-top:16px; font-family:var(--font-display); font-weight:600; font-size:32px; letter-spacing:-0.025em; line-height:1.15; }
     .pr .bx span { display:block; margin-top:8px; font-size:22px; color:var(--ink-muted); }
+    .pr ul { list-style:none; margin:22px 0 0; padding:18px 0 0; border-top:1px solid var(--line); font-size:21px; line-height:1.35; }
+    .pr li + li { margin-top:8px; }
+    .pr li::before { content:""; display:inline-block; width:12px; height:12px; margin-right:10px; background:var(--agentic-teal); }
+    .pr .bx--test li::before { background:var(--testing-purple); }
+    .pr .two { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }
+    .pr .two .dp__n { font-size:56px; color:var(--testing-purple); }
+    .pr .two small { display:block; margin-top:6px; font-size:20px; line-height:1.3; color:var(--ink-muted); }
+    .pr .bx .fam { margin-top:16px; font-size:20px; }
     .pr .arr { width:40px; height:40px; align-self:center; justify-self:center; color:var(--ink-muted); }
     .pr .p { display:flex; flex-direction:column; justify-content:center; padding-left:12px; }
     .pr .p .dp__n { font-size:150px; color:var(--testing-purple); }
     .pr .p span { font-size:22px; color:var(--ink-muted); margin-top:10px; }
-    .sc { position:relative; margin-top:120px; }
+    .pr .p em { font-style:normal; margin-top:22px; padding-top:16px; border-top:1px solid var(--line); font-size:20px; line-height:1.35; color:var(--ink-muted); }
+    .sc { position:relative; margin-top:76px; }
     .sc__bar { height:56px; display:grid; grid-template-columns:20fr 60fr 20fr; }
     .sc__bar i { display:block; }
     .sc__pin { position:absolute; top:-30px; width:0; height:0; border:12px solid transparent; border-top:18px solid var(--testing-purple); transform:translateX(-50%); }
@@ -236,11 +245,14 @@
   </style>
   <h1 class="h1" style="max-width:none">Fiecare variantă primește o <span class="testing">probabilitate</span><span class="uip-stop">.</span></h1>
   <div class="pr">
-    <div class="bx anim" data-k="slide" style="--d:300ms"><svg class="ic agents"><use href="#i-code"/></svg><b>Agentul builder</b><span>construiește varianta</span></div>
+    <div class="bx anim" data-k="slide" style="--d:300ms"><svg class="ic agents"><use href="#i-code"/></svg><b>Agentul builder</b><span>construiește varianta</span>
+      <ul><li>5 verificări automate</li><li>până la 3 încercări</li><li>doar fapte reale din magazin</li></ul></div>
     <svg class="ic arr anim" data-k="fade" style="--d:450ms"><use href="#i-arrow"/></svg>
-    <div class="bx bx--test anim" data-k="slide" style="--d:600ms"><svg class="ic testing"><use href="#i-people"/></svg><b>Cumpărători AI</b><span>o compară cu originalul</span></div>
+    <div class="bx bx--test anim" data-k="slide" style="--d:600ms"><svg class="ic testing"><use href="#i-people"/></svg><b>Cumpărători AI</b><span>o compară cu originalul</span>
+      <div class="two"><div><span class="dp__n">20+</span><small>voturi pe capturi, orbește</small></div><div><span class="dp__n">12</span><small>sesiuni de cumpărături</small></div></div>
+      <span class="fam">generați din catalogul tău · 7 familii de modele AI</span></div>
     <svg class="ic arr anim" data-k="fade" style="--d:750ms"><use href="#i-arrow"/></svg>
-    <div class="p anim" data-k="pop" style="--d:900ms"><span class="dp__n">0,86</span><span>șansa să bată originalul</span></div>
+    <div class="p anim" data-k="pop" style="--d:900ms"><span class="dp__n">0,86</span><span>șansa să bată originalul</span><em>Voturile și ce fac în magazin, combinate. ~2&nbsp;minute pe variantă.</em></div>
   </div>
   <div class="sc anim" data-k="fade" style="--d:1200ms">
     <span class="sc__pin" style="left:86%"></span>
