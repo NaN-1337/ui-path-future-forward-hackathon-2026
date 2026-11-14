@@ -272,7 +272,7 @@ test('getRunState derives pipeline stages, variant phases, cost and strips untru
   assert.equal(byKey.build.state, 'paused');
   assert.equal(byKey.build.count, '1/2 built');
   assert.equal(byKey.lab.state, 'paused');
-  assert.equal(byKey.lab.note, 'A/A fair', 'old A/A result: fair/leans only, never its uncalibrated probability');
+  assert.equal(byKey.lab.note, 'panel is fair', 'old A/A result: fair/leans only, never its uncalibrated probability');
   const v = s.variants['v-p1-banner'];
   assert.equal(v.attempts[0].model, 'anthropic/claude-haiku-5.5', 'model parsed from older agent_log');
   assert.equal(v.attempts[0].cost_usd, 0.004);
@@ -1169,23 +1169,25 @@ test('pattern score breakdown: the sum with the pattern\'s own numbers reproduce
   assert.equal(matchBreakdown(null), null);
 });
 
-test('honest lab numbers: "+x.x/10 · confidence level (c)", "not computed" for old results, flags as amber chips', async () => {
+test('honest lab numbers in one plain line: overall verdict + rating, "scored before …" for old results, flags as amber chips', async () => {
   const { labScore, labScoreHtml, confidenceLevel, flagChips } = await import('../public/js/ui.js');
   const v3 = { probability: 0.999, confidence: 0.84, effect_points: 0.82, mean_diff: 0.082, flags: ['small_effect'] };
-  assert.equal(labScore(v3).text, '+0.8/10 · confidence medium (0.84)');
+  assert.equal(labScore(v3).text, 'Leaning better · rated it higher (+0.82 points out of 10)');
+  // The overall score (votes + browsing) names the verdict, never the screenshot vote alone.
+  assert.equal(labScore({ ...v3, confidence: 0.1603, combined_probability: 0.4478, effect_points: -0.35 }).text, 'Unclear · rated it a bit lower (−0.35 points out of 10)');
   assert.equal(labScore({ ...v3, confidence: 0.93 }).level, 'high');
   assert.equal(labScore({ ...v3, confidence: 0.6 }).level, 'low');
-  assert.equal(labScore({ confidence: 0.08, effect_points: -1.24 }).text, '−1.2/10 · confidence high (0.08)');
+  assert.equal(labScore({ confidence: 0.08, effect_points: -1.24 }).text, 'Clear loss · rated it lower (−1.24 points out of 10)');
   // A result scored before lab v3: effect from mean_diff, confidence not computed, the old probability never shown.
   const old = { probability: 0.997, mean_diff: 0.065 };
-  assert.equal(labScore(old).text, '+0.7/10 · confidence not computed');
+  assert.equal(labScore(old).text, 'Rated it higher (+0.65 points out of 10) · scored before the lab measured how sure it is');
   assert.ok(!labScore(old).text.includes('0.99'));
   // The runner logs `confidence: result.confidence ?? result.probability`: without effect_points it is the old probability.
-  assert.equal(labScore({ confidence: 0.997, effect_points: null }).text, 'confidence not computed');
+  assert.equal(labScore({ confidence: 0.997, effect_points: null }).text, 'Not measured');
   assert.equal(labScore(null).text, '–');
   assert.deepEqual([0.9, 0.8, 0.79, 0.1, 0.2, 0.5].map(confidenceLevel), ['high', 'medium', 'low', 'high', 'medium', 'low']);
   const html = labScoreHtml(v3);
-  assert.match(html, /\+0\.8\/10 · confidence medium \(0\.84\)/);
+  assert.match(html, /Leaning better · rated it higher \(\+0\.82 points out of 10\)/);
   assert.match(html, /chip chip--warn[^>]*data-flag="small_effect">Small difference</);
   assert.equal(flagChips([]), '');
   // No view prints the old "P 0.99" or "P(better)" any more.
@@ -1275,7 +1277,7 @@ test('explain mode: every marker in every page, panel and the viewer has a topic
   }
   for (const k of used) assert.ok(TOPICS[k], `xp('${k}') has no topic`);
   // Every page and panel the owner asked about has at least one marker.
-  for (const k of ['connect-shop', 'shop-picker', 'shoppers', 'lucky', 'new-competitors', 'latest-runs', 'runs-list', 'history-book', 'history-ideas', 'history-timeline', 'history-github', 'research', 'gate-competitors', 'match-score', 'left-out', 'gate-patterns', 'preselected', 'pattern-score', 'golive-split', 'golive-overrides', 'labscore', 'winner', 'adopt', 'arms', 'log', 'gallery', 'follow', 'aa', 'personas', 'verdict', 'labconfidence', 'labflags', 'shopper-panel', 'how-page']) {
+  for (const k of ['connect-shop', 'shop-picker', 'shoppers', 'lucky', 'new-competitors', 'latest-runs', 'runs-list', 'history-book', 'history-ideas', 'history-timeline', 'history-github', 'research', 'gate-competitors', 'match-score', 'left-out', 'gate-patterns', 'preselected', 'pattern-score', 'golive-split', 'golive-overrides', 'golive-unbuilt', 'variant-why', 'below-bar', 'lab-story', 'labsignals', 'labscore', 'winner', 'adopt', 'arms', 'log', 'gallery', 'follow', 'aa', 'personas', 'verdict', 'labconfidence', 'labflags', 'shopper-panel', 'how-page']) {
     assert.ok(used.has(k), `no marker for ${k}`);
   }
   // Pages without a run: their cards render with no run at all.
@@ -1293,12 +1295,13 @@ test('explain mode: every marker in every page, panel and the viewer has a topic
   const run = { run_id: 'r', brief: { options: { persona_count: 20 } }, files: [{ path: 'lab/personas/pool.json' }, { path: 'lab/v-p1-banner.json' }], phases: { 'v-p1-banner': { variant_id: 'v-p1-banner' } }, lab: { aa: { probability: 0.5, confidence: 0.51, effect_points: 0, aa_ok: true }, results: { 'v-p1-banner': { probability: 0.999, confidence: 0.84, effect_points: 0.82, thresholds: { promote: 0.8, drop: 0.2, min_effect: 0.5 } } } }, log: [], variants: {} };
   const S2 = { ui: { xp: 'labconfidence', variantSel: null, labVariant: 'v-p1-banner' }, personas: { r: { source: 'run', shop_name: 'Lumina', count: 20, segments: [{ id: 1, label: 'A', personas: 20 }], reused: true } } };
   let html = renderXpCard(run, S2, {});
-  assert.match(html, /This variant: \+0\.8\/10 · confidence medium \(0\.84\)/);
+  assert.match(html, /This variant: overall 84% towards the new version; screenshot vote 84% towards the new version\./);
   assert.match(html, /not the chance to win the live test/i);
   S2.ui.xp = 'verdict';
-  assert.match(renderXpCard(run, S2, {}), /Promote needs all four: confidence 0\.80 or more, an effect of \+0\.5 or more/);
+  assert.match(renderXpCard(run, S2, {}), /Recommending it needs all four: an overall score of 0\.80 or more, a rating at least \+0\.5 out of 10 higher/);
   S2.ui.xp = 'aa';
-  assert.match(renderXpCard(run, S2, {}), /Confidence 0\.51: close to 0\.50/);
+  assert.match(renderXpCard(run, S2, {}), /We showed shoppers the same page twice: .* so the panel is fair\./);
+  assert.ok(!/0\.50 = even split|Confidence 0\./.test(renderXpCard(run, S2, {})), 'no maths wording in the fairness card');
   S2.ui.xp = 'shopper-panel';
   html = renderXpCard(run, S2, {});
   assert.match(html, /The shopper panel for Lumina: 20 synthetic shoppers in 1 group/);
@@ -1322,19 +1325,16 @@ test('views: pattern cards carry the score sum and "Pre-selected", competitor ca
   ];
   const run = { run_id: 'v', brief: { country: 'RO' }, approvals: {}, patterns: { patterns: pats }, competitors: { sites: [] }, log: [], files: [], lab: { results: {}, shots: [] }, phases: {}, variants: {}, captures: {} };
   assert.deepEqual(preselectedIds(run), ['p1', 'p3', 'p5'], 'top 3 by rank, skipping needs-facts and already-have');
-  // Folded (the default): the total, how common and "Pre-selected"; the sum and the description only under Details.
+  // Not expandable: everything visible (the total, how common, "Pre-selected", the description); the sum is in the
+  // score's ⓘ tooltip, a focusable button described by the tooltip.
   let html = patternRow(run, pats[0], { preselected: true });
   assert.match(html, /data-pattern-total="p1"[\s\S]*?<b>0\.90<\/b>/);
   assert.match(html, /Pre-selected: top 3 by score/);
-  assert.match(html, /data-action="fold" data-fold="pattern:v:p1" aria-expanded="false"/);
-  assert.ok(!/data-pattern-score=/.test(html) && !/pattern__desc/.test(html), 'folded: no sum, no description');
-  toggleFold('pattern:v:p1');
-  html = patternRow(run, pats[0], { preselected: true });
-  assert.match(html, /aria-expanded="true"/);
-  assert.match(html, /data-pattern-score="p1"/);
+  assert.ok(!/data-action="fold"/.test(html), 'no Details button on a pattern card');
+  assert.match(html, /class="pattern__desc">d</);
+  assert.match(html, /<button type="button" class="stg-info" aria-describedby="tip-score-p1"[^>]*>[\s\S]*?<span class="tip stg-tip__body" role="tooltip" id="tip-score-p1"><span class="stg-score stg-score--pattern small" data-pattern-score="p1">/);
   assert.match(html.replace(/<[^>]+>/g, ''), /0\.40·0\.75 how common\+0\.25·1\.0 visible \(above the fold\)\+0\.20·1\.0 cheap to build\+0\.15 base=0\.90/);
-  assert.match(patternRow(run, pats[0], { where: 'gate' }), /aria-controls="fold-gate-pattern_v_p1"[\s\S]*id="fold-gate-pattern_v_p1"/, 'panel copy: its own DOM ids, the same open state');
-  resetFolds();
+  assert.match(patternRow(run, pats[0], { where: 'gate' }), /aria-describedby="tip-gate-score-p1"[\s\S]*id="tip-gate-score-p1"/, 'panel copy: its own tooltip ids');
   assert.ok(!/Pre-selected/.test(patternRow(run, pats[1])));
   const site = { id: 's', url: 'https://s.ro', name: 'S', score: 0.86, score_parts: { formula: 'domestic: 0.6·relevance + 0.25·search + 0.15·tld', relevance: 0.85, search: 0.7, tld_match: 1, assortment_overlap: 'most', price_match: 'same', shop_type: 'specialist', size: 'large', search_hits: 2, best_rank: 1 } };
   const line = scoreLine(run, site).replace(/<[^>]+>/g, '');
@@ -1346,7 +1346,7 @@ test('views: pattern cards carry the score sum and "Pre-selected", competitor ca
   assert.match(scoreLine(oldRun, { url: 'https://o.ro', score: 0.68 }).replace(/<[^>]+>/g, ''), /0\.60·0\.6 relevance\+0\.25·0\.67 searches\+0\.15·1 local domain=0\.68/);
   const vrun = { ...run, phases: { 'v-p1-banner': { variant_id: 'v-p1-banner', pattern_id: 'p1', title: 'Bar', phase: 'scored', decision: 'promote' } }, lab: { results: { 'v-p1-banner': { variant_id: 'v-p1-banner', revision: 0, probability: 0.999, confidence: 0.91, effect_points: 1.2, flags: ['families_disagree'], decision: 'promote' } }, shots: [] } };
   const vh = renderVariants(vrun, { variantSel: null, variantTab: 'overview' }, { code: {}, ui: {} });
-  assert.match(vh, /\+1\.2\/10 · confidence high \(0\.91\)/);
+  assert.match(vh, /class="stg-lab-cell" data-labscore title="shoppers rated it higher \(\+1\.2 points out of 10\) · overall 91% towards the new version"><span class="stg-lab-cell__words">Shoppers: prefer it<\/span><span class="stg-lab-cell__chips"><span class="chip chip--done">Promote<\/span>/);
   assert.match(vh, /data-flag="families_disagree"/);
   assert.ok(!/P 0\.999|P 1\.00/.test(vh));
 });
@@ -1389,4 +1389,312 @@ test('capture extras: top-level popup and debug first, the older structure.* as 
   assert.match(html, /data-caption="Your shop \(localhost:4799\) · Home · popup \(newsletter or discount popup, saved before it was closed\)"/);
   assert.ok(html.indexOf('home.png') < html.indexOf('home-popup.png') && html.indexOf('home-popup.png') < html.indexOf('product.png'), 'gallery order: the page, its popup, then the next page');
   assert.match(html, /cap cap--bad" title="Firecrawl: Request timed out after 40000ms \(abort\)"/);
+});
+
+// ---------- why a variant couldn't be built, in plain words (console/public/js/reasons.js) ----------
+// The exact failure strings of run volt-regc (2026-11-14), as the builder wrote them.
+const VOLT_REGC = {
+  covered: 'Still failing after 3 attempt(s): visibility check failed: [data-pattern="p6"] is covered by <span class="vt-deal__ends">',
+  mobile: 'mobile check failed: text does not fit (clipped/overflowing): <div class="p6-head"> needs 344px but is 336px wide',
+  design: 'Still failing after 3 attempt(s): design check failed: score 5/10 (pass needs ≥7) · brand 7, hierarchy 6, layout 5, typography 7, craft 6, mobile 4',
+  designLint: 'design check failed: score 5/10 (pass needs ≥7 and no lint finding) · brand 7, hierarchy 6, layout 5, typography 7, craft 6, mobile 4',
+  scoped: 'build check failed: style.css: selector "#product-form" is not scoped (must start with html[data-variant="v-p1-popup"])',
+  scopedDetail: '- style.css: selector "#product-form" is not scoped (must start with html[data-variant="v-p1-popup"])\n- style.css: selector "form[action^="/cart"]) .p1-toast" is not scoped (must start with html[data-variant="v-p1-popup"])',
+  claim: 'build check failed: claim about guarantee, award or superlative ("garant") is not backed by facts.json — remove it',
+};
+
+test('reasons: volt-regc check failures become plain sentences; the raw text is kept, never the headline', async () => {
+  const { plainReason, attemptReason } = await import('../public/js/reasons.js');
+  const p6 = { shopName: 'Volt', patternId: 'p6', variantId: 'v-p6-takeover' };
+  const cases = [
+    [VOLT_REGC.covered, p6, 'Volt’s own deal bar covers it', 'visibility'],
+    [VOLT_REGC.mobile, p6, 'Its title is too wide on a phone', 'mobile'],
+    [VOLT_REGC.design, { shopName: 'Volt', patternId: 'p1' }, 'Didn’t meet the design bar (5/10)', 'design'],
+    [VOLT_REGC.designLint, {}, 'Didn’t meet the design bar (5/10)', 'design'],
+    [VOLT_REGC.scoped, {}, 'Its styles could affect the rest of the shop', 'build'],
+    [VOLT_REGC.scopedDetail, { check: 'build' }, 'Its styles could affect the rest of the shop', 'build'],
+    [VOLT_REGC.claim, {}, 'It made a claim the shop can’t back up', 'claim'],
+  ];
+  for (const [raw, ctx, text, kind] of cases) {
+    const r = plainReason(raw, ctx);
+    assert.equal(r.text, text, raw);
+    assert.equal(r.kind, kind, raw);
+    assert.equal(r.raw, raw, 'raw text kept for Details / the tooltip');
+    assert.ok(!/check failed|<|data-pattern|px/.test(r.text), `no machine text in the headline: ${r.text}`);
+  }
+  // Covered by: unknown element, the variant's own part, no shop name.
+  assert.equal(plainReason('visibility check failed: [data-pattern="p2"] is covered by <div class="xyz">', p6).text, 'Something on the page sits on top of it');
+  assert.equal(plainReason('visibility check failed: [data-pattern="p6"] is covered by <div class="p6-close">', p6).text, 'Another part of the same variant sits on top of it');
+  assert.equal(plainReason(VOLT_REGC.covered, { patternId: 'p6' }).text, 'The shop’s own deal bar covers it');
+  assert.equal(plainReason('visibility check failed: [data-pattern="p2"] is covered by <div class="cookie-banner">', p6).text, 'Volt’s own cookie notice covers it');
+  // Text that does not fit, but not a title.
+  assert.equal(plainReason('mobile check failed: text does not fit (clipped/overflowing): <p class="p6-copy"> needs 344px but is 336px wide').text, 'Its text doesn’t fit on a phone');
+  // Needs facts (blocked_needs_facts): reviews named, other facts generic.
+  assert.equal(plainReason('Not built: needs real customer reviews (only facts in the shop’s facts.json may be stated).').text, 'Needs real reviews — we won’t invent them');
+  assert.equal(plainReason('Not built: it needs facts the shop cannot back (only facts in the shop’s facts.json may be stated).', { status: 'blocked_needs_facts' }).text, 'Needs facts the shop doesn’t have — we won’t invent them');
+  assert.equal(plainReason('Not built: x', { status: 'blocked_needs_facts', patternType: 'proof' }).text, 'Needs real reviews — we won’t invent them');
+  // The fixed builder's human text passes through (prefix stripped); below the design bar has its own line.
+  assert.equal(plainReason('Still failing after 3 attempts: Something on the page sits on top of it.').text, 'Something on the page sits on top of it');
+  assert.equal(plainReason('Below the design bar: score 6/10 (pass needs ≥7) · brand 7').text, 'Below the design bar (6/10)');
+  // Machine text we don't know: a generic sentence, never the raw message.
+  assert.equal(plainReason('smoke check failed: console error on /cart: Uncaught TypeError: x is undefined').text, 'It broke the page it was on');
+  assert.equal(plainReason('mobile check failed: [data-x] {weird}').text, 'It failed the phone check');
+  assert.equal(plainReason('').text, 'It could not be built');
+  // Attempts: the error first, else the first failing check's detail; null when everything passed.
+  assert.equal(attemptReason({ error: VOLT_REGC.mobile, checks: { mobile: { pass: false, detail: '- text does not fit' } } }, p6).text, 'Its title is too wide on a phone');
+  assert.equal(attemptReason({ checks: { build: { pass: true }, design: { pass: false, detail: 'score 4/10 (pass needs ≥7)' } } }).text, 'Didn’t meet the design bar (4/10)');
+  assert.equal(attemptReason({ checks: { build: { pass: true }, smoke: { pass: true } } }), null);
+});
+
+test('go-live: failed and blocked variants are a collapsed "Couldn’t be built" group, not choices; below-bar variants stay selectable', async () => {
+  const { goliveGroups, renderPanel, defaultForm } = await import('../public/js/views/approvals.js');
+  const { renderVariants } = await import('../public/js/views/stages.js');
+  const { toggleFold, resetFolds } = await import('../public/js/fold.js');
+  resetFolds();
+  const checks = (o = {}) => ({ build: { pass: true, detail: 'ok' }, smoke: { pass: true, detail: 'ok' }, visibility: { pass: true, detail: 'ok' }, mobile: { pass: true, detail: 'ok' }, design: { pass: true, detail: 'score 8/10' }, ...o });
+  const run = {
+    run_id: 'volt-regc',
+    shop: { id: 'volt', name: 'Volt' },
+    brief: { options: {} },
+    pendingGate: 'golive',
+    approvals: {},
+    files: [{ path: 'variants/shots/v-p6-takeover-r1-a3-home.png' }],
+    log: [],
+    captures: {},
+    competitors: { sites: [] },
+    patterns: { patterns: ['p1', 'p2', 'p3', 'p6', 'p14'].map((id, i) => ({ id, rank: i + 1, type: id === 'p14' ? 'proof' : 'popup', page: 'home', title: `Idea ${id}`, description: 'd', evidence: [], needs_facts: id === 'p14', facts_note: id === 'p14' ? 'needs real customer reviews' : undefined })) },
+    phases: {
+      'v-p1-popup': { variant_id: 'v-p1-popup', pattern_id: 'p1', title: 'Homepage Newsletter Discount Modal', phase: 'failed', decision: null, revision: 0 },
+      'v-p2-popup': { variant_id: 'v-p2-popup', pattern_id: 'p2', title: 'Cart Exit Intent Discount Prompt', phase: 'scored', decision: 'promote', revision: 0 },
+      'v-p3-offer-framing': { variant_id: 'v-p3-offer-framing', pattern_id: 'p3', title: 'Discounted Price Display On Products', phase: 'scored', decision: 'promote', revision: 0 },
+      'v-p6-takeover': { variant_id: 'v-p6-takeover', pattern_id: 'p6', title: 'Homepage Black Friday Campaign Hero', phase: 'failed', decision: null, revision: 1 },
+      'v-p14-proof': { variant_id: 'v-p14-proof', pattern_id: 'p14', title: 'Product Customer Reviews Widget', phase: 'blocked', decision: null, revision: 0 },
+    },
+    variants: {
+      'v-p1-popup': { variant_id: 'v-p1-popup', pattern_id: 'p1', revision: 0, status: 'failed', failure_reason: VOLT_REGC.design, checks: checks({ design: { pass: false, detail: 'score 5/10' } }), attempts: [{ n: 1, error: VOLT_REGC.scoped, checks: { build: { pass: false, detail: VOLT_REGC.scopedDetail } } }] },
+      'v-p2-popup': { variant_id: 'v-p2-popup', pattern_id: 'p2', revision: 0, status: 'verified', checks: checks(), attempts: [{ n: 1, checks: checks() }] },
+      'v-p3-offer-framing': { variant_id: 'v-p3-offer-framing', pattern_id: 'p3', revision: 0, status: 'verified', checks: checks({ design: { pass: false, detail: 'Below the design bar: score 6/10 (pass needs ≥7)' } }), attempts: [{ n: 1, error: VOLT_REGC.claim, checks: { build: { pass: false, detail: `- ${VOLT_REGC.claim}` } } }, { n: 2, checks: checks({ design: { pass: false, detail: 'Below the design bar: score 6/10 (pass needs ≥7)' } }) }] },
+      'v-p6-takeover': { variant_id: 'v-p6-takeover', pattern_id: 'p6', revision: 1, status: 'failed', failure_reason: VOLT_REGC.covered, checks: checks({ visibility: { pass: false, detail: '- [data-pattern="p6"] is covered by <span class="vt-deal__ends">' }, design: null }), attempts: [{ n: 1, error: VOLT_REGC.mobile, checks: { mobile: { pass: false, detail: '- text does not fit' } } }, { n: 3, error: 'visibility check failed: [data-pattern="p6"] is covered by <span class="vt-deal__ends">', checks: { visibility: { pass: false, artifact: 'variants/shots/v-p6-takeover-r1-a3-home.png' } } }] },
+      'v-p14-proof': { variant_id: 'v-p14-proof', pattern_id: 'p14', revision: 0, status: 'blocked_needs_facts', failure_reason: 'Not built: needs real customer reviews (only facts in the shop’s facts.json may be stated).', checks: {}, attempts: [] },
+    },
+    lab: { results: { 'v-p2-popup': { variant_id: 'v-p2-popup', revision: 0, probability: 0.99, confidence: 0.99, effect_points: 1.4, decision: 'promote' }, 'v-p3-offer-framing': { variant_id: 'v-p3-offer-framing', revision: 0, probability: 0.99, confidence: 0.99, effect_points: 2, decision: 'promote' } }, shots: [] },
+  };
+  const g = goliveGroups(run);
+  assert.deepEqual(g.choices.map((p) => p.variant_id), ['v-p2-popup', 'v-p3-offer-framing']);
+  assert.deepEqual(g.waiting, []);
+  assert.deepEqual(g.unbuilt.map((u) => [u.variant_id, u.reason.text]), [
+    ['v-p1-popup', 'Didn’t meet the design bar (5/10)'],
+    ['v-p6-takeover', 'Volt’s own deal bar covers it'],
+    ['v-p14-proof', 'Needs real reviews — we won’t invent them'],
+  ]);
+  const S = { ui: { panel: 'golive', forms: { golive: defaultForm(run, 'golive') }, by: 'owner', explain: false }, results: null };
+  let html = renderPanel(run, S);
+  const text = html.replace(/<[^>]+>/g, ' ');
+  assert.ok(!/Still failing|check failed|vt-deal|data-pattern=&quot;p6/.test(text), 'no raw failure text as visible copy');
+  assert.equal((html.match(/data-gate-item="golive"/g) || []).length, 3, 'choices: the baseline and the two scored variants only');
+  assert.match(html, /data-action="fold" data-fold="golive-unbuilt:volt-regc" aria-expanded="false"[^>]*>[\s\S]*?Couldn’t be built \(3\)/, 'collapsed group with its count');
+  assert.ok(!/golive-unbuilt__row/.test(html), 'collapsed: the lines render only when opened');
+  assert.ok(html.indexOf('golive-unbuilt') > html.indexOf('split-say'), 'the group sits at the bottom of the panel');
+  assert.match(html, /data-key="v-p3-offer-framing"[\s\S]*?Below design bar[\s\S]*?data-split="v-p3-offer-framing"/, 'below the design bar: amber chip, still a choice with a share');
+  assert.match(html, /chip chip--warn" title="Below the design bar: score 6\/10/);
+  toggleFold('golive-unbuilt:volt-regc');
+  html = renderPanel(run, S);
+  assert.match(html, /aria-expanded="true"/);
+  assert.match(html, /<li class="golive-unbuilt__row" data-key="v-p6-takeover">[\s\S]*?Homepage Black Friday Campaign Hero[\s\S]*?title="Still failing after 3 attempt\(s\): visibility check failed: \[data-pattern=&quot;p6&quot;\] is covered by &lt;span class=&quot;vt-deal__ends&quot;&gt;">Volt’s own deal bar covers it<\/span>[\s\S]*?data-action="goto" data-view="variants" data-variant="v-p6-takeover">See what happened<\/button>/);
+  assert.match(html, /data-key="v-p14-proof">[\s\S]*?Needs real reviews — we won’t invent them/);
+  resetFolds();
+
+  // Variants step: the plain reason first (table line, note, attempts), the raw text only in titles and under Details.
+  const vh = renderVariants(run, { variantSel: 'v-p6-takeover', variantTab: 'overview' }, { code: {}, ui: {} });
+  assert.match(vh, /stg-why" title="Still failing[^"]*">Failed, round 2 · Volt’s own deal bar covers it</);
+  assert.match(vh, /<b>Couldn’t be built: Volt’s own deal bar covers it\.<\/b>/);
+  assert.match(vh, /attempt__sum is-failed" title="mobile check failed: [^"]*">Its title is too wide on a phone</);
+  assert.match(vh, /attempt__sum is-failed" title="visibility check failed: [^"]*">Volt’s own deal bar covers it</);
+  assert.match(vh, /variants\/shots\/v-p6-takeover-r1-a3-home\.png/, 'the last attempt’s screenshot stands in for "After"');
+  assert.match(vh, /Last attempt \(3\)/);
+  assert.ok(!/note--fail[^>]*>[\s\S]{0,200}Still failing/.test(vh), 'the raw failure_reason is never the note’s headline');
+  const vb = renderVariants(run, { variantSel: 'v-p3-offer-framing', variantTab: 'overview' }, { code: {}, ui: {} });
+  assert.match(vb, /data-below-bar="v-p3-offer-framing"/);
+  assert.match(vb, /<b>Below the design bar \(6\/10\)\.<\/b>/);
+  assert.match(vb, /attempt__sum is-warn"[^>]*>Below the design bar \(6\/10\)</);
+  assert.match(vb, /attempt__sum is-failed"[^>]*>It made a claim the shop can’t back up</);
+  const vf = renderVariants(run, { variantSel: 'v-p14-proof', variantTab: 'overview' }, { code: {}, ui: {} });
+  assert.match(vf, /<b>Not built: Needs real reviews — we won’t invent them\.<\/b>/);
+});
+
+// ---------- the lab in a shop owner's words (console/public/js/labwords.js, lab.js, feed.js) ----------
+// volt-regc's lab results (2026-11-14), trimmed to the fields the console reads.
+const VOLT_LAB = {
+  takeover: {
+    variant_id: 'v-p6-takeover', revision: 0, page: 'home', persona_count: 20, invalid_votes: 0, picks: { variant: 6, control: 12, neither: 2 }, decision: 'revise',
+    thresholds: { promote: 0.8, drop: 0.2, min_effect: 0.5, min_pick_share: 0.25 }, probability: 0.2131, mean_diff: -0.035,
+    browse: { sessions: 12, arms: { control: { sessions: 5, add_to_cart: 1 }, variant: { sessions: 6, add_to_cart: 5 } }, probability: 0.9749 },
+    combined_probability: 0.4478, confidence: 0.1603, effect_points: -0.35, mean_ratings: { control: 6.2, variant: 5.85 }, flags: ['small_effect'],
+    decision_reasons: ['Not promoted: confidence 0.45 is below 0.80.', 'Not promoted: the variant was rated −0.35 points out of 10 on average; at least +0.5 is needed.', 'Not promoted: 6 picked the variant and 12 your shop; the variant needs more picks than your shop.', 'Not dropped: confidence is above 0.20 and shoppers did not clearly prefer your shop. Revise with their objections (after the last revise round, you decide).'],
+    top_reasons: { for: ['quick links'], against: ['banner pushes the grid down'] },
+  },
+  popup: {
+    variant_id: 'v-p2-popup', revision: 0, page: 'cart', persona_count: 20, invalid_votes: 0, picks: { variant: 16, control: 3, neither: 1 }, decision: 'promote',
+    browse: { sessions: 12, arms: { control: { sessions: 5, add_to_cart: 1 }, variant: { sessions: 6, add_to_cart: 5 } }, probability: 0.9749 },
+    combined_probability: 0.9847, confidence: 0.99, effect_points: 1.35, mean_ratings: { control: 5.1, variant: 6.45 }, flags: [],
+    decision_reasons: ['Confidence 0.98 is at least 0.80.'], top_reasons: { for: [], against: [] },
+  },
+  aa: { persona_count: 20, invalid_votes: 0, picks: { variant: 2, control: 1, neither: 17 }, confidence: 0.655, combined_probability: 0.7567, effect_points: 0.35, aa_ok: false, decision: 'ask' },
+};
+
+test('lab words: the volt-regc takeover told as a story; one name per number; symmetric "how sure"', async () => {
+  const L = await import('../public/js/labwords.js');
+  const t = VOLT_LAB.takeover;
+  assert.equal(L.story(t), 'In the screenshot vote, 12 of 20 shoppers preferred your current shop. But when shoppers actually browsed, 5 of 6 added to cart with the new version vs 1 of 5 with yours. Mixed signals → we’d improve it once more (or you decide).');
+  assert.deepEqual([L.verdict(t).label, L.verdict(t).overall], ['Unclear', 0.4478], 'the verdict uses the overall score (combined), not the vote');
+  assert.deepEqual(L.signals(t), { overall: 0.4478, vote: 0.1603, browse: 0.9749, v3: true });
+  // 0.16 is not "medium" towards anything: it leans to your shop, as sure as 0.84 is towards the new version.
+  assert.equal(L.leanWords(0.1603), 'leans to your shop');
+  assert.equal(L.towards(0.1603), '84% towards your shop');
+  assert.equal(L.sureWord(0.1603), L.sureWord(0.8397));
+  assert.equal(L.sureWord(0.4478), 'fairly unsure');
+  assert.equal(L.ratingWords(-0.35), 'shoppers rated it a bit lower (−0.35 points out of 10)');
+  assert.equal(L.ratingWords(0.6), 'shoppers rated it higher (+0.6 points out of 10)');
+  assert.equal(L.ratingWords(0.3), 'shoppers rated it a bit higher (+0.3 points out of 10)');
+  assert.equal(L.decisionWords(t), 'More shoppers preferred your current shop, and the difference was small, so we’ll improve it once more with their feedback.');
+  assert.equal(L.decisionWords(t, 'ask'), 'More shoppers preferred your current shop, and the difference was small, even after a revision, so you decide at go-live.');
+  assert.equal(L.decisionWords(VOLT_LAB.popup), 'Shoppers preferred it and rated it clearly higher, so we recommend it for the live test.');
+  assert.equal(L.story(VOLT_LAB.popup), 'In the screenshot vote, 16 of 20 shoppers preferred the new version. And when shoppers actually browsed, 5 of 6 added to cart with the new version vs 1 of 5 with yours. Both point the same way → we recommend it for the live test.');
+  assert.deepEqual(['Clear win', 'Leaning better', 'Unclear', 'Leaning worse', 'Clear loss'], [0.95, 0.7, 0.5, 0.2, 0.05].map((c) => L.verdict({ confidence: c, effect_points: 0 }).label));
+  // Fairness check: counts and words, no "confidence 0.76 (0.50 = even split)".
+  assert.equal(L.fairnessWords(VOLT_LAB.aa), 'We showed shoppers the same page twice: 17 of 20 saw no difference, but a few saw a difference that isn’t there, so take small results with a pinch of salt.');
+  assert.equal(L.fairnessWords({ ...VOLT_LAB.aa, aa_ok: true, picks: { variant: 0, control: 0, neither: 20 } }), 'We showed shoppers the same page twice: all 20 saw no difference, so the panel is fair.');
+  // A revise round that couldn't be built keeps the earlier round.
+  const run = { log: [{ step: 'build', decision: 'kept_previous_round', variant_id: 'v-p6-takeover', input: { failed_revision: 1, kept_revision: 0 }, data: { failure: 'Still failing after 3 attempt(s): visibility check failed: x is covered by <span class="vt-deal__ends">' } }] };
+  const kept = L.keptRound(run, 'v-p6-takeover');
+  assert.deepEqual([kept.failed, kept.kept], [1, 0]);
+  assert.match(L.story(t, { decision: 'ask', kept }), /Round 2 couldn’t be built, so round 1 is kept — you decide at go-live\.$/);
+});
+
+test('lab view + feed: story first, two signal rows, no "Confidence" label, the rules only under Details; kept round', async () => {
+  const { renderLab } = await import('../public/js/views/lab.js');
+  const { renderEvent, feedEntries } = await import('../public/js/views/feed.js');
+  const { variantPhases } = await import('../lib/run-state.js');
+  const { resetFolds, toggleFold } = await import('../public/js/fold.js');
+  resetFolds();
+  const run = {
+    run_id: 'volt-regc', brief: { options: { persona_count: 20 } }, stages: [{ key: 'lab', state: 'done' }], files: [], variants: {}, captures: {},
+    phases: {
+      'v-p6-takeover': { variant_id: 'v-p6-takeover', pattern_id: 'p6', title: 'Homepage Black Friday Campaign Hero', page: 'home', phase: 'scored', decision: 'revise', revision: 0 },
+      'v-p2-popup': { variant_id: 'v-p2-popup', pattern_id: 'p2', title: 'Cart Exit Intent Discount Prompt', page: 'cart', phase: 'scored', decision: 'promote', revision: 0 },
+    },
+    lab: { aa: VOLT_LAB.aa, results: { 'v-p6-takeover': VOLT_LAB.takeover, 'v-p2-popup': VOLT_LAB.popup }, shots: [] },
+    log: [
+      { ts: '2026-11-14T06:40:57.993Z', level: 'warn', input: { confidence: 0.655, flags: [] }, step: 'lab', decision: 'aa_warning', reason: 'The identical-page test looks biased, so treat lab recommendations with extra caution.' },
+      { ts: '2026-11-14T06:45:31.606Z', level: 'info', input: { confidence: 0.1603, effect_points: -0.35, picks: { variant: 6, control: 12, neither: 2 }, flags: ['small_effect'], personas: 20, revision: 0 }, step: 'lab', decision: 'revise', variant_id: 'v-p6-takeover', reason: 'The result is unclear, so we will improve this variant using shopper feedback. Not promoted: confidence 0.45 is below 0.80.' },
+    ],
+  };
+  const S = { ui: { labVariant: 'v-p6-takeover', labRound: {} }, votes: {}, personas: {} };
+  let html = renderLab(run, S);
+  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(text, /Unclear Overall · how sure: fairly unsure \(55% towards your shop\)/);
+  assert.match(text, /In the screenshot vote, 12 of 20 shoppers preferred your current shop\. But when shoppers actually browsed, 5 of 6 added to cart with the new version vs 1 of 5 with yours\. Mixed signals → we’d improve it once more \(or you decide\)\./);
+  assert.match(html, /data-signal="vote"[\s\S]*?Screenshot vote[\s\S]*?12 of 20 shoppers preferred your current shop[\s\S]*?Shoppers rated it a bit lower \(−0\.35 points out of 10\)[\s\S]*?leans to your shop · how sure: fairly sure \(84% towards your shop\)/);
+  assert.match(html, /data-signal="browse"[\s\S]*?Browsing[\s\S]*?5 of 6 added to cart with the new version vs 1 of 5 with yours[\s\S]*?leans to the new version · how sure: very sure \(97% towards the new version\)/);
+  assert.match(text, /More shoppers preferred your current shop, and the difference was small, so we’ll improve it once more with their feedback\./);
+  assert.ok(!/Confidence|0\.50 = even split|average rating gain|Not promoted:/.test(text), 'no maths labels or rule list on the folded card');
+  assert.match(text, /We showed shoppers the same page twice: 17 of 20 saw no difference, but a few saw a difference that isn’t there/);
+  assert.match(html, /class="tab__eff">Unclear</);
+  toggleFold('lab-verdict:volt-regc:v-p6-takeover:0');
+  html = renderLab(run, S);
+  assert.match(html, /The exact rules[\s\S]*Not promoted: confidence 0\.45 is below 0\.80\./, 'the exact rules under Details');
+  assert.match(html.replace(/<[^>]+>/g, ''), /Overall 0\.45 · screenshot vote 0\.16 · browsing 0\.97/, 'Details: each number under its own name');
+  resetFolds();
+  // Promoted variant: a clear win.
+  const hp = renderLab(run, { ...S, ui: { labVariant: 'v-p2-popup', labRound: {} } }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(hp, /Clear win Overall · how sure: very sure \(98% towards the new version\)/);
+  assert.match(hp, /Shoppers rated it higher \(\+1\.35 points out of 10\)/);
+
+  // Feed: the decision in plain words and the same overall verdict as the card (not the vote's 0.16 as "medium").
+  const ev = feedEntries(run);
+  const feed = ev.map((e) => renderEvent(e, run)).join('').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(feed, /Revise .*More shoppers preferred your current shop, and the difference was small, so we’ll improve it once more with their feedback\. Unclear · rated it a bit lower \(−0\.35 points out of 10\)/);
+  assert.match(feed, /Fairness warning .*We showed shoppers the same page twice/);
+  assert.ok(!/Not measured/.test(feed), 'the fairness entry carries no lab-score fact');
+  assert.ok(!/confidence medium|confidence 0\.45|A\/A confidence/.test(feed), 'no confidence wording in the feed');
+
+  // Kept round: the runner logged kept_previous_round last, so the variant is scored again with "Your call", not building.
+  const pats = { patterns: [{ id: 'p6', type: 'takeover', title: 'Hero', page: 'home' }] };
+  const keptLog = [
+    { step: 'lab', decision: 'revise', variant_id: 'v-p6-takeover', input: { revision: 0 } },
+    { step: 'revise', decision: 'revise', variant_id: 'v-p6-takeover', input: { revision: 1 } },
+    { step: 'build', decision: 'build', variant_id: 'v-p6-takeover', input: { revision: 1 } },
+    { step: 'build', decision: 'kept_previous_round', level: 'warn', variant_id: 'v-p6-takeover', input: { failed_revision: 1, kept_revision: 0 }, data: { failure: 'Still failing after 3 attempt(s): mobile check failed: text does not fit (clipped/overflowing): <div class="p6-head"> needs 344px but is 336px wide' } },
+  ];
+  const ph = variantPhases({ log: keptLog, approvals: { patterns: { approved: true, items: ['p6'] } }, patterns: pats, variants: { 'v-p6-takeover': { revision: 0, status: 'verified' } }, labResults: { 'v-p6-takeover': VOLT_LAB.takeover } });
+  assert.deepEqual([ph['v-p6-takeover'].phase, ph['v-p6-takeover'].decision], ['scored', 'ask']);
+  const krun = { ...run, log: keptLog, phases: { 'v-p6-takeover': { ...run.phases['v-p6-takeover'], decision: 'ask' } } };
+  const kh = renderLab(krun, S).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(kh, /Round 2 couldn’t be built, so round 1 is kept — you decide at go-live\./);
+  const kf = renderEvent({ ...keptLog[3], ts: '2026-11-14T07:00:00Z', key: 'k', kind: 'warn' }, krun).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(kf, /Kept earlier round .*Round 2 couldn’t be built, so round 1 is kept — you decide at go-live\. .*Round 2: Its title is too wide on a phone/);
+});
+
+test('run page cleanup: no end-of-run banner, no Activity log link, edge handle; export; plain lab cells and panel; live cards', async () => {
+  const { renderRunPage, RUN_VIEWS, railHandle } = await import('../public/js/views/run.js');
+  const { logExport } = await import('../public/js/views/feed.js');
+  const { shoppersWords, picksWords } = await import('../public/js/labwords.js');
+  const { armCards } = await import('../public/js/views/live.js');
+  const stages = ['discover', 'capture', 'patterns', 'build', 'lab', 'live', 'winner'].map((key, i) => ({ key, label: key, view: ['competitors', 'capture', 'patterns', 'variants', 'lab', 'live', 'live'][i], state: 'done', count: '' }));
+  const run = {
+    run_id: 'r-done', status: 'done', brief: { shop_url: 'https://shop.example', options: {} }, approvals: { winner: { approved: true, items: ['control'], by: 'owner' } },
+    log: [{ ts: '2026-11-14T06:00:00Z', step: 'lab', decision: 'promote', variant_id: 'v-p1-banner', reason: 'Shoppers preferred it, "quoted", with a comma.', input: { revision: 0, confidence: 0.9 }, data: { cost_usd: 0.01 } }],
+    stages, phases: {}, lab: { results: {}, aa: null }, cost: { total: 0, discovery: 0, build: 0, lab: 0 }, files: [{ path: 'log.jsonl', group: 'Activity log', size: 120 }, { path: 'brief.json', group: 'Brief', size: 300 }],
+    startedAt: '2026-11-14T05:00:00Z', endedAt: '2026-11-14T07:00:00Z', experiment: null, variants: {}, competitors: { sites: [] }, captures: {}, patterns: { patterns: [] },
+  };
+  const S = { run, route: { name: 'run', runId: 'r-done' }, view: 'live', ui: { railHidden: false, railOpen: false, feedSeen: {}, feedFollow: true, follow: false }, results: null, config: { publicShopUrl: 'https://shop.example' } };
+  let html = renderRunPage(S);
+  assert.ok(!/Finished\.|You kept your current shop|class="now /.test(html), 'a done run has no end-of-run banner');
+  assert.ok(!/Activity log<\/span>|\/runs\/r-done\/log/.test(html), 'no Activity log link');
+  assert.ok(!RUN_VIEWS.some(([v]) => v === 'log'), 'log is not a run view');
+  assert.ok(!/Hide activity|Show activity/.test(html), 'the old toggle button is gone');
+  assert.match(html, /<button type="button" class="rail-handle is-shown" data-action="toggle-rail" aria-controls="rail-col" aria-expanded="true" aria-label="Hide agent activity"/);
+  assert.match(html, /<aside class="rail-col" id="rail-col"/);
+  assert.match(html, /data-action="export-log" data-format="json"[^>]*>[\s\S]*?Export log<\/button>/);
+  assert.match(html, /<header class="runhead runhead--bare">[\s\S]*?class="runhead__title"[\s\S]*?class="stats-wrap"/, 'stats sit in the header row next to the title; a done run has no action row');
+  assert.match(railHandle({ railHidden: true }), /class="rail-handle" [^>]*aria-expanded="false" aria-label="Show agent activity"/);
+  S.ui.railHidden = true;
+  assert.match(renderRunPage(S), /<div class="workspace" data-key="ws-r-done">/, 'hidden: no has-rail class (CSS hides the column)');
+  // Stopped runs: the pill says it; no banner either.
+  assert.ok(!/You stopped this run/.test(renderRunPage({ ...S, run: { ...run, status: 'stopped' } })));
+  // Export: JSON has every log entry with input/data and the file list; CSV escapes quotes and commas.
+  const x = logExport(run, '2026-11-14T08:00:00Z');
+  const j = JSON.parse(x.json);
+  assert.deepEqual([j.run_id, j.exported_at, j.log.length, j.log[0].input.confidence, j.log[0].data.cost_usd, j.files.map((f) => f.path)], ['r-done', '2026-11-14T08:00:00Z', 1, 0.9, 0.01, ['log.jsonl', 'brief.json']]);
+  assert.equal(x.base, 'r-done-activity');
+  const lines = x.csv.split('\r\n');
+  assert.equal(lines[0], 'time,who,step,decision,variant,what the console shows,reason as logged,input,data');
+  assert.match(lines[1], /^2026-11-14T06:00:00Z,agent,Lab,promote,.*"Shoppers preferred it, ""quoted"", with a comma\.",/);
+  assert.match(x.csv, /approved/, 'your approvals are rows too');
+  // Variants Lab column words.
+  assert.deepEqual([0.95, 0.7, 0.5, 0.2, 0.05].map((c) => shoppersWords({ confidence: c, effect_points: 0 })), ['Shoppers: prefer it', 'Shoppers: slightly prefer it', 'Shoppers: are split', 'Shoppers: slightly prefer your shop', 'Shoppers: prefer your shop']);
+  assert.equal(shoppersWords({ mean_diff: -0.01 }), null, 'older scoring: no verdict words');
+  assert.equal(picksWords({ picks: { variant: 14, control: 4, neither: 2 }, persona_count: 20 }), '14 of 20 preferred it');
+  // Live cards: the number named once above them; every card has the same status row.
+  const lrun = { run_id: 'r', approvals: { golive: { approved: true, split: { control: 50, 'v-p1-banner': 50 } } }, phases: { 'v-p1-banner': { title: 'Bar' } }, experiment: null };
+  const res = { reachable: true, arms: [{ variant_id: 'control', visitors: 100, add_to_cart: 10, rate: 0.1, ci_low: 0.05, ci_high: 0.17 }, { variant_id: 'v-p1-banner', visitors: 100, add_to_cart: 20, rate: 0.2, ci_low: 0.13, ci_high: 0.29 }] };
+  const cards = armCards(lrun, res);
+  assert.match(cards, /<p class="live-arms__head"[^>]*>Add-to-cart rate per version<\/p>/);
+  assert.ok(!/add-to-cart rate<\/span>/.test(cards), 'not repeated on each card');
+  assert.equal((cards.match(/class="arm__state"/g) || []).length, 2, 'a status row on every card, empty or not');
+});
+
+test('lab: "Who judged this run" is a plain card (no Details, no inputs); tabs show the verdict and the picks', async () => {
+  const { renderLab } = await import('../public/js/views/lab.js');
+  const run = { run_id: 'p', brief: { options: { persona_count: 20 } }, stages: [{ key: 'lab', state: 'done' }], files: [], variants: {}, captures: {}, log: [],
+    phases: { 'v-p2-popup': { variant_id: 'v-p2-popup', pattern_id: 'p2', title: 'Popup', page: 'cart', phase: 'scored', decision: 'promote', revision: 0 } },
+    lab: { aa: null, shots: [], results: { 'v-p2-popup': { variant_id: 'v-p2-popup', revision: 0, page: 'cart', persona_count: 20, invalid_votes: 0, picks: { variant: 14, control: 4, neither: 2 }, confidence: 0.86, combined_probability: 0.7, effect_points: 0.7, decision: 'promote', flags: [], decision_reasons: [], top_reasons: { for: [], against: [] } } } } };
+  const S = { ui: { labVariant: null, labRound: {} }, votes: {}, personas: { p: { source: 'run', shop_name: 'Volt', count: 20, segments: [{ id: 1, label: 'Upgraders', personas: 20, description: 'People who upgrade' }], inputs: ['Brief: x', 'Catalog: y'], reused: true } } };
+  const html = renderLab(run, S);
+  const panel = html.slice(html.indexOf('class="card lab-panel"'), html.indexOf('class="card aa'));
+  assert.ok(!/data-action="fold"|Built from|Brief: x/.test(panel), 'no Details button and no inputs');
+  assert.match(panel, /20 shoppers for <b>Volt<\/b> in 1 group: the same shoppers as your last run/);
+  assert.match(panel, /data-segment="1"[\s\S]*Upgraders[\s\S]*People who upgrade/, 'groups visible from the start');
+  assert.match(html, /class="tab__eff">Leaning better<\/span>[\s\S]*?<span class="tab__picks" title="14 of 20 preferred it · shoppers rated it higher \(\+0\.7 points out of 10\) · overall 70% towards the new version">14 of 20 shoppers preferred the new version<\/span>/);
+  assert.ok(!/\+0\.7\/10/.test(html), 'no bare "+0.7/10" anywhere on the Lab');
 });

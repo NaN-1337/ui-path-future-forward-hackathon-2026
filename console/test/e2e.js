@@ -10,14 +10,19 @@
 //      copies it into the temp RUNS_DIR (read-only source) and screenshots its competitors, captures, patterns,
 //      variant detail, lab and go-live approval. That copy is never approved and its runner is never started.
 //   5. explain mode (toggle, numbered callouts, a card whose run file opens), How it works, live-number wording,
-//      go-live at 50/30/20 percent, "Make it permanent" on the winner, Done within 2 s, "Reload data" (no-cache);
+//      go-live at 50/30/20 percent, "Make it permanent" on the winner, Done within 2 s;
 //   5b. History (the run's ledger), Connections (mock Vercel: connect, projects, token never in the page), Overview again;
 //   5c. a copy of the lucky fixture run (runs/patterns-lucky-history): inspiration sites, Research view, pattern origins;
 //   5d. explain everywhere: every route, an approval panel and the screenshot viewer have callouts that open; a stage
 //      change moves the page (follow the agent) and, right after a click on a step, offers the jump in a toast instead;
 //   6c. open a run from the sidebar Runs list, move between steps with the pipeline (the only step navigation), open
-//      Research and the Activity log from the run header; folded cards: a pattern card and a live card open with
-//      Details and stay open while you move around (screenshots 50-55, desktop and phone);
+//      Research from the run header; pattern cards show everything, the score sum in an ⓘ tooltip (keyboard focus too);
+//      no Activity log page (/log opens the run): the rail's Export log (JSON + CSV) and Reload data (no-cache); the edge
+//      handle hides/shows the rail (remembered; phone: an overlay, Escape closes); live cards share one height under one
+//      "Add-to-cart rate per version" heading (screenshots 09, 50-55, desktop and phone);
+//   6b. on a copy of runs/volt-regc (VOLT_RUN_DIR): failed variants fold into "Couldn't be built" at go-live with plain
+//      reasons; "See what happened" opens the Variants step; the Lab story; Patterns, the Variants list and "Who judged
+//      this run" (screenshots 60-67, desktop and phone);
 //   6. on a copy of the deployed run prod-e2e-202611132215 (PROD_RUN_DIR) with its variant folders copied into a
 //      temp SHOP_VARIANTS_DIR: the variant Code tab and its GitHub links, and the screenshot gallery
 //      (← / →, arrow buttons, click halves, zoom, Esc, swipe on a touch screen).
@@ -61,6 +66,10 @@ const PROD_RUN_DIR = [process.env.PROD_RUN_DIR, path.join(ROOT, 'runs', PROD_ID)
 // Lucky-mode fixture (hand-written test data: inspiration site, research.json, origins, history). Copied, never started.
 const LUCKY_ID = 'patterns-lucky-history';
 const LUCKY_RUN_DIR = [process.env.LUCKY_RUN_DIR, path.join(ROOT, 'runs', LUCKY_ID), mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'runs', LUCKY_ID)].find((d) => d && fs.existsSync(path.join(d, 'research.json')));
+// Owner QA run with two variants that couldn't be built (a deal bar on top of one, a design score too low on the other):
+// the go-live panel folds them into "Couldn't be built" with plain reasons. Copied, never approved or started.
+const VOLT_ID = 'volt-regc';
+const VOLT_RUN_DIR = [process.env.VOLT_RUN_DIR, path.join(ROOT, 'runs', VOLT_ID), mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'runs', VOLT_ID)].find((d) => d && fs.existsSync(path.join(d, 'variants', 'v-p6-takeover.json')));
 const VERCEL_TOKEN = 'e2e_vercel_token_7f3a9c21';
 const PROD_VARIANTS_DIR = [process.env.PROD_VARIANTS_DIR, mainCheckoutRoot() && path.join(mainCheckoutRoot(), 'shop/variants'), path.join(ROOT, 'shop/variants')].find(
   (d) => d && PROD_RUN_DIR && fs.readdirSync(path.join(PROD_RUN_DIR, 'variants')).some((f) => f.endsWith('.json') && fs.existsSync(path.join(d, f.replace(/\.json$/, ''), 'variant.json'))),
@@ -208,6 +217,22 @@ async function main() {
     console.log(`Lucky fixture run copied (read-only source): ${LUCKY_RUN_DIR}`);
   } else {
     console.log('No lucky fixture run found; skipping the inspiration / Research screenshots.');
+  }
+  if (VOLT_RUN_DIR) {
+    const voltDir = path.join(runsDir, VOLT_ID);
+    fs.cpSync(VOLT_RUN_DIR, voltDir, { recursive: true, filter: (src) => !/(runner\.(lock|pid|out)|stop\.json)$/.test(src) });
+    // The owner may have decided since: rewind the copy to the moment go-live waited (log up to that wait, no golive
+    // or winner approval), so the panel opens as it did in QA. Only the temp copy changes.
+    const logLines = fs.readFileSync(path.join(voltDir, 'log.jsonl'), 'utf8').split('\n').filter(Boolean);
+    const waitAt = logLines.findLastIndex((l) => { try { const e = JSON.parse(l); return e.decision === 'wait_approval' && e.data?.gate === 'golive'; } catch { return false; } });
+    if (waitAt >= 0) fs.writeFileSync(path.join(voltDir, 'log.jsonl'), `${logLines.slice(0, waitAt + 1).join('\n')}\n`);
+    const appr = JSON.parse(fs.readFileSync(path.join(voltDir, 'approvals.json'), 'utf8'));
+    delete appr.golive;
+    delete appr.winner;
+    fs.writeFileSync(path.join(voltDir, 'approvals.json'), JSON.stringify(appr, null, 2));
+    console.log(`Owner QA run copied (read-only source): ${VOLT_RUN_DIR}, rewound to its go-live wait`);
+  } else {
+    console.log(`No ${VOLT_ID} run found; skipping the "Couldn't be built" go-live checks.`);
   }
   if (SAMPLE_RUN_DIR) {
     fs.cpSync(SAMPLE_RUN_DIR, path.join(runsDir, sampleId), {
@@ -456,14 +481,14 @@ async function main() {
     const imgsOk = await page.evaluate(() => [...document.querySelectorAll('[data-panel="patterns"] .pattern__side img')].every((i) => i.complete && i.naturalWidth > 0));
     assert.ok(imgsOk, 'Evidence crops load');
     await shot(page, '04-approval-patterns');
-    // Folded cards show the score; Details spells out how it adds up. The agent's ticks are the top 3 buildable ideas.
+    // Cards are not expandable: everything shows; the score's ⓘ shows how it adds up (hover or keyboard focus).
     assert.ok((await page.locator('[data-panel="patterns"] [data-pattern-total]').count()) >= 3, 'score on each pattern card');
-    assert.equal(await page.locator('[data-panel="patterns"] [data-pattern-score]').count(), 0, 'folded: no sums');
+    assert.equal(await page.locator('[data-panel="patterns"] .pattern [data-action="fold"]').count(), 0, 'no Details button on pattern cards');
     const firstPat = page.locator('[data-panel="patterns"] .pattern').first();
-    await firstPat.locator('[data-action="fold"]').click();
-    await page.waitForSelector('[data-panel="patterns"] .pattern [data-pattern-score]');
-    assert.equal(await firstPat.locator('[data-action="fold"]').getAttribute('aria-expanded'), 'true');
-    assert.match(await page.locator('[data-panel="patterns"] [data-pattern-score]').first().innerText(), /0\.40·[\d.]+ how common[\s\S]*0\.15 base[\s\S]*=\s*\d\.\d\d/);
+    assert.ok(await firstPat.locator('.pattern__desc').isVisible(), 'the description is visible from the start');
+    await firstPat.locator('.stg-info').focus();
+    await page.waitForFunction(() => { const t = document.querySelector('[data-panel="patterns"] .pattern .stg-tip__body'); return t && getComputedStyle(t).visibility === 'visible'; });
+    assert.match(await firstPat.locator('[data-pattern-score]').innerText(), /0\.40·[\d.]+ how common[\s\S]*0\.15 base[\s\S]*=\s*\d\.\d\d/);
     const pre = await page.$$eval('[data-panel="patterns"] .pattern:has([data-preselected])', (els) => els.map((e) => e.dataset.key));
     const ticked = await page.$$eval('[data-panel="patterns"] input[data-gate-item="patterns"]:checked', (els) => els.map((e) => e.value));
     assert.deepEqual(pre.sort(), ticked.sort(), '"Pre-selected" marks exactly the ideas ticked by default');
@@ -502,7 +527,7 @@ async function main() {
     const n2 = await feedCount(page);
     assert.ok(n2 > n1, `Activity should grow after the patterns approval (${n1} -> ${n2})`);
     const feedText = await page.locator('#feed').innerText();
-    for (const s of ['A/A check', 'Retry', 'Revise', 'Promote']) assert.ok(feedText.includes(s), `Activity should include "${s}"`);
+    for (const s of ['Fairness check', 'Retry', 'Revise', 'Promote']) assert.ok(feedText.includes(s), `Activity should include "${s}"`);
 
     // 4-fixture. The stub lab writes no shopper panel and old-style results: add what the real lab writes (lab v3) while
     //    the runner waits at this gate: lab/personas/pool.json and confidence/effect/flags on one result.
@@ -555,14 +580,15 @@ async function main() {
 
     // 4b. Lab: who judged this run (the run's own shopper panel), honest numbers, explain on the panel
     await page.goto(`${BASE_URL}/runs/${runId}/lab`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('.lab-panel[data-panel-source="run"] [data-action="fold"]', { timeout: 10000 });
-    await page.click('.lab-panel [data-action="fold"]');
     await page.waitForSelector('.lab-panel[data-panel-source="run"] .lab-seg', { timeout: 10000 });
+    assert.equal(await page.locator('.lab-panel [data-action="fold"]').count(), 0, 'who judged: a plain card, no Details');
+    assert.ok(!/Built from/.test(await page.locator('.lab-panel').innerText()), 'no "Built from N inputs"');
     const panelText = await page.locator('.lab-panel').innerText();
     assert.match(panelText, /12 shoppers for Poteca in 4 groups/);
     assert.ok(panelText.includes(oldPool.segments[0].split(/[(:,]/)[0].trim()), 'segment labels from pool.json');
     await page.click('.tab[data-variant="v-p1-banner"]');
-    await page.waitForFunction(() => /Confidence: medium \(0\.84\)/.test(document.querySelector('.lab-main')?.innerText || ''), null, { timeout: 5000 });
+    await page.waitForFunction(() => /Leaning better\s+Overall · how sure: fairly sure \(84% towards the new version\)/.test(document.querySelector('.lab-main')?.innerText || ''), null, { timeout: 5000 });
+    assert.ok(!/Confidence|0\.50 = even split/.test(await page.locator('.lab-main').innerText()), 'no "Confidence" label on the lab card');
     assert.ok((await page.locator('.lab-main .lab-flags [data-flag="families_disagree"]').count()) === 1, 'flag shown on the result');
     await page.click('.topbar .xp-toggle');
     await page.waitForSelector('.xp[data-xp="shopper-panel"]');
@@ -577,7 +603,8 @@ async function main() {
     // Variants table: the honest score and its flag, never the old probability
     await page.goto(`${BASE_URL}/runs/${runId}/variants`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.variants-table tr[data-variant="v-p1-banner"] [data-labscore]');
-    assert.match(await page.locator('.variants-table tr[data-variant="v-p1-banner"] .stg-lab-cell').innerText(), /\+0\.6\/10 · confidence medium \(0\.84\)/);
+    assert.match(await page.locator('.variants-table tr[data-variant="v-p1-banner"] .stg-lab-cell').innerText(), /^Shoppers: slightly prefer it\s+Promote/);
+    assert.match(await page.locator('.variants-table tr[data-variant="v-p1-banner"] .stg-lab-cell').getAttribute('title'), /rated it higher \(\+0\.6 points out of 10\) · overall 84% towards the new version/, 'the numbers are in the tooltip');
     assert.ok(!/\bP 0\.\d/.test(await page.locator('.variants-table').innerText()), 'no "P 0.xx" in the variants table');
 
     await page.click('.turn [data-gate="golive"]');
@@ -603,7 +630,7 @@ async function main() {
     assert.match(await page.locator('[data-split-total]').innerText(), /Total 100%/);
     await page.evaluate(() => document.querySelector('[data-panel="golive"] .split-tools')?.scrollIntoView({ block: 'center' }));
     await shot(page, '05-approval-golive');
-    assert.match(await page.locator('[data-panel="golive"] .golive-row[data-key="v-p1-banner"]').innerText(), /\+0\.6\/10 · confidence medium \(0\.84\)[\s\S]*Model families disagree/, 'go-live row: honest score and flag chip');
+    assert.match(await page.locator('[data-panel="golive"] .golive-row[data-key="v-p1-banner"]').innerText(), /Leaning better · rated it higher \(\+0\.6 points out of 10\)[\s\S]*Model families disagree/, 'go-live row: the plain lab line and its flag chip');
     assert.ok(!/\bP 0\.\d/.test(await page.locator('[data-panel="golive"]').innerText()), 'no "P 0.xx" in the go-live panel');
     await page.click('[data-panel="golive"] .xp-toggle--panel');
     await page.waitForSelector('[data-panel="golive"] .xp[data-xp="golive-split"]');
@@ -641,7 +668,12 @@ async function main() {
     assert.match(liveText, /With \d+ visitors per version, differences under \d+\.\d points are noise/, 'The live view warns about noise');
     assert.match(liveText, /\d+ visitors/, 'visitors on each folded card');
     assert.ok(!/Page views|How to read the cards/.test(liveText), 'folded live cards: no page views, no reading key (it is in Explain)');
-    await scrollTo(page, '.arms');
+    // The big number is named once, above the cards; folded cards are all the same height whatever their tags.
+    assert.equal(await page.locator('.view--live .live-arms__head').innerText(), 'Add-to-cart rate per version');
+    assert.ok(!/add-to-cart rate\n/i.test(await page.locator('.view--live .arms').innerText()), 'not repeated on each card');
+    const armHeights = await page.$$eval('.view--live .arm', (els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    assert.ok(armHeights.length > 1 && armHeights.every((h) => h === armHeights[0]), `live cards share one height, got ${armHeights}`);
+    await scrollTo(page, '.live-arms__head', 120);
     await shot(page, '54-live-cards-collapsed-desktop');
     // A live card opens with Details: page views, add-to-cart count, traffic, the difference from your shop.
     const ctrlCard = page.locator('.view--live .arm[data-key="control"]');
@@ -682,7 +714,9 @@ async function main() {
     await page.waitForSelector('[data-panel]', { state: 'detached' });
     const winnerAppr = JSON.parse(fs.readFileSync(path.join(runsDir, runId, 'approvals.json'), 'utf8')).winner;
     assert.equal(winnerAppr.adopt, true, 'approvals.winner.adopt');
-    await page.waitForFunction(() => /permanent part of your shop/.test(document.querySelector('.now')?.innerText || ''), null, { timeout: 10000 });
+    // No end-of-run banner (the status pill and the Winner node say it); the rail logs that the winner was made permanent.
+    await page.waitForFunction(() => /Made permanent/.test(document.querySelector('#feed')?.innerText || ''), null, { timeout: 10000 });
+    assert.equal(await page.locator('.now').count(), 0, 'no end-of-run banner on a finished run');
     assert.ok(fs.existsSync(path.join(adoptedDir, 'v-p1-banner', 'variant.json')), 'the runner adopted the winner');
     const n3 = await feedCount(page);
     assert.ok(n3 > n2, `Activity should grow to done (${n2} -> ${n3})`);
@@ -737,7 +771,7 @@ async function main() {
     // 6a'. Explain on every page: at least one callout per route, and the first one opens its card
     await page.click('.topbar .xp-toggle');
     const routes = [['/', 'overview', 'shop-picker', '31-explain-overview'], ['/runs', 'runs'], ['/history?shop=poteca', 'history', 'history-ideas', '32-explain-history'], [`/how?run=${runId}`, 'how'], ['/connections', 'connections']];
-    for (const v of ['competitors', 'capture', 'patterns', 'variants', 'lab', 'live', 'log']) routes.push([`/runs/${runId}/${v}`, v, v === 'patterns' ? 'pattern-score' : null, v === 'patterns' ? '35-explain-pattern-score-breakdown' : null]);
+    for (const v of ['competitors', 'capture', 'patterns', 'variants', 'lab', 'live']) routes.push([`/runs/${runId}/${v}`, v, v === 'patterns' ? 'pattern-score' : null, v === 'patterns' ? '35-explain-pattern-score-breakdown' : null]);
     if (LUCKY_RUN_DIR) routes.push([`/runs/${LUCKY_ID}/research`, 'research']);
     for (const [r, name, key, shotName] of routes) {
       await page.goto(BASE_URL + r, { waitUntil: 'networkidle' });
@@ -777,7 +811,7 @@ async function main() {
     await page.waitForSelector('.loop__grid');
     await page.waitForSelector('.how__run');
     const how = await page.locator('.page--how').innerText();
-    for (const t of ['Competitors', 'Captures', 'Patterns', 'Variants', 'Lab', 'Live test', 'Winner', 'Your approval 4 of 4', 'Where things live', 'variants/' + runId, 'Lab confidence', 'Shopper panel', 'grouped', 'Confidence interval', 'Needs facts', 'This run']) {
+    for (const t of ['Competitors', 'Captures', 'Patterns', 'Variants', 'Lab', 'Live test', 'Winner', 'Your approval 4 of 4', 'Where things live', 'variants/' + runId, 'Lab verdict', 'Shopper panel', 'grouped', 'Confidence interval', 'Needs facts', 'This run']) {
       assert.ok(how.includes(t), `How it works should mention "${t}"`);
     }
     assert.equal(await page.locator('.loop__gate').count(), 4, 'The four approvals are marked on the loop');
@@ -808,49 +842,54 @@ async function main() {
     await page.waitForURL(`**/runs/${runId}/patterns`);
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, '51-run-pipeline-nav-desktop');
-    // A pattern card opens with Details and stays open after moving to another step and back.
-    await page.waitForSelector('.patterns .pattern [data-action="fold"]');
-    // The first card was opened in the patterns approval panel: the same card, so it is still open here. Fold it.
-    assert.equal(await page.locator('.patterns .pattern').first().locator('[data-action="fold"]').getAttribute('aria-expanded'), 'true', 'a card opened in the approval panel is open on the page too');
-    const opened = page.locator('.patterns [data-action="fold"][aria-expanded="true"]');
-    for (let n = await opened.count(); n > 0; n = await opened.count()) {
-      await opened.first().click();
-      await page.waitForFunction((left) => document.querySelectorAll('.patterns [data-action="fold"][aria-expanded="true"]').length < left, n);
-    }
-    await page.waitForFunction(() => !document.querySelector('.patterns [data-pattern-score]'));
+    // Pattern cards show everything; the score's ⓘ explains the sum on hover and on keyboard focus (screenshots 52-53).
+    assert.equal(await page.locator('.patterns .pattern [data-action="fold"]').count(), 0, 'pattern cards are not expandable');
+    assert.match(await page.locator('.stage .view__head .lede').innerText(), /^The agent found \d+ ideas? your competitors use and your shop doesn’t\. They’re ranked by how common, how visible and how easy to build they are\.$/);
+    assert.equal(await page.locator('.stage .view__head .lede b').count(), 1, 'the number and noun are bold');
     await scrollTo(page, '.patterns');
-    await shot(page, '52-patterns-collapsed-desktop');
+    await shot(page, '52-patterns-desktop');
     const pat0 = page.locator('.patterns .pattern').first();
-    await pat0.locator('[data-action="fold"]').click();
-    await page.waitForSelector('.patterns .pattern [data-pattern-score]');
-    assert.ok((await pat0.innerText()).includes('How the score adds up'), 'opened card: the score sum');
-    await scrollTo(page, '.patterns');
-    await shot(page, '53-patterns-expanded-desktop');
-    await page.click('.pnode[data-key="lab"] a');
-    await page.waitForURL(`**/runs/${runId}/lab`);
-    await page.click('.pnode[data-key="patterns"] a');
-    await page.waitForSelector('.patterns .pattern [data-pattern-score]');
-    assert.equal(await page.locator('.patterns .pattern').first().locator('[data-action="fold"]').getAttribute('aria-expanded'), 'true', 'the card is still open after moving away and back');
-    // Keyboard: Details is a button; Enter folds it again.
-    await page.locator('.patterns .pattern').first().locator('[data-action="fold"]').focus();
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => !document.querySelector('.patterns [data-pattern-score]'));
+    await pat0.locator('.stg-info').focus();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.patterns .pattern .stg-tip__body')).visibility === 'visible');
+    assert.match(await pat0.locator('.stg-tip__body').innerText(), /How the score adds up/);
+    await shot(page, '53-patterns-score-tooltip-desktop');
+    await page.keyboard.press('Tab');
 
-    // 7. Activity log (from the run header) with artifacts; file viewer; traversal blocked
-    await page.click('.run-views__link[href$="/log"]');
-    await page.waitForSelector('.feed--wide');
-    assert.equal(await page.locator('.run-views__link.is-active[href$="/log"]').count(), 1, 'the Activity log link shows it is open');
-    assert.equal(await page.locator('.pnode.is-selected').count(), 0, 'no step selected on the Activity log');
-    // "Reload data": a no-cache re-read of the run files, with a tooltip that says so
+    // 7. The rail is the run's log: no Activity log page (old /log links open the run), Export log downloads it all,
+    //    Reload data re-reads the files; the edge handle hides and shows the rail.
+    assert.equal(await page.locator('.run-views__link[href$="/log"]').count(), 0, 'no Activity log link in the run header');
+    await page.goto(`${BASE_URL}/runs/${runId}/log`, { waitUntil: 'networkidle' });
+    await page.waitForURL(`**/runs/${runId}`);
+    await page.waitForSelector('.rail .rail__export');
+    assert.equal(await page.locator('.now').count(), 0, 'a finished run has no end-of-run banner');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.rail [data-action="export-log"][data-format="json"]')]);
+    assert.equal(dl.suggestedFilename(), `${runId}-activity.json`);
+    const exported = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.equal(exported.run_id, runId);
+    assert.ok(exported.log.length >= 20 && exported.log.every((e) => e.ts && e.step), 'every log entry, with its fields');
+    assert.ok(exported.log.some((e) => e.input && Object.keys(e.input).length), 'inputs are in the export');
+    assert.ok(exported.files.some((f) => f.path === 'brief.json'), 'the run’s file list is in the export');
+    const [dlc] = await Promise.all([page.waitForEvent('download'), page.click('.rail [data-action="export-log"][data-format="csv"]')]);
+    assert.equal(dlc.suggestedFilename(), `${runId}-activity.csv`);
+    assert.match(fs.readFileSync(await dlc.path(), 'utf8'), /^\ufefftime,who,step,decision,variant,what the console shows,reason as logged,input,data\r\n/);
     assert.match(await page.locator('#reload-tip').textContent(), /Re-reads every file of this run from disk, skipping the console’s caches/);
     const fresh = page.waitForResponse((r) => r.url().includes(`/api/runs/${runId}/state?fresh=1`));
     await page.click('#reload-data');
     assert.equal((await fresh).headers()['cache-control'], 'no-store');
-    await page.click('a.file-link[data-file-path="brief.json"]');
-    await page.waitForSelector('#artifact-modal');
-    await page.waitForFunction((id) => document.getElementById('artifact-modal-body')?.innerText.includes(id), runId, { timeout: 5000 });
-    await page.click('#artifact-modal-close');
-    await shot(page, '09-agent-log');
+    // Edge handle: Enter hides the rail, the chevron flips, and it stays hidden after a reload; Enter brings it back.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(page, '09-run-header-rail-shown-desktop');
+    await page.locator('.rail-handle').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.rail-handle[aria-expanded="false"]');
+    assert.ok(!(await page.locator('.rail-col').isVisible()), 'rail hidden');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.rail-handle[aria-expanded="false"]');
+    await shot(page, '09b-run-header-rail-hidden-desktop');
+    await page.locator('.rail-handle').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.rail-handle[aria-expanded="true"]');
+    assert.ok(await page.locator('.rail-col').isVisible(), 'rail shown again');
     const traversal = await fetch(`${BASE_URL}/runs/${runId}/files/..%2F..%2Fpackage.json`);
     assert.ok(!traversal.ok && traversal.status >= 400, `Path traversal must be blocked, got HTTP ${traversal.status}`);
 
@@ -1081,16 +1120,26 @@ async function main() {
     await phoneShot('50-sidebar-runs-phone');
     await phone.click(`.sidebar .run-nav__item[href="/runs/${runId}"]`);
     await phone.waitForSelector('.sidebar:not(.is-open)');
+    // Phone: the header stacks; the rail is closed and the edge handle opens it over the page; Escape closes it.
+    await phone.evaluate(() => window.scrollTo(0, 0));
+    assert.ok(!(await phone.locator('.rail-col').isVisible()), 'phone: the rail starts closed');
+    await phoneShot('09c-run-header-phone');
+    await phone.click('.rail-handle');
+    await phone.waitForSelector('.workspace.rail-open .rail-col');
+    assert.ok(await phone.locator('.rail-col').isVisible(), 'phone: the rail opens over the page');
+    assert.equal(await phone.getAttribute('.rail-handle', 'aria-expanded'), 'true');
+    await phoneShot('09d-rail-overlay-phone');
+    await phone.keyboard.press('Escape');
+    await phone.waitForSelector('.workspace:not(.rail-open)');
     await phone.click('.pnode[data-key="patterns"] a');
     await phone.waitForURL(`**/runs/${runId}/patterns`);
     await phone.evaluate(() => window.scrollTo(0, 0));
     await phoneShot('51-run-pipeline-nav-phone');
     await phone.evaluate(() => { const el = document.querySelector('.patterns'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
-    await phoneShot('52-patterns-collapsed-phone');
-    await phone.locator('.patterns .pattern').first().locator('[data-action="fold"]').click();
-    await phone.waitForSelector('.patterns [data-pattern-score]');
+    await phoneShot('52-patterns-phone');
+    await phone.locator('.patterns .pattern').first().locator('.stg-info').focus();
     await phone.evaluate(() => { const el = document.querySelector('.patterns'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
-    await phoneShot('53-patterns-expanded-phone');
+    await phoneShot('53-patterns-score-tooltip-phone');
     await phone.click('.pnode[data-key="live"] a');
     await phone.waitForSelector('.view--live .arm .bignum');
     await phone.evaluate(() => { const el = document.querySelector('.arms'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
@@ -1133,6 +1182,90 @@ async function main() {
       await tp.screenshot({ path: path.join(SHOTS_DIR, '24-phone-gallery.png') });
       console.log('  shot 24-phone-gallery.png (swiped next and back)');
       await touchCtx.close();
+    }
+
+    // 10c. Variants that couldn't be built (copy of volt-regc): not choices at go-live, but one collapsed group at the
+    // bottom with a plain reason each; "See what happened" opens the variant in the Variants step (screenshots 60-61).
+    if (VOLT_RUN_DIR) {
+      for (const [tag, viewport] of [['desktop', VIEWPORT], ['phone', { width: 390, height: 844 }]]) {
+        const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+        const vp = await ctx.newPage();
+        vp.on('pageerror', (e) => problems.push(`page error (${VOLT_ID} ${tag}): ${e.message}`));
+        await vp.goto(`${BASE_URL}/runs/${VOLT_ID}?approve=golive`, { waitUntil: 'networkidle' });
+        await vp.waitForSelector('.panel[data-gate="golive"] .golive-unbuilt');
+        assert.equal(await vp.locator('.panel input[data-gate-item="golive"]').count(), 3, 'go-live choices: the baseline and the two verified variants');
+        assert.equal(await vp.locator('.golive-unbuilt__row').count(), 0, 'the group starts collapsed');
+        const panelText = await vp.locator('.panel').innerText();
+        assert.ok(!/Still failing|check failed|vt-deal/.test(panelText), 'no raw failure text in the go-live panel');
+        await vp.click('.golive-unbuilt [data-action="fold"]');
+        await vp.waitForSelector('.golive-unbuilt__row');
+        assert.match(await vp.locator('.golive-unbuilt').innerText(), /Couldn’t be built \(2\)[\s\S]*Didn’t meet the design bar \(5\/10\)[\s\S]*Volt’s own deal bar covers it/);
+        assert.match(await vp.locator('.golive-unbuilt__row[data-key="v-p6-takeover"] .golive-unbuilt__why').getAttribute('title'), /is covered by <span class="vt-deal__ends">/, 'the raw text is the tooltip');
+        await vp.evaluate(() => { const b = document.querySelector('.panel__body'); const g = document.querySelector('.golive-unbuilt'); b.scrollTop = g.offsetTop - b.clientHeight + g.offsetHeight + 24; });
+        const over = await vp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(over <= 1, `go-live panel scrolls sideways by ${over}px (${tag})`);
+        await settle(vp);
+        await vp.screenshot({ path: path.join(SHOTS_DIR, `60-golive-couldnt-be-built-${tag}.png`) });
+        console.log(`  shot 60-golive-couldnt-be-built-${tag}.png`);
+        await vp.click('.golive-unbuilt__row[data-key="v-p6-takeover"] [data-action="goto"]');
+        await vp.waitForURL(`**/runs/${VOLT_ID}/variants`);
+        await vp.waitForSelector('.variant-detail[data-key="detail-v-p6-takeover"] .stg-why-note');
+        assert.equal(await vp.locator('.panel').count(), 0, 'the link closes the approval panel');
+        assert.match(await vp.locator('.stg-why-note').innerText(), /Couldn’t be built: Volt’s own deal bar covers it\./);
+        assert.match(await vp.locator('.attempts').innerText(), /Its title is too wide on a phone[\s\S]*Didn’t meet the design bar \(4\/10\)[\s\S]*Volt’s own deal bar covers it/);
+        await vp.evaluate(() => { const el = document.querySelector('.variant-detail'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
+        await settle(vp);
+        await vp.screenshot({ path: path.join(SHOTS_DIR, `61-variants-failed-variant-${tag}.png`) });
+        console.log(`  shot 61-variants-failed-variant-${tag}.png`);
+        await vp.evaluate(() => { const el = document.querySelector('.attempts'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 140); });
+        await settle(vp);
+        await vp.screenshot({ path: path.join(SHOTS_DIR, `61b-variants-failed-attempts-${tag}.png`) });
+        console.log(`  shot 61b-variants-failed-attempts-${tag}.png`);
+        // The Lab in a shop owner's words: the takeover's mixed signals, then a promoted variant (screenshots 62-63).
+        for (const [vid, name, story] of [
+          ['v-p6-takeover', '62-lab-story-takeover', /Unclear[\s\S]*In the screenshot vote, 12 of 20 shoppers preferred your current shop\. But when shoppers actually browsed, 5 of 6 added to cart with the new version vs 1 of 5 with yours\. Mixed signals → we’d improve it once more \(or you decide\)\./],
+          ['v-p2-popup', '63-lab-story-promoted', /Clear win[\s\S]*16 of 20 shoppers preferred the new version[\s\S]*we recommend it for the live test/],
+        ]) {
+          await vp.goto(`${BASE_URL}/runs/${VOLT_ID}/lab`, { waitUntil: 'networkidle' });
+          await vp.click(`.tab[data-variant="${vid}"]`);
+          await vp.waitForSelector(`.lab-main[data-key^="lab-${vid}-"] .lab-story`);
+          const labText = await vp.locator('.lab-main').innerText();
+          assert.match(labText, story);
+          assert.match(labText, /Screenshot vote[\s\S]*Browsing/);
+          assert.ok(!/Confidence|0\.50 = even split|average rating gain/.test(labText), `no maths labels on the ${vid} card`);
+          await vp.evaluate(() => { const el = document.querySelector('.lab-main'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
+          await settle(vp);
+          await vp.screenshot({ path: path.join(SHOTS_DIR, `${name}-${tag}.png`) });
+          console.log(`  shot ${name}-${tag}.png`);
+        }
+        assert.match(await vp.locator('.aa__result').innerText(), /We showed shoppers the same page twice: 17 of 20 saw no difference/);
+        assert.equal(await vp.locator('.lab-panel [data-action="fold"]').count(), 0, 'who judged: plain card');
+        await vp.evaluate(() => { const el = document.querySelector('.lab-panel'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
+        await settle(vp);
+        await vp.screenshot({ path: path.join(SHOTS_DIR, `67-lab-who-judged-${tag}.png`) });
+        console.log(`  shot 67-lab-who-judged-${tag}.png`);
+        // Patterns and the Variants list on real data.
+        await vp.goto(`${BASE_URL}/runs/${VOLT_ID}/patterns`, { waitUntil: 'networkidle' });
+        await vp.waitForSelector('.patterns .pattern .pattern__desc');
+        await settle(vp);
+        await vp.screenshot({ path: path.join(SHOTS_DIR, `65-patterns-${tag}.png`) });
+        console.log(`  shot 65-patterns-${tag}.png`);
+        await vp.goto(`${BASE_URL}/runs/${VOLT_ID}/variants`, { waitUntil: 'networkidle' });
+        await vp.waitForSelector('.variants-table .stg-lab-cell');
+        const labCells = await vp.locator('.variants-table .stg-lab-cell').allInnerTexts();
+        assert.ok(labCells.every((t) => /^Shoppers: .+\s(Promote|Revise|Drop|Your call)/.test(t.replace(/\s+/g, ' '))), `Lab column in owner words: ${labCells}`);
+        assert.ok(!/\/10|confidence/.test(labCells.join(' ')), 'no "/10" or "confidence" in the Lab column');
+        await vp.evaluate(() => { const el = document.querySelector('.variants-table'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 64); });
+        await settle(vp);
+        await vp.screenshot({ path: path.join(SHOTS_DIR, `66-variants-list-${tag}.png`) });
+        console.log(`  shot 66-variants-list-${tag}.png`);
+        const overLab = await vp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(overLab <= 1, `Lab scrolls sideways by ${overLab}px (${tag})`);
+        await ctx.close();
+      }
+      const after = fs.readdirSync(path.join(runsDir, VOLT_ID));
+      assert.ok(!after.includes('runner.pid') && !after.includes('runner.lock'), 'The volt-regc copy was never started');
+      assert.ok(!JSON.parse(fs.readFileSync(path.join(runsDir, VOLT_ID, 'approvals.json'), 'utf8')).golive, 'The volt-regc copy was never approved');
     }
 
     assert.deepEqual(problems, [], `Browser problems:\n${problems.join('\n')}`);

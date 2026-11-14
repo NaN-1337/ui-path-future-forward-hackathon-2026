@@ -1,11 +1,13 @@
 // Stage detail views: competitors, captures, patterns, variants.
 import { esc, attr } from '../dom.js';
-import { statusIcon, chip, host, pct, money, fileUrl, PAGE_NAMES, TYPE_NAMES, ICONS, modelName, DECISION_COPY, GATE_COPY, clock, num, dateTime, ORIGIN_COPY, OUTCOME_COPY, STRENGTH_COPY, labScore, labScoreHtml } from '../ui.js';
+import { statusIcon, chip, host, pct, money, fileUrl, PAGE_NAMES, TYPE_NAMES, ICONS, modelName, DECISION_COPY, GATE_COPY, clock, num, dateTime, ORIGIN_COPY, OUTCOME_COPY, STRENGTH_COPY, labScore, labScoreHtml, flagChips } from '../ui.js';
 import { patternScoreBreakdown, matchBreakdown, n2 } from '../scores.js';
 import { xp } from '../explain.js';
 import { codeBlock, LANG_NAMES } from '../code.js';
 import { sourceItem, strengthChip } from './research.js';
 import { foldButton, foldBody } from '../fold.js';
+import { attemptReason, variantReason, reasonCtx, belowDesignBar, plainReason } from '../reasons.js';
+import { keptRound, shoppersWords, numbersLine } from '../labwords.js';
 
 const PAGES = ['home', 'category', 'product', 'cart'];
 /** The capture slots the run asked for (brief.options.capture), plus any extra captured: home, category, product, product-2, … */
@@ -106,7 +108,9 @@ export function sumHtml(terms, extras, factors, total, adjustment = null) {
   return `${factors.length ? `<span class="stg-sum__p">(</span>${body}<span class="stg-sum__p">)</span>${f}` : body}${adj}<span class="stg-sum__op">=</span><span class="stg-sum__total">${total.toFixed(2)}</span>`;
 }
 
-/** "0.40·0.75 how common + 0.25·1.0 visible + 0.20·0.5 cheap to build + 0.15 base = 0.80" for one pattern (under Details). */
+const INFO = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="7.25" y="7" width="1.5" height="4.5" fill="currentColor"/><rect x="7.25" y="4.5" width="1.5" height="1.5" fill="currentColor"/></svg>`;
+
+/** "0.40·0.75 how common + 0.25·1.0 visible + 0.20·0.5 cheap to build + 0.15 base = 0.80" for one pattern. */
 export function patternScoreLine(run, p) {
   const b = patternScoreBreakdown(p, { research: run.research });
   const html = sumHtml(
@@ -117,6 +121,12 @@ export function patternScoreLine(run, p) {
     b.adjustment ? [b.adjustment, b.adjustmentLabel] : null,
   );
   return `<p class="stg-score stg-score--pattern small" data-pattern-score="${esc(p.id)}"><span class="stg-score__k">How the score adds up</span><span class="stg-sum">${html}</span></p>`;
+}
+
+/** The score's ⓘ: hover or focus shows how it adds up (.tip-wrap/.tip tooltip; the button is the keyboard stop). */
+export function patternScoreTip(run, p, where = '') {
+  const id = `tip-${where ? `${where}-` : ''}score-${String(p.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  return `<span class="tip-wrap stg-tip"><button type="button" class="stg-info" aria-describedby="${id}" aria-label="How the score of ${esc(p.title)} adds up">${INFO}</button><span class="tip stg-tip__body" role="tooltip" id="${id}">${patternScoreLine(run, p).replace(/^<p /, '<span ').replace(/<\/p>$/, '</span>')}</span></span>`;
 }
 
 const LEFT_OUT_STAGE = {
@@ -320,7 +330,6 @@ export function patternRow(run, p, { selectable = false, checked = false, explai
     const h = host((run.competitors?.sites || []).find((s) => s.id === x.site)?.url || x.site);
     return shot(run, x.crop, esc(h), 'shot--ev', { title: `${h} · ${PAGE_NAMES[x.page] || x.page} page · evidence for “${p.title}”` });
   };
-  const key = `pattern:${run.run_id}:${p.id}`;
   const needs = /review|rating/i.test(`${p.title} ${p.facts_note}`) ? 'Needs real reviews' : 'Needs real shop facts';
   const more = `
       <p class="pattern__desc">${esc(p.description)}</p>
@@ -333,8 +342,7 @@ export function patternRow(run, p, { selectable = false, checked = false, explai
               .join('')}</p>`
           : ''
       }
-      ${ev.length > 1 ? `<div class="pattern__ev" aria-label="More evidence">${ev.slice(1).map(evShot).join('')}</div>` : ''}
-      ${patternScoreLine(run, p)}`;
+      ${ev.length > 1 ? `<div class="pattern__ev" aria-label="More evidence">${ev.slice(1).map(evShot).join('')}</div>` : ''}`;
   return `<article class="pattern${blocked ? ' is-blocked' : ''}${checked ? ' is-checked' : ''}${selectable ? ' pattern--pick' : ''}" data-key="${esc(p.id)}" id="${where ? `${where}-` : ''}pattern-${esc(p.id)}">
     ${control}
     <div class="pattern__rank" title="Rank">${p.rank}</div>
@@ -347,14 +355,13 @@ export function patternRow(run, p, { selectable = false, checked = false, explai
       </div>
       <div class="pattern__sum">
         <span class="metric">${explain ? xp('pattern-metrics') : ''}<span class="metric__label">How common</span><span class="meter"><span class="meter__bar"><i style="width:${Math.round(p.frequency * 100)}%"></i></span><span>${pct(p.frequency)} of shops</span></span></span>
-        <span class="metric pattern__score" data-pattern-total="${esc(p.id)}"${explain ? ' data-xp-host' : ''}><span class="metric__label">Score${explain ? xp('pattern-score') : ''}</span><b>${score.toFixed(2)}</b></span>
+        <span class="metric pattern__score" data-pattern-total="${esc(p.id)}"${explain ? ' data-xp-host' : ''}><span class="metric__label">Score${explain ? xp('pattern-score') : ''}</span><span class="pattern__scorev"><b>${score.toFixed(2)}</b>${patternScoreTip(run, p, where)}</span></span>
         ${preselected ? `<span class="stg-score__pre" data-preselected>${ICONS.agent}Pre-selected: top 3 by score</span>` : ''}
         ${blocked ? `<span class="pattern__needs" data-needs-facts>${statusIcon('warn', { size: 'xs', label: false })}${needs}</span>` : ''}
-        ${foldButton(key, { name: p.title, where })}
       </div>
     </div>
     <div class="pattern__side">${ev[0] ? evShot(ev[0]) : ''}</div>
-    ${foldBody(key, more, { where, cls: 'pattern__more' })}
+    <div class="pattern__more">${more}</div>
   </article>`;
 }
 
@@ -375,7 +382,7 @@ export function renderPatterns(run, ui) {
   const present = run.patterns.self_audit?.present_types || [];
   const pre = new Set(preselectedIds(run));
   return `<section class="view">
-    ${viewHead('Patterns', `The agent found ${pats.length} things competitors do that your shop doesn’t, ranked by how common, how visible and how easy they are to build. Details on a card shows the evidence and how its score adds up.`, '', 'patterns')}
+    ${viewHead('Patterns', `The agent found <b>${pats.length} ${pats.length === 1 ? 'idea' : 'ideas'}</b> your competitors use and your shop doesn’t. They’re ranked by how common, how visible and how easy to build they are.`, '', 'patterns')}
     ${present.length ? `<div class="note">${statusIcon('done', { size: 'sm' })}<span>Your shop already has: ${present.map((t) => esc(TYPE_NAMES[t] || t)).join(', ')}.</span></div>` : ''}
     <div class="card patterns" data-gallery="patterns">${shown.map((p, i) => patternRow(run, p, { explain: i === 0, preselected: !run.approvals.patterns && pre.has(p.id) })).join('')}</div>
     ${sorted.length > 8 ? `<button type="button" class="btn btn--ghost block-btn" data-action="toggle-patterns">${ui.patternsAll ? 'Show top 8' : `Show all ${sorted.length} ideas`}</button>` : ''}
@@ -431,12 +438,15 @@ export function variantShot(run, vid, rev, page) {
  * Details: the check chips with their messages, the escalation decision and what the builder said.
  */
 function attemptsTimeline(run, v) {
-  const names = Object.fromEntries(CHECKS);
+  const ctx = reasonCtx(run, v.variant_id);
   return `<ol class="attempts">${v.attempts
     .map((a, i) => {
       const prev = v.attempts[i - 1];
-      const bad = Object.entries(a.checks || {}).filter(([, c]) => c && c.pass === false).map(([k]) => names[k] || k);
-      const failed = a.error || bad.length;
+      const bad = Object.entries(a.checks || {}).filter(([, c]) => c && c.pass === false).map(([k]) => k);
+      // Verified below the design bar: only the design check "failed", with the builder's "Below the design bar:" text.
+      const belowBar = !a.error && bad.length === 1 && bad[0] === 'design' && /^below the design bar/i.test(a.checks.design.detail || '');
+      const failed = !belowBar && (a.error || bad.length);
+      const why = attemptReason(a, ctx);
       const escalated = prev && prev.model && a.model && prev.model !== a.model;
       const key = `attempt:${run.run_id}:${v.variant_id || ''}:${v.revision ?? 0}:${a.n}`;
       const more = `${escalated ? `<p class="callout callout--agent"><b>Agent decision:</b> attempt ${prev.n} failed a check, so the builder retried on a stronger model, ${esc(modelName(a.model))}, with the failure as feedback.</p>` : ''}
@@ -444,10 +454,10 @@ function attemptsTimeline(run, v) {
           ${a.error && !bad.length ? `<p class="check-fail">${esc(a.error)}</p>` : ''}
           ${a.agent_said ? `<p class="attempt__said"><span class="muted">Builder said:</span> ${esc(a.agent_said)}</p>` : ''}`;
       return `<li class="attempt${failed ? ' is-failed' : ''}" data-key="a${a.n}">
-        ${statusIcon(failed ? 'failed' : 'done', { size: 'sm' })}
+        ${statusIcon(failed ? 'failed' : belowBar ? 'warn' : 'done', { size: 'sm' })}
         <div class="attempt__body">
           <div class="attempt__head"><b>Attempt ${a.n}</b><span class="muted">${esc(clock(a.started_at))}</span>${a.model ? `<span class="tag ${escalated ? 'tag--agent' : ''}">${ICONS.agent}${esc(modelName(a.model))}</span>` : ''}${a.cost_usd != null ? `<span class="muted">${money(a.cost_usd)}</span>` : ''}
-            <span class="attempt__sum${failed ? ' is-failed' : ''}">${bad.length ? `Failed: ${esc(bad.join(', '))}` : a.error ? 'Failed' : 'All checks passed'}</span>
+            <span class="attempt__sum${failed ? ' is-failed' : belowBar ? ' is-warn' : ''}"${why?.raw ? ` title="${esc(why.raw)}"` : ''}>${why ? esc(why.text) : 'All checks passed'}</span>
             ${foldButton(key, { name: `attempt ${a.n}` })}</div>
           ${foldBody(key, more, { cls: 'attempt__more' })}
         </div>
@@ -475,6 +485,31 @@ function rounds(run, vid) {
   </div>`;
 }
 
+/**
+ * The Lab column: what shoppers did, in words, and the decision ("Shoppers: slightly prefer it · Promote"). The numbers
+ * (picks, rating, browsing, overall) are in the tooltip. Results scored before the honest verdict say "older scoring", quietly.
+ */
+function labCell(lr, d) {
+  const words = shoppersWords(lr);
+  const dc = DECISION_COPY[d];
+  return `<span class="stg-lab-cell" data-labscore title="${esc(numbersLine(lr))}">${words ? `<span class="stg-lab-cell__words">${esc(words)}</span>` : '<span class="muted small">Older scoring</span>'}<span class="stg-lab-cell__chips">${chip(dc?.label || d, dc?.tone)}${flagChips(lr.flags)}</span></span>`;
+}
+
+/** The line under a variant's name in the table: its phase, and for one that couldn't be built why, in plain words. */
+function rowSub(run, x, label) {
+  const round = x.revision ? `, round ${x.revision + 1}` : '';
+  if (x.phase === 'failed' || x.phase === 'blocked') {
+    const why = variantReason(run, x.variant_id);
+    return `<div class="muted small stg-why" title="${esc(why.raw || why.text)}">${esc(label)}${round} · ${esc(why.text)}</div>`;
+  }
+  return `<div class="muted small">${esc(label)}${round}</div>${belowDesignBar(run.variants[x.variant_id]) ? belowBarChip(run, x.variant_id) : ''}`;
+}
+/** Amber chip for a variant that was verified below the design bar (still selectable at go-live). */
+export function belowBarChip(run, vid) {
+  const v = run.variants?.[vid];
+  return belowDesignBar(v) ? chip('Below design bar', 'warn', ` title="${esc(v.checks.design.detail || '')}" data-below-bar="${esc(vid)}"`) : '';
+}
+
 export function renderVariants(run, ui, S = { code: {} }) {
   const ph = Object.values(run.phases);
   if (!ph.length) return viewHead('Variants', 'One variant per idea you picked.') + `<div class="card empty-card"><p class="muted">Variants are built after you pick the ideas.</p></div>`;
@@ -498,10 +533,10 @@ export function renderVariants(run, ui, S = { code: {} }) {
             const [st, label] = phaseLabel(x.phase);
             const models = [...new Set((vv?.attempts || []).map((a) => a.model).filter(Boolean))];
             return `<tr data-key="${esc(x.variant_id)}" class="row-select${x.variant_id === sel ? ' is-selected' : ''}" data-action="select-variant" data-variant="${esc(x.variant_id)}" tabindex="0">
-              <td><div class="row-title">${statusIcon(st, { size: 'sm' })}<div><div class="cell-title">${esc(x.title)}</div><div class="muted small">${esc(label)}${x.revision ? `, round ${x.revision + 1}` : ''}</div></div></div></td>
+              <td><div class="row-title">${statusIcon(st, { size: 'sm' })}<div class="stg-vname"><div class="cell-title">${esc(x.title)}</div>${rowSub(run, x, label)}</div></div></td>
               <td>${vv ? checkChips(vv.checks) : '<span class="muted small">Waiting</span>'}</td>
               <td>${vv ? `${vv.attempts.length}${models.length > 1 ? ` <span class="tag tag--agent" title="${esc(models.map(modelName).join(' then '))}">escalated</span>` : ''}` : '–'}</td>
-              <td>${lr ? `<span class="stg-lab-cell">${labScoreHtml(lr)} ${chip(DECISION_COPY[x.decision || lr.decision]?.label || lr.decision, DECISION_COPY[x.decision || lr.decision]?.tone)}</span>` : x.phase === 'voting' ? `<span class="muted small">Voting…</span>` : '–'}</td>
+              <td>${lr ? labCell(lr, x.decision || lr.decision) : x.phase === 'voting' ? `<span class="muted small">Voting…</span>` : '–'}</td>
               <td class="num">${vv ? money(vv.cost_usd) : '–'}</td>
             </tr>`;
           })
@@ -511,7 +546,7 @@ export function renderVariants(run, ui, S = { code: {} }) {
     <div class="variant-detail block" data-key="detail-${esc(sel)}" data-gallery="variant">
       <div class="card">
         <div class="card__head card__head--wrap">
-          <div><h3 class="h3">${esc(p.title)}</h3><p class="muted small">Flag ${esc(sel)} on the ${esc((PAGE_NAMES[page] || page).toLowerCase())} page${v ? `, round ${rev + 1}` : ''}</p></div>
+          <div><h3 class="h3">${esc(p.title)}</h3><p class="muted small">Flag ${esc(sel)} on the ${esc((PAGE_NAMES[page] || page).toLowerCase())} page${v ? `, round ${rev + 1}` : ''}</p>${belowDesignBar(v) ? `<p class="stg-chips">${belowBarChip(run, sel)}${xp('below-bar')}</p>` : ''}</div>
           <div class="row-gap">${v?.preview_url ? `<a class="btn btn--ghost btn--sm" href="${esc(v.preview_url)}" target="_blank" rel="noopener noreferrer">Preview${ICONS.external}</a>` : ''}${pub?.ok && pub.url ? `<a class="btn btn--ghost btn--sm" href="${esc(pub.url)}" target="_blank" rel="noopener noreferrer">${GH}GitHub${ICONS.external}</a>` : ''}<button type="button" class="btn btn--quiet btn--sm" data-action="goto" data-view="lab" data-variant="${esc(sel)}">See lab result</button></div>
         </div>
         ${
@@ -530,18 +565,53 @@ export function renderVariants(run, ui, S = { code: {} }) {
   </section>`;
 }
 
+/**
+ * Why a variant couldn't be built (or was verified below the design bar), in plain words. The builder's own text is
+ * under Details, never the headline. A blocked idea also keeps its facts note: it says which facts are missing.
+ */
+function whyNote(run, sel, p, v, pattern, rev) {
+  const blocked = p.phase === 'blocked' || v?.status === 'blocked_needs_facts';
+  // A revise round that couldn't be built: the earlier round is back, and the owner decides at go-live.
+  const kept = keptRound(run, sel);
+  if (kept && kept.kept === v?.revision && v?.status === 'verified') {
+    const why = kept.failure ? plainReason(kept.failure, reasonCtx(run, sel)) : null;
+    return `<div class="note note--people" data-kept="${esc(sel)}">${ICONS.person}<span><b>Round ${kept.failed + 1} couldn’t be built${why ? ` (${esc(why.text.charAt(0).toLowerCase() + why.text.slice(1))})` : ''}, so round ${kept.kept + 1} is kept — you decide at go-live.</b>${xp('variant-why')}</span></div>`;
+  }
+  if (belowDesignBar(v)) {
+    const d = v.checks.design.detail || '';
+    const m = d.match(/(\d+(?:\.\d+)?)\s*\/\s*10/);
+    return `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span><b>Below the design bar${m ? ` (${esc(m[1])}/10)` : ''}.</b> It passed every other check, so shoppers scored it and you can still send it live.</span></div>`;
+  }
+  if (!blocked && p.phase !== 'failed' && !v?.failure_reason) return '';
+  const why = variantReason(run, sel);
+  const raw = [why.raw, blocked && pattern?.facts_note && pattern.facts_note !== why.raw ? pattern.facts_note : ''].filter(Boolean);
+  const key = `why:${run.run_id}:${sel}:${rev}`;
+  const n = v?.attempts?.length || 0;
+  const sub = blocked
+    ? 'Only facts in your shop’s facts file may be stated, so the agent did not build it.'
+    : `The builder tried ${n} ${n === 1 ? 'time' : 'times'}${n ? '; each attempt is listed under Build attempts' : ''}. It stays out of the live test.`;
+  return `<div class="note note--${blocked ? 'warn' : 'fail'} stg-why-note" data-why="${esc(sel)}">${statusIcon(blocked ? 'warn' : 'failed', { size: 'sm' })}<span class="stg-why-note__text"><b>${blocked ? 'Not built' : 'Couldn’t be built'}: ${esc(why.text)}.</b>${xp('variant-why')} <span class="muted">${sub}</span></span>${raw.length ? foldButton(key, { name: 'what the check said', text: 'Details' }) : ''}</div>
+    ${raw.length ? foldBody(key, raw.map((r) => `<p class="check-fail">${esc(r)}</p>`).join(''), { cls: 'stg-why-raw' }) : ''}`;
+}
+
 function variantOverview(run, sel, p, v, pattern, page, rev) {
   const name = p.title;
   const pg = PAGE_NAMES[page] || page;
+  // A variant that couldn't be built has no final screenshots: show what its last attempt looked like (the checks'
+  // own screenshots), so "See what happened" shows it, e.g. the shop's bar on top of the new part.
+  const last = v?.status === 'failed' ? v.attempts?.at(-1) : null;
+  const lastShot = (k) => (last?.checks?.[k]?.artifact && hasFile(run, last.checks[k].artifact) ? last.checks[k].artifact : null);
+  const after = last ? lastShot('visibility') : variantShot(run, sel, rev, page);
+  const phone = last ? lastShot('mobile') : v?.screenshots?.[`${page}-mobile`];
+  const afterWord = last ? `Last attempt (${last.n})` : 'After';
   return `${pattern ? `<p class="body-copy">${esc(pattern.description)}</p>` : ''}
-    ${p.phase === 'blocked' ? `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>${esc(pattern?.facts_note || 'This idea needs real shop facts, so the agent did not build it.')}</span></div>` : ''}
-    ${v?.failure_reason ? `<div class="note note--fail">${statusIcon('failed', { size: 'sm' })}<span>${esc(v.failure_reason)}</span></div>` : ''}
+    ${whyNote(run, sel, p, v, pattern, rev)}
     ${
       v && v.status !== 'blocked_needs_facts'
         ? `<div class="compare">
             ${shot(run, controlShot(run, page), `${ICONS.desktop}<span>Before</span>`, '', { lazy: false, title: `Current shop · ${pg} page · desktop` })}
-            ${shot(run, variantShot(run, sel, rev, page), `${ICONS.desktop}<span>After</span>`, '', { lazy: false, title: `${name} · round ${rev + 1} · ${pg} page · desktop` })}
-            ${v.screenshots?.[`${page}-mobile`] ? shot(run, v.screenshots[`${page}-mobile`], `${ICONS.phone}<span>On a phone</span>`, 'shot--phone', { lazy: false, title: `${name} · round ${rev + 1} · ${pg} page · phone` }) : ''}
+            ${shot(run, after, `${ICONS.desktop}<span>${esc(afterWord)}</span>`, '', { lazy: false, title: `${name} · round ${rev + 1}${last ? ` · attempt ${last.n}` : ''} · ${pg} page · desktop` })}
+            ${phone ? shot(run, phone, `${ICONS.phone}<span>On a phone</span>`, 'shot--phone', { lazy: false, title: `${name} · round ${rev + 1}${last ? ` · attempt ${last.n}` : ''} · ${pg} page · phone` }) : ''}
           </div>`
         : ''
     }`;

@@ -1,5 +1,5 @@
 /* pages/feed.css | owner: page: Activity rail + Agent log (js/views/feed.js.)
-   Classes owned here: .rail-col, .rail, .live-dot, .legend, .feed, .ev, .code, .jump, .empty, .log-layout, .filters, .artifacts, .art-group, .file-link.
+   Classes owned here: .rail-col, .rail (+ __export: Export log), .live-dot, .legend, .feed, .ev, .code, .jump, .empty, .log-layout, .filters, .artifacts, .art-group, .file-link.
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 /* ---------- activity rail ---------- */
 .rail-col {
@@ -21,6 +21,13 @@
   justify-content: space-between;
   gap: 8px;
   padding: 16px 16px 8px;
+}
+.rail__export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3) var(--space-1);
 }
 .rail__title {
   display: flex;
@@ -390,5 +397,40 @@
   .artifacts {
     position: static;
     max-height: none;
+  }
+}
+
+/* Hidden rail (desktop): the edge handle in run.css brings it back. Phone: the rail opens over the page, from the right. */
+.workspace:not(.has-rail) > .rail-col {
+  display: none;
+}
+@media (max-width: 760px) {
+  .workspace > .rail-col,
+  .workspace:not(.has-rail) > .rail-col {
+    display: none;
+  }
+  .workspace.rail-open > .rail-col {
+    display: block;
+    position: fixed;
+    top: var(--topbar-h);
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-sticky);
+    width: min(var(--rail-w), calc(100vw - 48px));
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    background: var(--bright-white);
+    animation: rail-in var(--dur-base) var(--ease-out);
+  }
+  .workspace.rail-open > .rail-col .rail {
+    position: relative;
+    top: 0;
+    height: 100%;
+  }
+}
+@keyframes rail-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
   }
 }

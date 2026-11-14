@@ -737,6 +737,12 @@ export function variantPhases({ log, approvals, patterns, variants, labResults }
       phase = decision === 'revise' ? 'building' : 'scored';
     } else if (last.step === 'revise') phase = 'building';
     else if (last.decision === 'verified') phase = lab && lab.revision === v?.revision && v?.status === 'verified' ? 'scored' : 'voting';
+    else if (last.decision === 'kept_previous_round') {
+      // A revise round that couldn't be built: the earlier round is back in variants/<id>.json with its lab result, and
+      // the owner decides at go-live (agent/runner: kept_previous_round).
+      phase = lab && lab.revision === v?.revision && v?.status === 'verified' ? 'scored' : 'voting';
+      decision = 'ask';
+    }
     else if (last.decision === 'failed' || last.decision === 'blocked_needs_facts') phase = 'failed';
     else phase = 'building';
     if (phase === 'scored' && !decision) decision = lab?.decision ?? null;
@@ -846,14 +852,14 @@ export function computeStages(ctx) {
   else if (scored) st.lab = busy;
   else st.lab = 'pending';
   const promoted = ph.filter((p) => p.phase === 'scored' && p.decision === 'promote').length;
-  count.lab = st.lab === 'done' ? `${promoted} promoted` : buildable.length ? `${scored}/${buildable.length} scored` : aa ? 'A/A done' : '';
-  // The fairness check: "fair" / "leans", with lab v3's confidence when it was computed (never the old probability).
+  count.lab = st.lab === 'done' ? `${promoted} promoted` : buildable.length ? `${scored}/${buildable.length} scored` : aa ? 'fairness checked' : '';
+  // The fairness check in words ("panel is fair" / "panel leans a bit"); no number: the Lab view tells the story.
   if (aa) {
-    const conf = Number.isFinite(aa.confidence) && Number.isFinite(aa.effect_points) ? aa.confidence : null;
+    const conf = Number.isFinite(aa.confidence) && Number.isFinite(aa.effect_points) ? (Number.isFinite(aa.combined_probability) ? aa.combined_probability : aa.confidence) : null;
     // aa_ok is the lab's own verdict; older files without it get the same 0.35–0.65 range check (a check, not a chance).
     const c = conf ?? (Number.isFinite(aa.probability) ? aa.probability : null);
     const fair = aa.aa_ok ?? (c != null ? c >= 0.35 && c <= 0.65 : null);
-    count.labNote = `A/A ${fair === false ? 'leans' : fair ? 'fair' : 'done'}${conf != null ? ` · ${conf.toFixed(2)}` : ''}`;
+    count.labNote = fair === false ? 'panel leans a bit' : fair ? 'panel is fair' : 'fairness checked';
   }
 
   // Live

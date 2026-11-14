@@ -1,5 +1,5 @@
 /* pages/approvals.css | owner: page: Approval panel (js/views/approvals.js (+ js/split.js).)
-   Classes owned here: .scrim, .panel, .pick-list, .pick-card (+ __pick, __more), .golive, .golive-row, .weight, .split, .pctbox, .split-tools, .split-total, .split-say, .adopt, .panel__tools, .panel__pre, .panel__lede, .golive-row__lab.
+   Classes owned here: .scrim, .panel, .pick-list, .pick-card (+ __pick, __more), .golive, .golive-row, .weight, .split, .pctbox, .split-tools, .split-total, .split-say, .adopt, .panel__tools, .panel__pre, .panel__lede, .golive-row__lab, .golive-unbuilt (+ __head, __list, __row, __text, __name, __why, __go).
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 /* ---------- approval panel ---------- */
 .scrim {
@@ -368,4 +368,83 @@
 }
 .golive-row__lab {
   flex-wrap: wrap;
+}
+
+/* ---------- go-live: variants that couldn't be built (collapsed group at the bottom) ---------- */
+.golive-unbuilt {
+  margin-top: var(--space-5);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}
+.golive-unbuilt__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.golive-unbuilt__head .fold-btn {
+  margin-left: calc(-1 * var(--space-3));
+}
+.golive-unbuilt__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.golive-unbuilt__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-sm);
+}
+.golive-unbuilt__row:last-child {
+  border-bottom: 0;
+}
+.golive-unbuilt__row > .si {
+  flex: none;
+}
+.golive-unbuilt__text {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: baseline;
+  min-width: 0;
+}
+.golive-unbuilt__name,
+.golive-unbuilt__why {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.golive-unbuilt__name {
+  flex: 1 1 0;
+  min-width: 6ch;
+}
+.golive-unbuilt__why {
+  flex: 0 1 auto;
+  max-width: 65%;
+  color: var(--ink-muted);
+}
+.golive-unbuilt__go {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .golive-unbuilt__row {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .golive-unbuilt__text {
+    flex-direction: column;
+    gap: 0;
+    flex-basis: calc(100% - var(--space-6));
+  }
+  .golive-unbuilt__name,
+  .golive-unbuilt__why {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .golive-unbuilt__go {
+    margin-left: var(--space-6);
+  }
 }

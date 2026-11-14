@@ -22,8 +22,9 @@ export function liveArms(run, results) {
 }
 
 /**
- * One card per live arm. Folded (the default): name, leading/paused/winner state, the add-to-cart rate, its likely range
- * (bar and words) and visitors. Details: page views, add-to-cart count, traffic share, the difference from your shop and
+ * One card per live arm, under one heading that says what the big number is ("Add-to-cart rate per version"). Folded (the
+ * default): name, a status row that is always there (leading/paused/winner, or empty) so every card has the same height,
+ * the rate, its likely range (bar and words) and visitors. Details: page views, add-to-cart count, traffic share, the difference from your shop and
  * how to read the range. In the winner panel the card's top is the radio label; Details sits outside it.
  */
 export function armCards(run, results, { selectable = false, selected = null } = {}) {
@@ -36,7 +37,8 @@ export function armCards(run, results, { selectable = false, selected = null } =
   const nf = noiseFloor(arms);
   const early = !nf || nf.pts == null || nf.gap < nf.pts;
   const where = selectable ? 'pick' : '';
-  return `<div class="arms" data-key="arms-${selectable ? 'pick' : 'view'}">${selectable ? '' : xp('arms', { corner: true })}${arms
+  return `<p class="live-arms__head" data-key="arms-head-${selectable ? 'pick' : 'view'}">Add-to-cart rate per version</p>
+  <div class="arms" data-key="arms-${selectable ? 'pick' : 'view'}">${selectable ? '' : xp('arms', { corner: true })}${arms
     .map((a) => {
       const diff = a.id !== 'control' && ctrl?.visitors && a.visitors ? (a.rate - ctrl.rate) * 100 : null;
       const pos = (x) => `${Math.min(100, ((x || 0) / scale) * 100).toFixed(1)}%`;
@@ -44,10 +46,10 @@ export function armCards(run, results, { selectable = false, selected = null } =
       const key = `arm:${run.run_id}:${a.id}`;
       const top = `
         <div class="arm__head">
-          <span class="arm__name">${a.id === 'control' ? '<span class="arm__swatch arm__swatch--control"></span>' : '<span class="arm__swatch"></span>'}${esc(a.name)}</span>
-          ${a.paused ? `<span class="tag tag--fail">${ICONS.pause}Paused by kill switch</span>` : winner === a.id ? `<span class="tag tag--people">${ICONS.check}Winner</span>` : leading ? `<span class="tag${early ? ' tag--early' : ''}" title="${early ? 'Highest so far, but the lead is smaller than the noise. More visitors could change it.' : 'Highest so far, by more than the noise level.'}">${early ? 'Leading, too early' : 'Leading'}</span>` : ''}
+          <span class="arm__name" title="${esc(a.name)}">${a.id === 'control' ? '<span class="arm__swatch arm__swatch--control"></span>' : '<span class="arm__swatch"></span>'}<span class="arm__nametext">${esc(a.name)}</span></span>
+          <span class="arm__state">${a.paused ? `<span class="tag tag--fail">${ICONS.pause}Paused by kill switch</span>` : winner === a.id ? `<span class="tag tag--people">${ICONS.check}Winner</span>` : leading ? `<span class="tag${early ? ' tag--early' : ''}" title="${early ? 'Highest so far, but the lead is smaller than the noise. More visitors could change it.' : 'Highest so far, by more than the noise level.'}">${early ? 'Leading, too early' : 'Leading'}</span>` : ''}</span>
         </div>
-        <div class="arm__rate"><span class="bignum">${a.visitors ? pct(a.rate, 1) : '–'}</span><span class="bignum__label">add-to-cart rate</span></div>
+        <div class="arm__rate"><span class="bignum" aria-label="Add-to-cart rate ${a.visitors ? pct(a.rate, 1) : 'not known yet'}">${a.visitors ? pct(a.rate, 1) : '–'}</span></div>
         <div class="ci" role="img" aria-label="${a.visitors ? `Likely between ${pct(a.ci_low, 1)} and ${pct(a.ci_high, 1)}` : 'No visitors yet'}">
           <div class="ci__track">${a.visitors ? `<span class="ci__band" style="left:${pos(a.ci_low)};width:calc(${pos(a.ci_high)} - ${pos(a.ci_low)})"></span><i class="ci__dot" style="left:${pos(a.rate)}"></i>` : ''}</div>
         </div>

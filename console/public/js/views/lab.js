@@ -1,13 +1,15 @@
-// The lab: synthetic shoppers compare screenshots of the current shop and a variant. One tile per shopper.
-// Two clearly separate parts: the fairness check (calibration: the same page twice) and the variant results (one tab each).
-// Lab v3 result card (agent/lab/verdict.js): the big number is the effect (rating gain out of 10), then picks, confidence,
-// warnings (flags) and the decision with its reasons. Results scored before v3 have no confidence/flags/reasons: the card then
-// shows what it can derive honestly (effect from mean_diff, ratings from the votes file) and says the confidence was not computed.
+// The lab: synthetic shoppers compare screenshots of the current shop and a variant, and some of them browse both. One tile
+// per shopper. Two clearly separate parts: the fairness check (the same page twice) and the variant results (one tab each).
+// Every result is told as a story first, in a shop owner's words (labwords.js): what the screenshot vote said, what browsing
+// said, one overall verdict ("Clear win" … "Clear loss") and why the agent decided what it did. Numbers are counts; the
+// 0–1 scores only appear as a small "how sure" and, named "overall", "screenshot vote" and "browsing", under Details.
+// Results scored before lab v3 have no scores: the card says so instead of showing the old probability.
 import { esc } from '../dom.js';
 import { statusIcon, chip, prob, money, DECISION_COPY, ICONS, PAGE_NAMES, modelName, confidenceLevel, dateTime } from '../ui.js';
 import { viewHead, shot, controlShot, variantShot, hasFile } from './stages.js';
 import { xp } from '../explain.js';
 import { foldButton, foldBody } from '../fold.js';
+import { story, verdict, voteWords, voteBreakdown, browseWords, ratingWords, decisionWords, signals, leanWords, sureWord, towards, fairnessWords, fairnessOk, keptRound, shortLine, numbersLine } from '../labwords.js';
 
 const PICK = {
   variant: { cls: 'variant', label: 'New version' },
@@ -26,7 +28,7 @@ const FLAG_COPY = {
   few_valid_votes: (r) => `Few usable votes (${r.persona_count} of ${r.persona_count + (r.invalid_votes || 0)}) — read the result loosely`,
   families_disagree: () => 'The AI model families disagree on the direction',
   majority_no_difference: (r) => `Most shoppers (${r.picks?.neither ?? '?'} of ${r.persona_count}) saw no real difference`,
-  small_effect: (r, v) => `Small difference: ${fmtPts(v.effect)} out of 10 (at least +${v.minEffect} needed to promote)`,
+  small_effect: (r, v) => `Small difference: ${ratingWords(v.effect) || 'shoppers rated both about the same'} — at least +${v.minEffect} is needed to recommend it`,
 };
 
 export const votesPath = (r, vid, rev) => r?.votes_file || `lab/votes/${vid}-r${rev}.jsonl`;
@@ -41,16 +43,8 @@ const initials = (name = '') =>
     .toUpperCase();
 const pageWord = (page) => (PAGE_NAMES[page] || page || 'page').toLowerCase();
 const r2 = (x) => Math.round(x * 100) / 100;
-/** +0.65 / −1.0: up to two decimals, the same as the decision reasons. */
-const fmtPts = (x) => {
-  if (x == null || !Number.isFinite(x)) return '–';
-  const a = r2(Math.abs(x));
-  return `${x > 0 ? '+' : x < 0 ? '−' : ''}${Number.isInteger(a) ? a.toFixed(1) : String(a)}`;
-};
 /** 1.65, 4.3, 1.0: ratings out of 10, same precision as the effect. */
 const fmtRating = (x) => { const a = r2(x); return Number.isInteger(a) ? a.toFixed(1) : String(a); };
-/** One decimal for the big number. */
-const fmtBig = (x) => (x == null || !Number.isFinite(x) ? '–' : `${x > 0.049 ? '+' : x < -0.049 ? '−' : ''}${Math.abs(x).toFixed(1)}`);
 
 /** Confidence word (ui.js, shared with every view that prints a lab score). */
 export { confidenceLevel };
@@ -144,7 +138,7 @@ function meter(c, t) {
   const pos = (x) => `${(Math.max(0, Math.min(1, x)) * 100).toFixed(1)}%`;
   const d = Math.max(0, Math.min(1, t.drop));
   const pr = Math.max(d, Math.min(1, t.promote));
-  return `<div class="lab-meter" role="img" aria-label="Confidence ${prob(c)} on a scale from 0 (shoppers prefer your shop) to 1 (shoppers prefer the new version); drop at ${t.drop}, promotion possible from ${t.promote}."><span class="lab-meter__z lab-meter__z--drop" style="width:${pos(d)}"></span><span class="lab-meter__z" style="width:${pos(pr - d)}"></span><span class="lab-meter__z lab-meter__z--promote"></span><i style="left:${pos(c)}"></i></div>
+  return `<div class="lab-meter" role="img" aria-label="Overall score ${prob(c)} on a scale from 0 (shoppers prefer your shop) to 1 (shoppers prefer the new version); left out at ${t.drop} or less, recommended from ${t.promote}."><span class="lab-meter__z lab-meter__z--drop" style="width:${pos(d)}"></span><span class="lab-meter__z" style="width:${pos(pr - d)}"></span><span class="lab-meter__z lab-meter__z--promote"></span><i style="left:${pos(c)}"></i></div>
     <div class="lab-meter__ticks"><span>0 · your shop</span><span>0.50</span><span>1 · new version</span></div>`;
 }
 
@@ -182,54 +176,54 @@ function votingState(n, text) {
 const flagList = (r, v, keys = v.flags) =>
   keys.length ? `<ul class="lab-flags" aria-label="Warnings">${keys.map((f) => `<li class="note note--warn" data-flag="${esc(f)}">${ICONS.bang}<span>${esc(FLAG_COPY[f]?.(r, v) || f.replace(/_/g, ' '))}</span></li>`).join('')}</ul>` : '';
 
-/** "Who judged this run": the run's shopper panel (lab/personas/pool.json), its groups and what it was built from. */
+/** "Who judged this run": the run's shopper panel (lab/personas/pool.json): who, how many, and its groups, all visible. */
 function panelCard(run, S) {
   const p = S.personas?.[run.run_id];
-  const key = `lab-panel:${run.run_id}`;
-  const head = (meta, fold = '') => `<div class="lab-panel__head"><h3 class="h3">Who judged this run${xp('shopper-panel')}</h3>${meta ? `<p class="lab-panel__meta">${meta}</p>` : ''}${fold}</div>`;
+  const head = (meta) => `<div class="lab-panel__head"><h3 class="h3">Who judged this run${xp('shopper-panel')}</h3>${meta ? `<p class="lab-panel__meta">${meta}</p>` : ''}</div>`;
   if (!p || (p.loading && !p.segments?.length)) return `<div class="card lab-panel" data-key="lab-panel">${head('')}<div class="loader-row">${statusIcon('running', { size: 'sm' })}<span>Reading the shopper panel…</span></div></div>`;
   const segs = p.segments || [];
   const fallback = p.source !== 'run';
   const made = fallback
-    ? 'the lab’s fixed pool (scored before panels were built per shop)'
+    ? 'the lab’s standard shoppers (this run is older than shop-made panels)'
     : p.reused
-      ? `reused${p.reused_from?.generated_at ? ` from ${esc(dateTime(p.reused_from.generated_at))}` : ''}: same inputs, no new calls`
-      : `generated${p.model ? ` by ${esc(modelName(p.model))}` : ''}${p.cost_usd ? ` for ${esc(money(p.cost_usd))}` : ''}`;
-  const meta = `${p.count || p.personas?.length || 0} shoppers${p.shop_name || p.shop_id ? ` for <b>${esc(p.shop_name || p.shop_id)}</b>` : ''} in ${segs.length} ${segs.length === 1 ? 'group' : 'groups'} · ${made}`;
-  // Folded: who and how many. Details: the groups and what the panel was built from.
-  const more = `${segs.length ? `<ul class="lab-segs" aria-label="Shopper groups">${segs
-      .map((g) => `<li class="lab-seg" data-segment="${esc(g.id)}"><p class="lab-seg__name"><span>${esc(g.label)}</span>${g.personas ? `<span class="lab-seg__n">${g.personas} ${g.personas === 1 ? 'shopper' : 'shoppers'}</span>` : ''}</p>${g.description && g.description !== g.label ? `<p class="lab-seg__desc" title="${esc(g.description)}">${esc(g.description)}</p>` : ''}</li>`)
-      .join('')}</ul>` : '<p class="muted small">No shopper groups recorded.</p>'}
-    ${p.inputs?.length ? `<div class="lab-panel__inputs"><p class="lab-kicker">Built from ${p.inputs.length} ${p.inputs.length === 1 ? 'input' : 'inputs'}</p><ul>${p.inputs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`;
+      ? 'the same shoppers as your last run (your shop and brief haven’t changed, so no new cost)'
+      : `made for this run${p.model ? ` by ${esc(modelName(p.model))}` : ''}${p.cost_usd ? ` for ${esc(money(p.cost_usd))}` : ''}`;
+  const meta = `${p.count || p.personas?.length || 0} shoppers${p.shop_name || p.shop_id ? ` for <b>${esc(p.shop_name || p.shop_id)}</b>` : ''} in ${segs.length} ${segs.length === 1 ? 'group' : 'groups'}: ${made}.`;
+  const groups = segs.length
+    ? `<ul class="lab-segs" aria-label="Shopper groups">${segs
+        .map((g) => `<li class="lab-seg" data-segment="${esc(g.id)}"><p class="lab-seg__name"><span>${esc(g.label)}</span>${g.personas ? `<span class="lab-seg__n">${g.personas} ${g.personas === 1 ? 'shopper' : 'shoppers'}</span>` : ''}</p>${g.description && g.description !== g.label ? `<p class="lab-seg__desc" title="${esc(g.description)}">${esc(g.description)}</p>` : ''}</li>`)
+        .join('')}</ul>`
+    : '<p class="muted small">No shopper groups recorded.</p>';
   return `<div class="card lab-panel" data-key="lab-panel" data-panel-source="${esc(p.source || '')}" data-xp-host>
-    ${head(meta, foldButton(key, { name: 'the shopper groups' }))}
-    ${foldBody(key, more, { cls: 'lab-panel__more' })}
+    ${head(meta)}
+    <div class="lab-panel__more">${groups}</div>
   </div>`;
 }
 
 function aaCard(run, S) {
   const aa = run.lab.aa;
   const n = run.brief.options?.persona_count || 20;
-  const title = `Fairness check · identical pages`;
-  const kicker = `<p class="lab-kicker">Calibration · not a variant result</p>`;
+  const title = `Fairness check · the same page twice`;
+  const kicker = `<p class="lab-kicker">Before the variants · not a variant result</p>`;
   if (!aa) {
     const busy = run.stages.find((s) => s.key === 'lab')?.state === 'running';
     return `<div class="card aa aa--calib">
-      <div class="aa__text">${kicker}<h3 class="h3">${title}${xp('aa')}</h3><p>Before any variant, the shoppers see your current page twice. A fair panel sees no difference.</p></div>
+      <div class="aa__text">${kicker}<h3 class="h3">${title}${xp('aa')}</h3><p>Before any variant, we show the shoppers your current page twice. A fair panel sees no difference.</p></div>
       ${busy ? votingState(n, `${n} shoppers are looking at two copies of the same page.`) : '<p class="muted">Runs right after you pick the ideas to build.</p>'}
     </div>`;
   }
   const v = labNumbers(aa, null);
-  const c = v.v3 ? v.decisionInput : aa.probability;
-  const ok = aa.aa_ok ?? (c >= 0.35 && c <= 0.65);
+  const ok = fairnessOk(aa) !== false;
   const path = votesPath(aa, 'aa', 0);
   const votes = S.votes[path]?.rows;
   const total = aa.persona_count + (aa.invalid_votes || 0);
   const p = aa.picks || {};
-  const counts = p.neither === aa.persona_count ? `All ${aa.persona_count} saw no difference` : `${p.neither ?? 0} of ${total} saw no difference, ${p.control ?? 0} picked the original, ${p.variant ?? 0} the copy`;
+  const counts = `${p.neither ?? 0} saw no difference, ${p.control ?? 0} picked the “original”, ${p.variant ?? 0} the “copy”`;
   const flags = v.flags.filter((f) => f === 'low_relevance' || f === 'stale_panel' || f === 'families_disagree' || f === 'few_valid_votes');
   const key = `lab-aa:${run.run_id}`;
-  const more = `<p>We showed every shopper your current page twice. A fair panel sees no difference, so this tells you whether the lab leans one way. It is not a score for any variant.</p>
+  const sg = signals(aa);
+  const more = `<p>Both pages were exactly the same, so any preference is noise. This tells you how much to trust small differences in the variant results below. It is not a score for any variant.</p>
+    <p class="muted small">Votes: ${esc(counts)} (${total} shoppers).${sg.overall != null ? ` Overall ${esc(towards(sg.overall))}${aa.browse?.arms ? `; browsing: ${aa.browse.arms.variant?.add_to_cart ?? 0} of ${aa.browse.arms.variant?.sessions ?? 0} added to cart on one copy vs ${aa.browse.arms.control?.add_to_cart ?? 0} of ${aa.browse.arms.control?.sessions ?? 0} on the other` : ''}.` : ''}</p>
     <div class="aa__grid">
       <p class="lab-kicker">Same page vs same page · ${total} shoppers</p>
       ${grid(sortTiles(tiles(aa, votes, S.personas?.[run.run_id])), { interactive: false, names: AA_PICK, labels: false })}${legend(aa, AA_PICK)}
@@ -238,43 +232,65 @@ function aaCard(run, S) {
     <div class="aa__text">
       <div class="aa__top">${kicker}${foldButton(key, { name: 'the fairness check' })}</div>
       <h3 class="h3">${statusIcon(ok ? 'done' : 'warn', { size: 'sm' })} ${title}${xp('aa')}</h3>
-      <p class="aa__result"><b>Result: ${esc(counts)}.</b> ${v.v3 ? `Confidence ${prob(c)} (0.50 = even split).` : 'Confidence not computed (scored before the lab measured it).'} ${ok ? 'The lab shows no lean.' : 'The lab leans one way, so read the variant results with caution.'}</p>
+      <p class="aa__result">${esc(fairnessWords(aa))}</p>
       ${flagList(aa, v, flags)}
     </div>
     ${foldBody(key, more, { cls: 'aa__more' })}
   </div>`;
 }
 
-function verdictBlock(r, v, { shown, earlier }, key) {
+/** "how sure: fairly unsure (55% towards your shop)" — the small print under a verdict or a signal. */
+const sureLine = (c) => (c == null ? '' : `how sure: ${sureWord(c)} (${towards(c)})`);
+
+/**
+ * The story and the two signals, story first: one overall verdict in words, then "Screenshot vote" and "Browsing" as two
+ * plain rows in counts. The 0–1 scores are named (overall / screenshot vote / browsing) and only appear as "how sure".
+ */
+function storyBlock(r, v, { shown, kept }) {
+  const vd = verdict(r);
+  const sg = signals(r);
+  const vw = voteWords(r);
+  const bw = browseWords(r);
+  const row = (key, label, main, sub, c) => `<div class="lab-signal" data-signal="${key}">
+      <dt class="lab-signal__label">${label}</dt>
+      <dd class="lab-signal__body"><span class="lab-signal__main">${esc(main)}</span>${[].concat(sub || []).filter(Boolean).map((x) => `<span class="lab-signal__sub">${esc(x)}</span>`).join('')}${c != null ? `<span class="lab-signal__lean">${esc(leanWords(c))} · ${esc(sureLine(c))}</span>` : ''}</dd>
+    </div>`;
+  const ratings = v.ratings ? `your shop ${fmtRating(v.ratings.control)}/10, new version ${fmtRating(v.ratings.variant)}/10` : '';
+  const rated = ratingWords(v.effect);
+  return `<div class="lab-story" data-verdict="${esc(vd.key)}">
+      <div class="lab-story__verdict"><span class="h3 lab-story__word lab-story__word--${esc(vd.tone)}" data-overall="${vd.overall ?? ''}">${esc(vd.label)}</span><span class="lab-story__sure">${vd.overall != null ? `Overall · ${esc(sureLine(vd.overall))}` : 'Overall · scored before the lab measured how sure it is'}</span>${xp('labconfidence')}</div>
+      <p class="lab-story__text">${esc(story(r, { decision: shown, kept }))}${xp('lab-story')}</p>
+    </div>
+    <dl class="lab-signals">
+      ${vw ? row('vote', `Screenshot vote${xp('labsignals')}`, `${vw.text.charAt(0).toUpperCase()}${vw.text.slice(1)}`, [voteBreakdown(r), rated ? `${rated.charAt(0).toUpperCase()}${rated.slice(1)}${ratings ? `: ${ratings}` : ''}` : ''], sg.vote) : ''}
+      ${bw ? row('browse', 'Browsing', `${bw.text.charAt(0).toUpperCase()}${bw.text.slice(1)}`, `${bw.sessions} shoppers clicked through one of the two versions as if shopping`, sg.browse) : row('browse', 'Browsing', 'Not measured for this result', 'Only the screenshot vote counted.', null)}
+    </dl>`;
+}
+
+function verdictBlock(r, v, { shown, earlier, kept }, key) {
   const dc = DECISION_COPY[shown];
   const t = r.thresholds || { drop: 0.2, promote: 0.8 };
-  const lvl = confidenceLevel(v.decisionInput);
-  const conf = v.v3
-    ? `<p class="lab-conf">Confidence: <b>${lvl}</b> (${prob(v.decisionInput)})${xp('labconfidence')}</p>`
-    : `<p class="lab-conf">Confidence: <b>not computed</b>${xp('labconfidence')}</p>`;
-  // Details: the confidence on its scale with the drop and promote lines, and what the score is made of.
+  const sg = signals(r);
+  // Details: the exact rules, the three scores by name on one scale, and what went in.
   const fams0 = (r.models || []).filter((m) => m.personas > 0).length;
-  const details = `${v.v3 ? `${meter(v.decisionInput, t)}${v.browsed ? `<p class="muted small">Votes alone ${prob(v.confidence)}; with the browsing sessions ${prob(v.decisionInput)}.</p>` : ''}` : '<p class="muted small">Scored before the lab measured confidence. The old score counted every answer as an independent shopper, so it is not a real chance and is not shown.</p>'}
-      <p class="muted small lab-meta">${r.persona_count} valid votes${fams0 > 1 ? ` from ${fams0} AI model families` : ` from one AI model (${esc(modelName(r.model))})`}${r.invalid_votes ? `, ${r.invalid_votes} invalid` : ''}${r.cost_usd != null ? ` · cost ${money(r.cost_usd)}` : ''}.</p>`;
-  const budget = shown === 'ask' && r.decision === 'revise' ? ['The revise budget for this variant is used up, so you decide.'] : [];
-  if (earlier) budget.push(`When this run was scored, the agent decided “${decisionLabel(earlier)}” with the old rules. Re-scored from the same votes with the current rules, the lab says “${decisionLabel(shown)}”.`);
-  const why = [...budget, ...(v.reasons.length ? v.reasons : [`${dc?.words || ''} (Scored before lab v3: this decision used the old score alone.)`])];
-  return `<div class="lab-verdict">
-    <div class="lab-verdict__num">
-      <span class="bignum">${fmtBig(v.effect)}<small>/10</small></span>
-      <span class="bignum__label">average rating gain of the new version${xp('verdict')}</span>
-      ${v.ratings ? `<p class="lab-ratings">Your shop <b>${fmtRating(v.ratings.control)}/10</b> · New version <b>${fmtRating(v.ratings.variant)}/10</b></p>` : ''}
-    </div>
-    <div class="lab-verdict__words">
-      ${conf}
+  const scale = v.v3
+    ? `${meter(v.decisionInput, t)}<p class="muted small">Scores from 0 (sure your shop is better) to 1 (sure the new version is better); 0.50 is a coin toss. Overall <b>${prob(sg.overall)}</b>${sg.vote != null ? ` · screenshot vote ${prob(sg.vote)}` : ''}${sg.browse != null ? ` · browsing ${prob(sg.browse)}` : ''}. The decision uses the overall score.</p>`
+    : '<p class="muted small">Scored before the lab measured how sure it is. The old score counted every answer as an independent shopper, so it is not a real chance and is not shown.</p>';
+  const rules = v.reasons.length ? `<p class="lab-kicker">The exact rules</p><ul class="lab-reasons">${v.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const details = `${rules}${scale}
+      <p class="muted small lab-meta">${r.persona_count} usable votes${fams0 > 1 ? ` from ${fams0} AI model families` : ` from one AI model (${esc(modelName(r.model))})`}${r.invalid_votes ? `, ${r.invalid_votes} unusable` : ''}${r.cost_usd != null ? ` · cost ${money(r.cost_usd)}` : ''}.</p>`;
+  const extra = [];
+  if (kept) extra.push(`Round ${kept.failed + 1} couldn’t be built, so round ${kept.kept + 1} is kept — you decide at go-live.`);
+  else if (shown === 'ask' && r.decision === 'revise') extra.push('It has already been improved once, so now you decide.');
+  if (earlier) extra.push(`When this run was scored, the agent decided “${decisionLabel(earlier)}” with the old rules. Scored again from the same votes with today’s rules, the lab says “${decisionLabel(shown)}”.`);
+  const why = v.v3 || v.reasons.length ? decisionWords(r, shown) : `${dc?.words || ''} (Scored before the lab measured how sure it is.)`;
+  return `<div class="lab-decision">
+      <div class="lab-decision__head">${dc ? chip(dc.label, dc.tone) : ''}<span>What the agent decided${xp('verdict')}</span>${foldButton(key, { name: 'the exact rules and scores' })}</div>
+      <p class="lab-decision__why">${esc(why)}</p>
+      ${extra.map((x) => `<p class="lab-decision__more">${esc(x)}</p>`).join('')}
       ${flagList(r, v)}${v.flags.length ? xp('labflags') : ''}
-      <div class="lab-decision">
-        <div class="lab-decision__head">${dc ? chip(dc.label, dc.tone) : ''}<span>Lab decision</span>${foldButton(key, { name: 'the confidence scale and the votes' })}</div>
-        <ul class="lab-reasons">${why.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
-      </div>
       ${foldBody(key, details, { cls: 'lab-verdict__more' })}
-    </div>
-  </div>`;
+    </div>`;
 }
 
 export function renderLab(run, S) {
@@ -283,7 +299,7 @@ export function renderLab(run, S) {
   const n = run.brief.options?.persona_count || 20;
   const head = viewHead(
     'Lab',
-    `${n} synthetic shoppers, each with their own budget, needs and habits, compare a screenshot of your current shop with each variant and say where they would rather buy.`,
+    `${n} made-up shoppers, each with their own budget, needs and habits, look at your current shop next to each new version and say where they’d rather buy; a few of them also click through both as if shopping.`,
   );
   const variantsHead = (count) => `<div class="lab-variants__head"><p class="lab-kicker">Variant results</p><h3 class="h3">${count} ${count === 1 ? 'variant' : 'variants'} tested against your current shop</h3></div>`;
   if (!ph.length) return `<section class="view view--lab">${head}${panelCard(run, S)}${aaCard(run, S)}<div class="lab-variants">${variantsHead(0)}<div class="card empty-card"><p class="muted">Variants show up here once they are built.</p></div></div></section>`;
@@ -303,7 +319,8 @@ export function renderLab(run, S) {
   for (const t of list) if (t.persona) t.persona = { ...t.persona, segmentLabel: segs[t.persona.segment] };
   const selTile = list.find((t) => t.id === ui.labPersona) || list.find((t) => t.persona && t.pick === 'variant') || list.find((t) => t.persona);
   const page = r?.page || p.page;
-  const decision = r === latest ? shownDecision(p.decision, r) : { shown: r?.decision, earlier: null };
+  const kr = keptRound(run, sel);
+  const decision = r === latest ? { ...shownDecision(p.decision, r), kept: kr && kr.kept === r?.revision ? kr : null } : { shown: r?.decision, earlier: null, kept: null };
   const ctrl = r?.shots?.control || controlShot(run, page);
   const varShot = r?.shots?.variant || variantShot(run, sel, r?.revision ?? 0, page);
 
@@ -311,11 +328,12 @@ export function renderLab(run, S) {
     .map((x, i) => {
       const lr = run.lab.results[x.variant_id];
       const d = shownDecision(x.decision, lr).shown;
-      const eff = lr ? labNumbers(lr, null).effect : null;
+      const vd = lr ? verdict(lr) : null;
       return `<button type="button" role="tab" class="tab${x.variant_id === sel ? ' is-active' : ''}" aria-selected="${x.variant_id === sel}" data-key="${esc(x.variant_id)}" data-action="lab-variant" data-variant="${esc(x.variant_id)}">
         <span class="tab__kicker">Variant ${i + 1} · ${esc(pageWord(lr?.page || x.page))} page</span>
         <span class="tab__title">${esc(x.title)}</span>
-        <span class="tab__meta">${x.phase === 'voting' ? `${statusIcon('running', { size: 'xs' })}<span>Voting</span>` : lr ? `<span class="tab__eff">${fmtBig(eff)}/10</span>${chip(DECISION_COPY[d]?.label || d, DECISION_COPY[d]?.tone)}${lr.flags?.length ? chip(`${lr.flags.length} ${lr.flags.length === 1 ? 'warning' : 'warnings'}`, 'warn', ` title="${esc(lr.flags.map((f) => f.replace(/_/g, ' ')).join(', '))}"`) : ''}` : `<span class="muted">${x.phase === 'failed' ? 'Build failed' : 'Not scored yet'}</span>`}</span>
+        <span class="tab__meta">${x.phase === 'voting' ? `${statusIcon('running', { size: 'xs' })}<span>Voting</span>` : lr ? `<span class="tab__eff">${esc(vd.label)}</span>${chip(DECISION_COPY[d]?.label || d, DECISION_COPY[d]?.tone)}${lr.flags?.length ? chip(`${lr.flags.length} ${lr.flags.length === 1 ? 'warning' : 'warnings'}`, 'warn', ` title="${esc(lr.flags.map((f) => f.replace(/_/g, ' ')).join(', '))}"`) : ''}` : `<span class="muted">${x.phase === 'failed' ? 'Build failed' : 'Not scored yet'}</span>`}</span>
+        ${lr && voteWords(lr) ? `<span class="tab__picks" title="${esc(numbersLine(lr))}">${esc(voteWords(lr).text.replace(/^./, (c) => c.toUpperCase()))}</span>` : ''}
       </button>`;
     })
     .join('')}</div>`;
@@ -335,10 +353,13 @@ export function renderLab(run, S) {
     body = `<div class="card lab-main" data-key="lab-${esc(sel)}-${r.revision}">
       ${resultHead}
       ${voting ? `<div class="note note--agent">${statusIcon('running', { size: 'sm' })}<span>A revised version is being ${p.phase === 'voting' ? 'voted on' : 'built'} now. Showing round ${r.revision + 1}.</span></div>` : ''}
-      ${roundsAll.length > 1 ? `<div class="seg seg--rounds" role="tablist" aria-label="Round">${roundsAll.map((x) => `<button type="button" class="seg__btn${x.revision === r.revision ? ' is-active' : ''}" data-action="lab-round" data-variant="${esc(sel)}" data-round="${x.revision}">Round ${x.revision + 1}<span class="muted">${fmtBig(labNumbers(x, null).effect)}/10</span></button>`).join('')}</div>` : ''}
+      ${roundsAll.length > 1 ? `<div class="seg seg--rounds" role="tablist" aria-label="Round">${roundsAll.map((x) => `<button type="button" class="seg__btn${x.revision === r.revision ? ' is-active' : ''}" data-action="lab-round" data-variant="${esc(sel)}" data-round="${x.revision}">Round ${x.revision + 1}<span class="muted">${esc(verdict(x).label)}</span></button>`).join('')}</div>` : ''}
+      ${storyBlock(r, v, decision)}
+      ${verdictBlock(r, v, decision, `lab-verdict:${run.run_id}:${sel}:${r.revision}`)}
       <div class="lab-split">
         <div class="lab-split__left">
-          <h3 class="h2 lab-headline">${esc(headlineFor(r))}${xp('personas')}</h3>
+          <h4 class="h4 lab-headline">Each shopper’s pick${xp('personas')}</h4>
+          <p class="muted small">${esc(headlineFor(r).replace(/^For this variant, /, '').replace(/^./, (c) => c.toUpperCase()))} Click a square to read why.</p>
           ${grid(list, { selected: selTile?.id, big: list.length <= 30 })}
           ${legend(r)}
           ${!votes && S.votes[path]?.missing ? '<p class="muted small">Per-shopper votes are not in this run’s files, so tiles show totals only.</p>' : ''}
@@ -347,7 +368,6 @@ export function renderLab(run, S) {
           ${personaCard(selTile)}
         </div>
       </div>
-      ${verdictBlock(r, v, decision, `lab-verdict:${run.run_id}:${sel}:${r.revision}`)}
     </div>
     <div class="card">
       <div class="card__head"><h3 class="h3">What shoppers saw</h3><span class="muted">${esc(PAGE_NAMES[page] || page)} page, desktop</span></div>
@@ -372,7 +392,7 @@ export function renderLab(run, S) {
 function roundHistory(run, vid, all) {
   const v = run.variants[vid];
   return `<div class="card">
-    <div class="card__head"><h3 class="h3">How the revise loop changed the score</h3></div>
+    <div class="card__head"><h3 class="h3">How each round did</h3></div>
     <ol class="history">${all
       .map((x, i) => {
         const next = all[i + 1];
@@ -380,8 +400,8 @@ function roundHistory(run, vid, all) {
         const nx = labNumbers(x, null);
         const c = nx.decisionInput;
         return `<li>
-          <div class="history__row"><b>Round ${x.revision + 1}</b><span class="history__bar"><i style="width:${c == null ? 0 : (c * 100).toFixed(1)}%"></i></span><span class="prob-inline">${fmtBig(nx.effect)}/10 · ${c == null ? 'confidence –' : `confidence ${prob(c)}`}</span>${chip(DECISION_COPY[x.decision]?.label || x.decision, DECISION_COPY[x.decision]?.tone)}</div>
-          ${next ? `<p class="history__why"><span class="tag tag--agent">${ICONS.agent}Agent decision</span> Revise: rebuild with ${fb.length ? 'these objections' : 'the shoppers’ objections'} as feedback.</p>${fb.length ? `<ul class="reasons reasons--sm">${fb.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}` : ''}
+          <div class="history__row"><b>Round ${x.revision + 1}</b><span class="history__bar" title="${esc(c == null ? 'Overall: not measured' : `Overall: ${towards(c)}`)}"><i style="width:${c == null ? 0 : (c * 100).toFixed(1)}%"></i></span><span class="prob-inline">${esc(shortLine(x))}</span>${chip(DECISION_COPY[x.decision]?.label || x.decision, DECISION_COPY[x.decision]?.tone)}</div>
+          ${next ? `<p class="history__why"><span class="tag tag--agent">${ICONS.agent}Agent decision</span> Improve it once more, with ${fb.length ? 'these objections' : 'the shoppers’ objections'} as the brief.</p>${fb.length ? `<ul class="reasons reasons--sm">${fb.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}` : ''}
         </li>`;
       })
       .join('')}</ol>

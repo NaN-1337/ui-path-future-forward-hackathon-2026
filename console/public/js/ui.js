@@ -1,5 +1,6 @@
 // Shared bits of UI: status icons, pills, chips, formatting, human names for steps and models.
 import { esc } from './dom.js';
+import { shortLine } from './labwords.js';
 
 // ---------- formatting ----------
 export const pct = (x, digits = 0) => (x == null || !Number.isFinite(x) ? '–' : `${(x * 100).toFixed(digits)}%`);
@@ -134,9 +135,10 @@ export function confidenceLevel(c) {
 /** "+0.8" / "−1.2" / "0.0": one decimal, real minus sign. */
 export const signedPoints = (x) => (x == null || !Number.isFinite(x) ? '–' : `${x > 0.049 ? '+' : x < -0.049 ? '−' : ''}${Math.abs(x).toFixed(1)}`);
 /**
- * The lab's honest score for one result (a lab file, a log entry's input or a history event's data):
- * "+0.8/10 · confidence high (0.92)". Results scored before lab v3 have no confidence: "confidence not computed".
- * The old `probability` is never shown as a chance. Effect falls back to mean_diff × 10 (same number, older field).
+ * The lab's result for one variant in one plain line (a lab file, a log entry's input or a history event's data):
+ * "Clear win · rated it higher (+1.4 out of 10)" — the overall verdict (labwords.js: votes and browsing together, the
+ * number the decision used) and the rating difference. Results scored before lab v3: "… · scored before the lab measured
+ * how sure it is". The old `probability` is never shown as a chance. Effect falls back to mean_diff × 10.
  */
 export function labScore(r) {
   if (!r || typeof r !== 'object') return { effect: null, confidence: null, level: null, computed: false, flags: [], text: '–' };
@@ -146,8 +148,7 @@ export function labScore(r) {
   const computed = Number.isFinite(r.confidence) && Number.isFinite(r.effect_points);
   const confidence = computed ? r.confidence : null;
   const level = confidenceLevel(confidence);
-  const eff = effect == null ? '' : `${signedPoints(effect)}/10 · `;
-  return { effect, confidence, level, computed, flags: Array.isArray(r.flags) ? r.flags : [], text: `${eff}confidence ${computed ? `${level} (${confidence.toFixed(2)})` : 'not computed'}` };
+  return { effect, confidence, level, computed, flags: Array.isArray(r.flags) ? r.flags : [], text: shortLine(r) };
 }
 /** Short labels for the lab's warning flags (agent/lab verdict.js), shown as amber chips. */
 export const FLAG_LABEL = {
@@ -156,11 +157,11 @@ export const FLAG_LABEL = {
   few_valid_votes: ['Few usable votes', 'Too few valid answers: read the result loosely'],
   families_disagree: ['Model families disagree', 'The AI model families disagree on the direction'],
   majority_no_difference: ['Most saw no difference', 'Most shoppers saw no real difference between the pages'],
-  small_effect: ['Small difference', 'The rating gain is under the +0.5 needed to promote'],
+  small_effect: ['Small difference', 'Shoppers rated it less than +0.5 out of 10 higher: too small to recommend it'],
 };
 export const flagChips = (flags) =>
   (flags || []).map((f) => chip(FLAG_LABEL[f]?.[0] || String(f).replace(/_/g, ' '), 'warn', ` title="${esc(FLAG_LABEL[f]?.[1] || '')}" data-flag="${esc(f)}"`)).join('');
-/** One inline line: "+0.8/10 · confidence high (0.92)" plus amber flag chips. */
+/** One inline line: "Clear win · rated it higher (+0.8 out of 10)" plus amber flag chips. */
 export const labScoreHtml = (r) => {
   const s = labScore(r);
   return `<span class="labscore${s.computed ? '' : ' labscore--old'}" data-labscore>${esc(s.text)}</span>${flagChips(s.flags)}`;

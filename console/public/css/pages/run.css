@@ -1,6 +1,6 @@
 /* pages/run.css | owner: page: Run (Run header, stats placement, pipeline, "your turn" banner, view wrapper, the Runs list in the sidebar. js/views/run.js.)
-   Classes owned here: .runtop, .runhead, .stats-wrap, .pipeline, .pnode, .turn, .now, .rail-toggle, .view, .run-follow (follow-the-agent switch),
-   .run-views (Research / Activity log links in the run header), .run-nav (Runs in the sidebar).
+   Classes owned here: .runtop, .runhead, .stats-wrap, .pipeline, .pnode, .turn, .now, .rail-handle (edge tab that shows/hides the rail), .view,
+   .run-follow (follow-the-agent switch), .run-views (the Research link in the run header), .run-nav (Runs in the sidebar).
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 /* ---------- run page ---------- */
 .runtop {
@@ -12,9 +12,9 @@
 .runhead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'title actions' 'stats views';
-  gap: 10px 16px;
-  align-items: start;
+  grid-template-areas: 'title stats' 'actions actions';
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
 }
 .runhead__title {
   grid-area: title;
@@ -26,14 +26,14 @@
 .runhead__actions {
   grid-area: actions;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2) var(--space-4);
   align-items: center;
   flex-wrap: wrap;
-  justify-content: flex-end;
 }
 .stats-wrap {
   grid-area: stats;
   position: relative;
+  justify-self: end;
 }
 .stats-wrap > .stats {
   grid-area: stats;
@@ -210,8 +210,47 @@
 .now--stopped {
   border-left-color: var(--neutral-3);
 }
-.rail-toggle {
-  flex: none;
+/* The edge tab: a slim button on the right edge that shows and hides the activity rail. It sits at the rail's left edge
+   when the rail is a column, at the window edge otherwise. The chevron points where the rail goes. */
+.rail-handle {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  z-index: var(--z-sticky);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 64px;
+  margin-top: -32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-right: 0;
+  background: var(--bright-white);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background-color var(--dur-instant) var(--ease-out), border-color var(--dur-instant) var(--ease-out);
+}
+.rail-handle:hover {
+  border-color: var(--field);
+  background-color: var(--bg-subtle);
+  color: var(--ink);
+}
+.rail-handle .ic {
+  width: 12px;
+  height: 12px;
+  transform: rotate(180deg);
+}
+.rail-handle.is-shown .ic {
+  transform: none;
+}
+.workspace.has-rail > .rail-handle {
+  right: var(--rail-w);
+}
+@media (max-width: 1180px) {
+  .workspace.has-rail > .rail-handle {
+    right: 0;
+  }
 }
 .view__head {
   display: flex;
@@ -234,10 +273,18 @@
 @media (max-width: 760px) {
   .runhead {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'title' 'stats' 'actions' 'views';
+    grid-template-areas: 'title' 'stats' 'actions';
   }
-  .runhead__actions {
-    justify-content: flex-start;
+  .stats-wrap {
+    justify-self: start;
+  }
+  .rail-handle {
+    width: 24px;
+    height: 72px;
+    margin-top: -36px;
+  }
+  .workspace.rail-open > .rail-handle {
+    right: min(var(--rail-w), calc(100vw - 48px));
   }
   .pipeline {
     overflow-x: auto;
@@ -272,15 +319,12 @@
   white-space: nowrap;
 }
 
-/* ---------- views that are not a step: Research and the Activity log (run header, under the actions) ---------- */
+/* ---------- the view that is not a step: Research (lucky runs), first in the header's action row ---------- */
 .run-views {
-  grid-area: views;
-  align-self: end;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-  justify-content: flex-end;
 }
 .run-views__link {
   display: inline-flex;
@@ -310,9 +354,6 @@
   box-shadow: inset 0 -3px 0 var(--deep-blue);
 }
 @media (max-width: 760px) {
-  .run-views {
-    justify-content: flex-start;
-  }
   .run-views__link {
     min-height: 40px;
   }

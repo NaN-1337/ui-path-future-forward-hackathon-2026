@@ -1,12 +1,13 @@
 import { FEATURES } from '../features.js';
-// App chrome (sidebar with the runs list, top bar) and the run page: header (with Research and the Activity log), the
-// pipeline (the step navigation), the "your turn" banner, the selected stage view and the activity rail.
+// App chrome (sidebar with the runs list, top bar) and the run page: header (title and status, the run's numbers beside
+// it, Research / Follow the agent / Stop run under it), the pipeline (the step navigation), the "your turn" banner, the
+// selected stage view and the activity rail, opened and closed by the edge handle on the right.
 import { esc, attr } from '../dom.js';
 import { statusPill, statusIcon, dateTime, duration, money, host, GATE_COPY, RUN_STATUS, ICONS, num, pixels, variantName, chip } from '../ui.js';
 import { renderCompetitors, renderCapture, renderPatterns, renderVariants } from './stages.js';
 import { renderLab } from './lab.js';
 import { renderLive } from './live.js';
-import { renderRail, renderLogView } from './feed.js';
+import { renderRail } from './feed.js';
 import { renderResearch } from './research.js';
 import { xp } from '../explain.js';
 
@@ -15,7 +16,8 @@ export const HELP = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focu
 
 /**
  * Every view of a run page: [view (URL), name, pipeline step]. The pipeline is the step navigation (one node per step,
- * named like the page it opens); Research and the Activity log have no step and sit in the run header instead.
+ * named like the page it opens); Research has no step and sits in the run header instead. The old Activity log page
+ * (/runs/<id>/log) is gone: the activity rail is the run's log, and it exports everything (app.js redirects /log).
  */
 export const RUN_VIEWS = [
   ['competitors', 'Competitors', 'discover'],
@@ -25,7 +27,6 @@ export const RUN_VIEWS = [
   ['variants', 'Variants', 'build'],
   ['lab', 'Lab', 'lab'],
   ['live', 'Live test', 'live'],
-  ['log', 'Activity log', null],
 ];
 const GATE_VIEW = { competitors: 'competitors', patterns: 'patterns', golive: 'lab', winner: 'live' };
 
@@ -160,17 +161,14 @@ export function renderTopbar(S) {
 function nowLine(run, S) {
   const st = (k) => run.stages.find((s) => s.key === k)?.state;
   const last = run.log.at(-1);
+  // A finished or stopped run says so in its status pill and the Winner node: no banner. The one exception is news the
+  // pill can't carry: the winner could not be made permanent.
   if (run.status === 'done') {
     const w = run.approvals.winner?.items?.[0];
-    const adopted = run.log.some((e) => e.decision === 'adopted' && e.variant_id === w);
     const failedAdopt = run.log.find((e) => e.decision === 'adopt_failed' && e.variant_id === w);
-    if (!w) return ['done', 'Finished. Your experiment is complete.'];
-    if (w === 'control') return ['done', 'Finished. You kept your current shop; the variants are switched off.'];
-    if (adopted) return ['done', `Finished. ${variantName(run, w)} won and is now a permanent part of your shop. Future runs know it’s there.`];
-    if (failedAdopt) return ['done', `Finished. ${variantName(run, w)} won, but it could not be made permanent: ${failedAdopt.reason}`];
-    return ['done', `Finished. ${variantName(run, w)} won, and every visitor now sees it.`];
+    return failedAdopt ? ['failed', `${variantName(run, w)} won, but it could not be made permanent: ${failedAdopt.reason}`] : null;
   }
-  if (run.status === 'stopped') return ['stopped', 'You stopped this run. Its files stay here for review.'];
+  if (run.status === 'stopped') return null;
   if (run.status === 'error') return ['failed', `Failed. ${run.error || last?.reason || 'See the agent log.'} Resume to try this step again.`];
   if (run.status === 'paused') return ['paused', 'The agent is not running right now. Resume it to pick up where it left off.'];
   if (run.advancing) return ['running', 'Got your approval. The agent is picking it up…'];
@@ -231,18 +229,41 @@ function pipeline(run, view) {
 }
 const statusWord = (state) => ({ pending: 'not started', running: 'working', waiting: 'needs you', done: 'done', failed: 'failed', stopped: 'stopped', paused: 'paused' })[state] || state;
 
-/** Views of a run that are not a step: Research (lucky runs) and the Activity log. */
-function runViews(run, view) {
-  const link = (v, label, icon) =>
-    `<a class="run-views__link${view === v ? ' is-active' : ''}" href="/runs/${encodeURIComponent(run.run_id)}/${v}" data-nav${view === v ? ' aria-current="page"' : ''}>${icon}<span>${esc(label)}</span></a>`;
-  return `<nav class="run-views" aria-label="More about this run">
-    ${run.research ? link('research', 'Research', ICONS.research) : ''}${link('log', 'Activity log', ICONS.file)}${xp('run-views')}
-  </nav>`;
+/** The one view of a run that is not a step: Research (lucky runs only), as a link in the header's action row. */
+function researchLink(run, view) {
+  if (!run.research) return '';
+  const on = view === 'research';
+  return `<nav class="run-views" aria-label="More about this run"><a class="run-views__link${on ? ' is-active' : ''}" href="/runs/${encodeURIComponent(run.run_id)}/research" data-nav${on ? ' aria-current="page"' : ''}>${ICONS.research}<span>Research</span></a>${xp('run-views')}</nav>`;
+}
+
+/** Phone width (the rail opens as an overlay there). Node (unit tests) has no matchMedia: desktop. */
+export const isPhone = () => Boolean(globalThis.matchMedia?.('(max-width: 760px)').matches);
+
+/**
+ * The slim tab on the right edge that shows and hides the activity rail (a real button: Tab + Enter/Space). Desktop:
+ * the rail is a column, remembered per browser (ui.railHidden). Phone: the rail opens over the page (ui.railOpen).
+ * The chevron points to where the rail goes: left (open it) when hidden, right (close it) when shown.
+ */
+export function railHandle(ui) {
+  const shown = isPhone() ? Boolean(ui.railOpen) : !ui.railHidden;
+  return `<button type="button" class="rail-handle${shown ? ' is-shown' : ''}" data-action="toggle-rail" aria-controls="rail-col" aria-expanded="${shown}" aria-label="${shown ? 'Hide' : 'Show'} agent activity" title="${shown ? 'Hide' : 'Show'} agent activity">${ICONS.chevron}</button>`;
 }
 
 function runHeader(run, view, ui) {
   const b = run.brief;
-  return `<header class="runhead">
+  const live = !['done', 'stopped'].includes(run.status);
+  const actions = [
+    researchLink(run, view),
+    live
+      ? `<span class="run-follow"><label class="switch run-follow__switch" title="Move this page to each new step the agent starts">
+              <input type="checkbox" id="follow-agent" data-action="toggle-agent-follow"${ui.follow ? ' checked' : ''}>
+              <span class="switch__track" aria-hidden="true"></span><span>Follow the agent</span>
+            </label>${xp('follow')}</span>`
+      : '',
+    run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : '',
+    live ? `<button type="button" class="btn btn--quiet btn--sm btn--danger" data-action="stop-run" data-run="${esc(run.run_id)}" title="End this run now: nothing more is built or tested, and a live test ends">${ICONS.close}Stop run</button>` : '',
+  ].filter(Boolean);
+  return `<header class="runhead${actions.length ? '' : ' runhead--bare'}">
     <div class="runhead__title">
       <h1 class="h1">${esc(host(b.shop_url))}</h1>
       ${statusPill(run.status, 'run-status-badge')}
@@ -255,20 +276,7 @@ function runHeader(run, view, ui) {
       <div><dt>Elapsed</dt><dd data-elapsed-from="${esc(run.startedAt)}"${run.endedAt ? ` data-elapsed-to="${esc(run.endedAt)}"` : ''}>${duration((run.endedAt ? new Date(run.endedAt) : new Date()) - new Date(run.startedAt))}</dd></div>
       <div title="Discovery ${money(run.cost.discovery)}, building ${money(run.cost.build)}, lab ${money(run.cost.lab)}"><dt>LLM spend</dt><dd>${money(run.cost.total)}</dd></div>
     </dl></div>
-    <div class="runhead__actions">
-      ${
-        ['done', 'stopped'].includes(run.status)
-          ? ''
-          : `<span class="run-follow"><label class="switch run-follow__switch" title="Move this page to each new step the agent starts">
-              <input type="checkbox" id="follow-agent" data-action="toggle-agent-follow"${ui.follow ? ' checked' : ''}>
-              <span class="switch__track" aria-hidden="true"></span><span>Follow the agent</span>
-            </label>${xp('follow')}</span>`
-      }
-      ${run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : ''}
-      ${['done', 'stopped'].includes(run.status) ? '' : `<button type="button" class="btn btn--quiet btn--sm btn--danger" data-action="stop-run" data-run="${esc(run.run_id)}" title="End this run now: nothing more is built or tested, and a live test ends">${ICONS.close}Stop run</button>`}
-      ${view !== 'log' ? `<button type="button" class="btn btn--quiet btn--sm rail-toggle" data-action="toggle-rail" aria-pressed="${!ui.railHidden}">${ICONS.activity}${ui.railHidden ? 'Show activity' : 'Hide activity'}</button>` : ''}
-    </div>
-    ${runViews(run, view)}
+    ${actions.length ? `<div class="runhead__actions">${actions.join('')}</div>` : ''}
   </header>`;
 }
 
@@ -279,7 +287,7 @@ export function renderRunPage(S) {
   }
   if (!run || run.run_id !== S.route.runId) return `<main class="main"><section class="page"><div class="loader-row pad">${statusIcon('running')}<span>Loading run…</span></div></section></main>`;
   const view = S.view;
-  const [nowState, nowText] = nowLine(run, S);
+  const now = nowLine(run, S);
   const body =
     view === 'competitors'
       ? renderCompetitors(run, S.ui)
@@ -293,19 +301,18 @@ export function renderRunPage(S) {
             ? renderVariants(run, S.ui, S)
             : view === 'lab'
               ? renderLab(run, S)
-              : view === 'live'
-                ? renderLive(run, S)
-                : renderLogView(run, S.ui);
-  const rail = view !== 'log' && !S.ui.railHidden;
-  return `<div class="workspace${rail ? ' has-rail' : ''}" data-key="ws-${esc(run.run_id)}">
+              : renderLive(run, S);
+  // The rail is always in the page; CSS shows it as a column (desktop, unless hidden) or over the page (phone, when open).
+  return `<div class="workspace${S.ui.railHidden ? '' : ' has-rail'}${S.ui.railOpen ? ' rail-open' : ''}" data-key="ws-${esc(run.run_id)}">
     <main class="main" id="main">
       <div class="runtop">
         ${runHeader(run, view, S.ui)}
         ${pipeline(run, view)}
-        ${run.pendingGate ? banner(run) : `<div class="now now--${nowState}" data-key="now">${statusIcon(nowState, { size: 'sm' })}<p>${esc(nowText)}</p></div>`}
+        ${run.pendingGate ? banner(run) : now ? `<div class="now now--${now[0]}" data-key="now">${statusIcon(now[0], { size: 'sm' })}<p>${esc(now[1])}</p></div>` : ''}
       </div>
       <div class="stage" data-key="view-${view}">${body}</div>
     </main>
-    ${rail ? renderRail(run, S.ui) : ''}
+    ${railHandle(S.ui)}
+    ${renderRail(run, S.ui)}
   </div>`;
 }

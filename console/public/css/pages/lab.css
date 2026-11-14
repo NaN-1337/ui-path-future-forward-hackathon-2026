@@ -1,5 +1,5 @@
 /* pages/lab.css | owner: page: Lab (js/views/lab.js.)
-   Classes owned here: .aa (+ __top, __more: folded fairness check), .tabs, .tab, .view, .lab-main, .lab-headline, .lab-split, .pgrid, .ptile, .voting, .persona, .rating, .quote, .lab-verdict, .bignum, .gauge, .seg, .reason-col, .lab-* (kicker, variants head, result head, ratings, facts, flags, decision, meter, panel, segs).
+   Classes owned here: .aa (+ __top, __more: folded fairness check), .tabs, .tab, .view, .lab-main, .lab-headline, .lab-split, .pgrid, .ptile, .voting, .persona, .rating, .quote, .lab-verdict, .bignum, .gauge, .seg, .reason-col, .lab-* (kicker, variants head, result head, ratings, facts, flags, decision, meter, panel, segs, story, signals).
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 /* ---------- lab ---------- */
 .aa {
@@ -484,6 +484,14 @@ button.ptile:hover {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.tab__picks {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
 .lab-result__head {
   margin: 0 0 var(--space-4);
   padding-bottom: var(--space-3);
@@ -649,15 +657,6 @@ button.ptile:hover {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
-.lab-panel__inputs {
-  margin-top: var(--space-2);
-  font-size: var(--text-sm);
-}
-.lab-panel__inputs ul {
-  margin: var(--space-1) 0 0;
-  padding-left: var(--space-4);
-  color: var(--ink-muted);
-}
 @media (max-width: 760px) {
   .aa__grid .pgrid {
     grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -697,14 +696,8 @@ button.ptile:hover {
 .lab-panel__head {
   margin-bottom: 0;
 }
-.lab-panel__head .fold-btn {
-  margin-left: auto;
-}
-.lab-panel__more:not([hidden]) {
+.lab-panel__more {
   margin-top: var(--space-3);
-}
-.lab-panel__inputs .lab-kicker {
-  margin: var(--space-2) 0 0;
 }
 .lab-decision__head .fold-btn {
   margin-left: auto;
@@ -723,4 +716,100 @@ button.ptile:hover {
   .aa__more:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- the result as a story: overall verdict in words, the two signals in counts, the decision in a sentence ---------- */
+.lab-story {
+  margin: var(--space-4) 0 0;
+}
+.lab-story__verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.lab-story__word {
+  margin: 0;
+}
+.lab-story__word--done {
+  color: var(--ok-ink);
+}
+.lab-story__word--warn {
+  color: var(--warn-ink);
+}
+.lab-story__word--fail {
+  color: var(--fail-ink);
+}
+.lab-story__word--neutral {
+  color: var(--ink-muted);
+}
+.lab-story__sure {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.lab-story__text {
+  margin: var(--space-2) 0 0;
+  max-width: 72ch;
+  font-size: var(--text-lg);
+  line-height: var(--lh-body);
+}
+.lab-signals {
+  margin: var(--space-4) 0 0;
+  border-top: 1px solid var(--line-soft);
+}
+.lab-signal {
+  display: grid;
+  grid-template-columns: minmax(130px, 170px) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.lab-signal__label {
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.lab-signal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+}
+.lab-signal__main {
+  font-weight: 700;
+}
+.lab-signal__sub,
+.lab-signal__lean {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.lab-decision__why {
+  margin: var(--space-2) 0 0;
+  max-width: 72ch;
+}
+.lab-decision__more {
+  margin: var(--space-1) 0 0;
+  max-width: 72ch;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+.lab-verdict__more .lab-kicker {
+  margin: 0;
+}
+.view--lab .lab-main > .lab-decision {
+  margin-top: var(--space-4);
+}
+.view--lab .lab-main > .lab-split {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line-soft);
+}
+@media (max-width: 760px) {
+  .lab-signal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.view--lab .lab-split .lab-headline {
+  margin: 0;
 }

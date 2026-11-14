@@ -8,9 +8,9 @@ import { renderHistory } from './views/history.js';
 import { renderConnections } from './views/connections.js';
 import { rebalance, addArm, removeArm, evenSplit } from './split.js';
 import { shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX, competitorsValue, COMPETITORS_MIN, COMPETITORS_MAX } from './estimate.js';
-import { renderSidebar, renderTopbar, renderRunPage, defaultView, RUN_VIEWS } from './views/run.js';
+import { renderSidebar, renderTopbar, renderRunPage, defaultView, RUN_VIEWS, isPhone } from './views/run.js';
 import { renderPanel, defaultForm } from './views/approvals.js';
-import { feedEntries } from './views/feed.js';
+import { feedEntries, logExport } from './views/feed.js';
 import { wantedVotes } from './views/lab.js';
 import { renderHow } from './views/how.js';
 import { setExplain, renderXpCard, xpBar, TOPICS } from './explain.js';
@@ -85,6 +85,7 @@ const S = {
     feedFollow: true,
     feedSeen: {},
     railHidden: remembered('splitpath.rail', '') === 'hidden',
+    railOpen: false, // phone: the activity rail open over the page (never remembered)
     // Runs in the sidebar: open unless the owner folded the list (remembered per browser).
     runsNav: remembered('splitpath.runsNav', 'open') !== 'closed',
     navOpen: false,
@@ -129,6 +130,11 @@ function parseRoute() {
     return { name: 'how', runId: run && /^[a-z0-9][a-z0-9-]{0,63}$/.test(run) ? run : S.lastRunId || null };
   }
   const m = p.match(/^\/runs\/([^/]+)(?:\/([a-z]+))?$/);
+  // The Activity log page is gone (the rail is the run's log and exports it): old /log links open the run.
+  if (m && m[2] === 'log') {
+    history.replaceState(null, '', `/runs/${m[1]}${location.search}`);
+    return { name: 'run', runId: decodeURIComponent(m[1]), view: null };
+  }
   if (m) return { name: 'run', runId: decodeURIComponent(m[1]), view: m[2] || null };
   return { name: 'overview' };
 }
@@ -1004,9 +1010,26 @@ const ACTIONS = {
     render();
   },
   'toggle-rail': () => {
-    S.ui.railHidden = !S.ui.railHidden;
-    remember('splitpath.rail', S.ui.railHidden ? 'hidden' : '');
+    // Phone: the rail opens over the page (not remembered). Wider: a column, shown or hidden per browser.
+    if (isPhone()) S.ui.railOpen = !S.ui.railOpen;
+    else {
+      S.ui.railHidden = !S.ui.railHidden;
+      remember('splitpath.rail', S.ui.railHidden ? 'hidden' : '');
+    }
     render();
+  },
+  'export-log': (el) => {
+    if (!S.run) return;
+    const x = logExport(S.run);
+    const csv = el.dataset.format === 'csv';
+    const blob = new Blob([csv ? `\ufeff${x.csv}` : x.json], { type: csv ? 'text/csv;charset=utf-8' : 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${x.base}.${csv ? 'csv' : 'json'}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
 };
 
@@ -1229,6 +1252,7 @@ document.addEventListener('keydown', (ev) => {
     else if (S.ui.file) S.ui.file = null;
     else if (S.ui.panel) S.ui.panel = null;
     else if (S.ui.navOpen) S.ui.navOpen = false;
+    else if (S.ui.railOpen) S.ui.railOpen = false;
     else return;
     render();
   }

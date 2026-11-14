@@ -1,8 +1,9 @@
-// Agent activity: every log.jsonl entry plus the user's approvals, as a live event stream (rail) and as the Activity log page.
+// Agent activity: every log.jsonl entry plus the user's approvals, as a live event stream (the rail: this run's log), with Export log.
 import { esc, attr } from '../dom.js';
-import { STEP_NAMES, GATE_COPY, clock, chip, statusIcon, variantName, modelName, money, ICONS, fileUrl, num, labScore, flagChips } from '../ui.js';
+import { STEP_NAMES, GATE_COPY, clock, chip, statusIcon, variantName, modelName, money, ICONS, num, labScore, flagChips } from '../ui.js';
 import { xp } from '../explain.js';
-import { dropdown } from '../dropdown.js';
+import { decisionWords, shortLine, fairnessWords } from '../labwords.js';
+import { plainReason } from '../reasons.js';
 
 const DECISION_NAMES = {
   exa_search: 'Searched',
@@ -19,8 +20,11 @@ const DECISION_NAMES = {
   skip_blocked_site: 'Skipped site',
   captured: 'Captured',
   ranked_gaps: 'Ranked',
-  aa_check: 'A/A check',
-  aa_warning: 'A/A warning',
+  aa_check: 'Fairness check',
+  aa_warning: 'Fairness warning',
+  personas_reused: 'Same shoppers',
+  personas_generated: 'Shoppers made',
+  kept_previous_round: 'Kept earlier round',
   build: 'Build',
   resume_build: 'Rebuild',
   retry_build: 'Retry',
@@ -95,16 +99,45 @@ export function approvalSentence(run, gate, a) {
   return `${who} approved ${gate}.`;
 }
 
+const LAB_DECISIONS = ['promote', 'revise', 'drop', 'ask'];
+/**
+ * The lab result a log entry is about (lab/<variant>.json, or the round in its history). The log only carries the
+ * screenshot-vote score, so the console tells the result from the file: the same overall verdict as the Lab view.
+ */
+export function labResultFor(run, e) {
+  if (e.step !== 'lab' || !e.variant_id) return null;
+  const r = run.lab?.results?.[e.variant_id];
+  if (!r) return null;
+  const rev = e.input?.revision;
+  if (rev == null || r.revision === rev) return r;
+  return (r.history || []).find((h) => h.revision === rev) || null;
+}
+
+/** The entry's sentence in a shop owner's words: lab decisions, the fairness check and a kept round; others as logged. */
+export function entryText(e, run) {
+  if (e.step === 'lab' && LAB_DECISIONS.includes(e.decision)) {
+    const r = labResultFor(run, e);
+    if (r) return decisionWords(r, e.decision);
+    return String(e.reason || '').replace(/\s+(Not promoted|Not dropped|Confidence)\b.*$/s, ''); // the runner's sentence, without the rule
+  }
+  if ((e.decision === 'aa_check' || e.decision === 'aa_warning') && run.lab?.aa) return fairnessWords(run.lab.aa);
+  if (e.decision === 'kept_previous_round' && Number.isFinite(e.input?.failed_revision) && Number.isFinite(e.input?.kept_revision)) {
+    return `Round ${e.input.failed_revision + 1} couldn’t be built, so round ${e.input.kept_revision + 1} is kept — you decide at go-live.`;
+  }
+  return e.reason;
+}
+
 /** Small facts pulled from an entry's input/data, shown inline. */
 function facts(e, run) {
   const f = [];
   const i = e.input && typeof e.input === 'object' ? e.input : {};
   const d = e.data && typeof e.data === 'object' ? e.data : {};
-  // Lab decisions: the honest score ("+0.8/10 · confidence high (0.92)"); old entries only had the uncalibrated probability.
-  // The A/A entry logs only a confidence (old runs: the probability), so read the fairness check's own file for it.
-  const aa = ['aa_check', 'aa_warning'].includes(e.decision) && run.lab?.aa ? run.lab.aa : null;
-  if (aa) f.push(`A/A ${labScore(aa).text.replace(/^[^·]*· /, '')}`);
-  else if ('effect_points' in i || 'confidence' in i || typeof i.probability === 'number') f.push(labScore(i).text);
+  // Lab decisions: the same one line as everywhere ("Unclear · rated it a bit lower (−0.35 out of 10)"), from the result
+  // file when it is there (the log's own number is the screenshot vote only), else from the logged input.
+  const lr = labResultFor(run, e);
+  if (lr) f.push(shortLine(lr));
+  else if (e.step === 'lab' && LAB_DECISIONS.includes(e.decision) && ('effect_points' in i || 'confidence' in i || typeof i.probability === 'number')) f.push(labScore(i).text);
+  if (e.decision === 'kept_previous_round' && d.failure) f.push(`Round ${(i.failed_revision ?? 0) + 1}: ${plainReason(d.failure).text}`);
   if (typeof i.personas === 'number') f.push(`${i.personas} shoppers`);
   if (typeof i.revision === 'number' && i.revision > 0) f.push(`round ${i.revision + 1}`);
   if (typeof i.attempts === 'number') f.push(`${i.attempts} ${i.attempts === 1 ? 'attempt' : 'attempts'}`);
@@ -178,7 +211,7 @@ export function renderEvent(e, run, { isNew = false, wide = false } = {}) {
         <span class="ev__decision">${esc(label)}</span>
         ${vname ? `<span class="vbadge" title="${esc(e.variant_id)}">${esc(vname)}</span>` : ''}
       </div>
-      <p class="ev__text">${esc(e.reason)}</p>
+      <p class="ev__text">${esc(entryText(e, run))}</p>
       ${codeLinks(e)}
       ${f.length || esc2 || e.input?.flags?.length ? `<div class="ev__facts">${f.map((x) => `<span>${esc(x)}</span>`).join('')}${esc2 ? `<span class="tag tag--agent">${ICONS.agent}Switched to ${esc(modelName(esc2))}</span>` : ''}${Array.isArray(e.input?.flags) ? flagChips(e.input.flags) : ''}</div>` : ''}
       ${details(e)}
@@ -191,7 +224,7 @@ export function renderRail(run, ui) {
   const entries = feedEntries(run);
   const seen = ui.feedSeen[run.run_id] ?? entries.length;
   const live = run.status === 'running';
-  return `<aside class="rail-col" aria-label="Agent activity"><div class="rail">
+  return `<aside class="rail-col" id="rail-col" aria-label="Agent activity"><div class="rail">
     <div class="rail__head">
       <div class="rail__title">
         <h2 class="h3">Agent activity${xp('feed')}</h2>
@@ -201,6 +234,14 @@ export function renderRail(run, ui) {
         <input type="checkbox" data-action="toggle-follow"${attr('checked', ui.feedFollow)}>
         <span class="switch__track" aria-hidden="true"></span><span>Follow</span>
       </label>
+    </div>
+    <div class="rail__export">
+      <button type="button" class="btn btn--quiet btn--sm" data-action="export-log" data-format="json" title="Download every log entry with its inputs and data, your approvals, the brief and the run’s file list (JSON)">${ICONS.arrowDown}Export log</button>
+      <button type="button" class="btn btn--quiet btn--sm" data-action="export-log" data-format="csv" title="Download the timeline as a spreadsheet: one row per event (CSV)">CSV</button>${xp('log')}
+      <span class="tip-wrap">
+        <button type="button" class="btn btn--quiet btn--sm${ui.refreshing ? ' is-busy' : ''}" id="reload-data" data-action="reload-data" aria-describedby="reload-tip"${attr('disabled', ui.refreshing)}>${ICONS.reload}${ui.refreshing ? 'Reloading…' : 'Reload'}</button>
+        <span class="tip" role="tooltip" id="reload-tip">Re-reads every file of this run from disk, skipping the console’s caches. The page already updates on its own; use this if something looks out of date.</span>
+      </span>
     </div>
     <div class="legend legend--rail">
       <span><i class="ev__mark ev--agent-m"></i>Agent</span>
@@ -215,74 +256,37 @@ export function renderRail(run, ui) {
   </div></aside>`;
 }
 
-// ---------- full log page ----------
-export function renderLogView(run, ui) {
-  const all = feedEntries(run);
-  const f = ui.logFilter;
-  const steps = [...new Set(all.map((e) => e.step))];
-  const variants = [...new Set(all.map((e) => e.variant_id).filter(Boolean))];
-  const kinds = [
-    ['', 'Everything'],
-    ['agent', 'Agent decisions'],
-    ['people', 'Your approvals'],
-    ['warn', 'Warnings'],
-    ['error', 'Errors'],
-  ];
-  const shown = all.filter(
-    (e) =>
-      (!f.step || e.step === f.step) &&
-      (!f.variant || e.variant_id === f.variant) &&
-      (!f.kind || (f.kind === 'people' ? ['people', 'waiting', 'handoff'].includes(e.kind) : e.kind === f.kind)),
+// ---------- export: the whole log of this run, for the record ----------
+const csvCell = (v) => {
+  const t = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+/**
+ * Everything the old Activity log page showed, as files: JSON (every log.jsonl entry with its input and data, your
+ * approvals, the brief and the run's file list) and a CSV timeline (one row per event, the sentence the rail shows next to
+ * the one the agent logged). Built in the browser from the run state the page already has; nothing is sent anywhere.
+ */
+export function logExport(run, now = new Date().toISOString()) {
+  const entries = feedEntries(run);
+  const json = JSON.stringify(
+    {
+      run_id: run.run_id,
+      exported_at: now,
+      status: run.status,
+      shop: run.brief?.shop_url || null,
+      brief: run.brief,
+      approvals: run.approvals,
+      log: run.log,
+      files: (run.files || []).map((f) => ({ path: f.path, group: f.group, size: f.size, mtime: f.mtime ?? null })),
+    },
+    null,
+    2,
   );
-  const LABELS = { step: 'Filter by step', variant: 'Filter by variant', kind: 'Filter by kind of event' };
-  const select = (name, value, opts) =>
-    dropdown({ id: `log-${name}`, label: LABELS[name], value, size: 'sm', attrs: `data-filter="${name}"`, options: opts.map(([v, t]) => ({ value: v, label: t })) });
-  return `<section class="view">
-    <header class="view__head">
-      <div>
-        <h2 class="h2">Activity log${xp('log')}</h2>
-        <p class="lede">Every decision the agent made, with its reason, and every file it left behind.</p>
-      </div>
-      <span class="tip-wrap">
-        <button type="button" class="btn btn--ghost btn--sm${ui.refreshing ? ' is-busy' : ''}" id="reload-data" data-action="reload-data" aria-describedby="reload-tip"${attr('disabled', ui.refreshing)}>${ICONS.reload}${ui.refreshing ? 'Reloading…' : 'Reload data'}</button>
-        <span class="tip" role="tooltip" id="reload-tip">Re-reads every file of this run from disk, skipping the console’s caches. The page already updates on its own; use this if something looks out of date.</span>
-      </span>
-    </header>
-    <div class="log-layout">
-      <div class="card">
-        <div class="filters">
-          ${select('step', f.step, [['', 'All steps'], ...steps.map((s) => [s, STEP_NAMES[s] || s])])}
-          ${select('variant', f.variant, [['', 'All variants'], ...variants.map((v) => [v, variantName(run, v)])])}
-          ${select('kind', f.kind, kinds)}
-          <span class="muted">${shown.length} of ${all.length} events</span>
-        </div>
-        <ol class="feed feed--wide">${shown.map((e) => renderEvent(e, run, { wide: true })).join('') || '<li class="empty">No events match these filters.</li>'}</ol>
-      </div>
-      ${renderArtifacts(run)}
-    </div>
-  </section>`;
-}
-
-const ORDER = ['Brief', 'Competitors', 'Captures', 'Patterns', 'Variants', 'Lab', 'Approvals', 'Activity log', 'Other'];
-const size = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : b > 1e3 ? `${Math.round(b / 1e3)} KB` : `${b} B`);
-export function renderArtifacts(run) {
-  const groups = {};
-  for (const f of run.files) (groups[f.group] ||= []).push(f);
-  return `<div class="card artifacts" id="artifacts">
-    <div class="card__head"><h3 class="h3">Run files${xp('files')}</h3><span class="muted">${num(run.files.length)} files in runs/${esc(run.run_id)}/</span></div>
-    ${ORDER.filter((g) => groups[g])
-      .map(
-        (g) => `<details class="art-group"${attr('open', ['Brief', 'Approvals', 'Activity log', 'Competitors'].includes(g))}>
-          <summary><span>${esc(g)}</span><span class="muted">${groups[g].length}</span></summary>
-          <ul>${groups[g]
-            .map(
-              (f) => `<li><a href="${fileUrl(run.run_id, f.path)}" class="file-link" data-action="open-file" data-file-path="${esc(f.path)}">${['.png', '.jpg', '.jpeg', '.webp'].includes(f.ext) ? ICONS.image : ICONS.file}<span class="file-link__path">${esc(f.path)}</span></a><span class="muted">${size(f.size)}</span></li>`,
-            )
-            .join('')}</ul>
-        </details>`,
-      )
-      .join('')}
-  </div>`;
+  const head = ['time', 'who', 'step', 'decision', 'variant', 'what the console shows', 'reason as logged', 'input', 'data'];
+  const who = (e) => (e.approval || e.kind === 'people' ? 'you' : e.kind === 'error' ? 'error' : e.kind === 'warn' ? 'warning' : 'agent');
+  const rows = entries.map((e) => [e.ts, who(e), STEP_NAMES[e.step] || e.step, e.approval ? (e.approval.approved ? 'approved' : 'stopped') : e.decision, e.variant_id ? variantName(run, e.variant_id) : '', entryText(e, run), e.reason, e.approval || e.input, e.data]);
+  const csv = [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+  return { json, csv, base: `${run.run_id}-activity` };
 }
 
 export { statusIcon };

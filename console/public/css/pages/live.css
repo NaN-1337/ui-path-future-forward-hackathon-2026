@@ -1,5 +1,5 @@
 /* pages/live.css | owner: page: Live test (js/views/live.js.)
-   Classes owned here: .live-top, .live-summary, .live-updated, .qr-card, .arms, .arm (+ __foot, __more, __note, __pickarea: folded live cards), .ci, .tag, .noise, .panel, .ev.
+   Classes owned here: .live-top, .live-summary, .live-updated, .qr-card, .live-arms__head, .arms, .arm (+ __foot, __more, __note, __pickarea, __state, __nametext: folded live cards), .ci, .tag, .noise, .panel, .ev.
    Only this page's agent edits this file. Do not restyle components or other pages from here; see console/DESIGN.md. */
 /* ---------- live ---------- */
 .live-top {
@@ -242,4 +242,47 @@
   flex-wrap: wrap;
   gap: 4px 14px;
   margin-top: 4px;
+}
+
+/* ---------- live cards: one heading for the number, equal-height cards ---------- */
+.live-arms__head {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.arms {
+  align-items: stretch;
+}
+/* Name (up to two lines, always two lines tall) over a status row that is always there, so a Leading or Paused tag never
+   changes the card's height and the numbers line up across cards. */
+.arm__head {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+.arm__nametext {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.arm__name {
+  min-height: calc(var(--text-md) * 1.3 * 2);
+}
+.arm__state {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+.arm__range {
+  min-height: calc(var(--text-sm) * 1.5 * 2);
+}
+.arm > .arm__foot,
+.arm--pick > .arm__foot {
+  margin-top: auto;
+}
+.arm__pickarea {
+  flex: 1;
 }

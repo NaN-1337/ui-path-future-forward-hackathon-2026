@@ -1,8 +1,9 @@
 // "How it works": the agent loop as a diagram with the four approvals, a sentence per step, where things live
 // and a short glossary. With a run selected, every step shows that run's real numbers, models and costs.
 import { esc } from '../dom.js';
-import { headline, statusIcon, ICONS, modelName, money, num, host, variantName, fileUrl, labScore } from '../ui.js';
+import { headline, statusIcon, ICONS, modelName, money, num, host, variantName, fileUrl } from '../ui.js';
 import { runModels, runCounts, DEFAULT_MODELS, xp } from '../explain.js';
+import { fairnessOk } from '../labwords.js';
 import { dropdown } from '../dropdown.js';
 import { runOptions } from './run.js';
 
@@ -109,7 +110,7 @@ function stepRows(run, S) {
       key: 'build',
       name: 'Variants',
       loop: 'retry',
-      text: 'A coding agent writes each idea as a small add-on to your shop behind a feature flag. Four checks must pass: build, shopping, visible and phone. A failure goes back to the coding agent as feedback, on a stronger model when needed.',
+      text: 'A coding agent writes each idea as a small add-on to your shop behind a feature flag. Four checks must pass: build, shopping, visible and phone, and a design review scores how well it fits your shop. A failure goes back to the coding agent as feedback, on a stronger model when needed. A variant still failing after its last attempt stays out of the test; the console says why in plain words (“Its title is too wide on a phone”). One that passes everything but scores below the design bar still goes to the lab, marked “Below design bar”, and you decide at go-live.',
       tools: ['OpenCode', ...(m.build.length ? m.build.map(modelName) : [modelName(DEFAULT_MODELS.build), `${modelName(DEFAULT_MODELS.escalate)} on escalation`]), 'Playwright checks'],
       nums: run && ph.length ? [`${ph.filter((p) => ['voting', 'scored'].includes(p.phase)).length} of ${ph.length} verified`, `${k.attempts} attempts`, `${k.retries} retries`, `${k.escalations} escalations`, spend(cost.build)] : null,
       files: ['variants/<variant>.json', `${run?.where?.variantsDir || 'shop/variants'}/<variant>/`],
@@ -118,10 +119,10 @@ function stepRows(run, S) {
       key: 'lab',
       name: 'Lab',
       loop: 'revise',
-      text: 'A shopper panel built for your shop (groups of customers from your brief and catalog, reused while those stay the same) compares a screenshot of your current page with the variant: each shopper rates both from 1 to 10 and picks one. First comes a fairness check with two identical pages. The result is the effect, the average rating gain out of 10, plus the picks and a confidence that groups the votes by AI model family, so many answers from one model count as one opinion. Promote needs confidence 0.80 or more, an effect of +0.5 or more, more picks than your shop and at least a quarter picking it; drop at confidence 0.20 or less, or −0.5 with more picks for your shop. Anything in between is revised once with the shoppers’ objections, then it is your call; when shoppers find neither page relevant, or the panel was built for another shop, the lab asks you. Synthetic shoppers predict the direction about 7 times in 10: the live test decides.',
+      text: 'A panel of made-up shoppers built for your shop (customer groups from your brief and catalog, reused while those stay the same) judges each variant in two ways. In the screenshot vote, every shopper sees your current page next to the new version, rates both from 1 to 10 and picks one. In browsing, a few shoppers click through one version as if shopping, and we count who adds to cart. Together they give one verdict in words: Clear win, Leaning better, Unclear, Leaning worse or Clear loss. First comes a fairness check: the same page twice, where a fair panel sees no difference. A clear win that shoppers also rate at least +0.5 out of 10 higher is recommended for the live test; a clear loss is left out; anything unclear is improved once with the shoppers’ objections, then it is your call. If that improved round can’t be built, the earlier round is kept and you decide at go-live. Answers from one AI model count as one opinion, not many. Synthetic shoppers get the direction right about 7 times in 10: the live test decides.',
       tools: [`Shoppers: ${modelName(m.lab || DEFAULT_MODELS.lab)}${(run?.lab?.results && Object.values(run.lab.results).some((r) => (r.models || []).length > 1)) ? ' and other model families' : ''}`, `${run?.brief?.options?.persona_count || 20} personas`],
-      nums: run && (run.lab?.aa || results.length) ? [run.lab.aa ? `A/A ${labScore(run.lab.aa).computed ? `confidence ${labScore(run.lab.aa).confidence.toFixed(2)}` : 'done'}` : null, `${results.length} scored`, `${results.filter((r) => r.decision === 'promote').length} promoted`, `${k.revises} revise ${k.revises === 1 ? 'round' : 'rounds'}`, `${num(k.votes)} votes`, spend(cost.lab)] : null,
-      files: ['lab/personas/pool.json', 'lab/aa.json', 'lab/<variant>.json', 'lab/votes/*.jsonl'],
+      nums: run && (run.lab?.aa || results.length) ? [run.lab.aa ? (fairnessOk(run.lab.aa) === false ? 'fairness: panel leans a bit' : 'fairness: panel is fair') : null, `${results.length} scored`, `${results.filter((r) => r.decision === 'promote').length} promoted`, `${k.revises} revise ${k.revises === 1 ? 'round' : 'rounds'}`, `${num(k.votes)} votes`, spend(cost.lab)] : null,
+      files: ['lab/personas/pool.json', 'lab/aa.json', 'lab/<variant>.json', 'lab/votes/*.jsonl', 'lab/browse/*.jsonl'],
     },
     { gate: 'golive', n: 3, text: 'You choose what goes live and how to split the traffic.' },
     {
@@ -178,10 +179,10 @@ function where(run) {
   const published = Object.values(run?.publish?.variants || {}).filter((v) => v?.ok).length;
   return `<div class="where">
     <div class="where__col">
-      <h3 class="h4">${ICONS.file}Run files</h3>
+      <h3 class="h4">${ICONS.file}Run files${xp('files')}</h3>
       <p><code>${esc(runDir)}/</code> on the server.</p>
       <p class="muted small">Every step reads and writes here: brief, competitors, captures, patterns, variants, lab results, your approvals and the log. That is why any step can be rerun from what is on disk.</p>
-      ${run ? `<a class="link" href="/runs/${encodeURIComponent(run.run_id)}/log" data-nav>Browse ${num(run.files.length)} files</a>` : ''}
+      ${run ? `<p class="muted small">${num(run.files.length)} files. <a class="link" href="/runs/${encodeURIComponent(run.run_id)}" data-nav>Open the run</a> and use Export log in its Agent activity column to download the full log and the file list.</p>` : ''}
     </div>
     <div class="where__col">
       <h3 class="h4">${ICONS.agent}Variant code</h3>
@@ -202,9 +203,10 @@ const GLOSSARY = [
   ['Control', 'Your shop as it is today. Every test compares against it, so you always know what “better” means.'],
   ['Variant', 'Your shop with one change, built from one idea. It lives behind a feature flag, so control is never touched.'],
   ['Arm', 'One version in the live test, control included. Each visitor is put in one arm and stays there.'],
-  ['A/A check', 'A fairness test: shoppers compare two identical pages. A fair lab lands near 0.50 confidence.'],
-  ['Effect', 'How many points out of 10 shoppers rated the variant above control, on average. +0.5 or more is needed to promote.'],
-  ['Lab confidence', 'How sure the lab is that shoppers prefer the variant, from 0 to 1 (0.50 = no idea), with votes grouped by AI model family. Not the chance to win the live test.'],
+  ['Fairness check (A/A)', 'Shoppers see the same page twice. A fair panel sees no difference; a few seeing one means small results may be noise.'],
+  ['Rated higher', 'How many points out of 10 shoppers rated the new version above your shop, on average. At least +0.5 is needed to recommend it.'],
+  ['Screenshot vote and browsing', 'The two ways the lab asks shoppers: pick between two screenshots, or click through one version as if shopping.'],
+  ['Lab verdict', 'Clear win, Leaning better, Unclear, Leaning worse or Clear loss: the screenshot vote and browsing together. “How sure” says how far it is from a coin toss; answers are grouped by AI model family, so many answers from one model count as one opinion. Not the chance to win the live test.'],
   ['Shopper panel', 'The synthetic shoppers built for one shop, in groups of customer types. Every variant of a run is judged by the same panel.'],
   ['Confidence interval', 'The range the true rate likely sits in (95% sure). With few visitors it is wide; it narrows as visitors arrive.'],
   ['Add-to-cart rate', 'Visitors who put at least one item in the cart, divided by all visitors of that version. The number the live test compares.'],

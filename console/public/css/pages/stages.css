@@ -134,7 +134,8 @@ tr.is-blocked th {
 .patterns {
   padding: 0;
 }
-/* One idea: rank | essentials | first evidence crop + Details. Details opens a full-width row underneath (.pattern__more). */
+/* One idea, everything visible: rank | essentials | first evidence crop, then a full-width row underneath (.pattern__more:
+   description, missing facts, history, research, more evidence). The score's breakdown is in its ⓘ tooltip. */
 .pattern {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) 180px;
@@ -171,13 +172,11 @@ tr.is-blocked th {
   grid-area: more;
   min-width: 0;
 }
-.pattern__more:not([hidden]) {
+.pattern__more {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line-soft);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 .pattern__more > * {
   margin: 0;
@@ -226,8 +225,55 @@ tr.is-blocked th {
   gap: var(--space-2) var(--space-6);
   margin-top: var(--space-3);
 }
-.pattern__sum .fold-btn {
-  margin-left: auto;
+.pattern__scorev {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+/* The ⓘ next to the score: a small, focusable button; the breakdown shows in the tooltip on hover and focus. */
+.stg-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: help;
+  transition: border-color var(--dur-instant) var(--ease-out), background-color var(--dur-instant) var(--ease-out);
+}
+.stg-info:hover {
+  border-color: var(--line);
+  background-color: var(--bg-subtle);
+  color: var(--ink);
+}
+.stg-info .ic {
+  width: 14px;
+  height: 14px;
+}
+.stg-tip .stg-tip__body {
+  left: 0;
+  right: auto;
+  width: min(360px, 80vw);
+}
+.stg-tip__body .stg-score {
+  margin: 0;
+  color: var(--bright-white);
+}
+.stg-tip__body .stg-score__k,
+.stg-tip__body .stg-sum__t b,
+.stg-tip__body .stg-sum__op,
+.stg-tip__body .stg-sum__p,
+.stg-tip__body .stg-sum__total {
+  color: inherit;
+}
+@media (max-width: 760px) {
+  .stg-info {
+    width: 40px;
+    height: 40px;
+  }
 }
 .pattern__score b {
   font-size: var(--text-md);
@@ -402,6 +448,16 @@ tr.is-blocked th {
 }
 .attempt__sum.is-failed {
   color: var(--fail-ink);
+}
+.attempt__sum.is-warn {
+  color: var(--warn-ink);
+}
+.attempt__sum {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .attempt__more:not([hidden]) {
   padding-top: var(--space-1);
@@ -724,7 +780,49 @@ tr.is-blocked th {
 /* ---------- Variants table: the lab score cell ---------- */
 .stg-lab-cell {
   display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.stg-lab-cell__words {
+  font-weight: 700;
+}
+.stg-lab-cell__chips {
+  display: inline-flex;
   flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* ---------- variants: why a variant couldn't be built (plain words; the raw check text under Details) ---------- */
+.stg-vname {
+  min-width: 0;
+}
+.stg-why {
+  max-width: 42ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stg-vname .chip {
+  margin-top: var(--space-1);
+}
+.stg-chips {
+  display: flex;
   align-items: center;
   gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+}
+.stg-why-note {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.stg-why-note__text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.stg-why-note .fold-btn {
+  margin-left: auto;
+}
+.stg-why-raw:not([hidden]) {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
 }

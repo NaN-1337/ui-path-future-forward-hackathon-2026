@@ -14,7 +14,7 @@ const R = 'lumina-j35q';
 // /connections exists only with CONSOLE_FEATURES=vercel (otherwise it shows the Overview).
 const VERCEL = (process.env.CONSOLE_FEATURES || '').split(',').includes('vercel');
 const SCREENS = [['/'], ['/', 'explain'], ['/runs'], ['/history'], ['/history', 'explain'], ...(VERCEL ? [['/connections']] : []), ['/how?run=' + R],
-  ...['competitors', 'capture', 'patterns', 'research', 'variants', 'lab', 'live', 'log'].map((v) => [`/runs/${R}/${v}`]),
+  ...['competitors', 'capture', 'patterns', 'research', 'variants', 'lab', 'live'].map((v) => [`/runs/${R}/${v}`]),
   [`/runs/${R}/lab`, 'gate'], [`/runs/${R}/lab`, 'explain'], ['/runs/patterns-lucky-history/patterns', 'gate']];
 
 async function snap(file) {

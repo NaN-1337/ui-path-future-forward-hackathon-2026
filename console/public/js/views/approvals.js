@@ -1,12 +1,13 @@
 // The four approvals, each as a focused slide-over. Form state lives in S.ui.forms[gate]; it is sent to /api/runs/:id/approve/:gate.
 import { esc, attr } from '../dom.js';
 import { GATE_COPY, statusIcon, chip, host, DECISION_COPY, ICONS, headline, labScoreHtml } from '../ui.js';
-import { patternRow, siteKindChip, evidenceList, abroadChip, leftOutList, slotKeys, slotLabel, scoreLine, preselectedIds } from './stages.js';
+import { patternRow, siteKindChip, evidenceList, abroadChip, leftOutList, slotKeys, slotLabel, scoreLine, preselectedIds, belowBarChip } from './stages.js';
 import { xp } from '../explain.js';
 import { foldButton, foldBody } from '../fold.js';
 import { HELP } from './run.js';
 import { armCards, resultsNote, liveArms, noiseNote } from './live.js';
 import { evenSplit, isValidSplit, splitSentence } from '../split.js';
+import { variantReason } from '../reasons.js';
 
 /** Default selections the first time a panel opens. */
 export function defaultForm(run, gate, results) {
@@ -75,9 +76,43 @@ function patternsBody(run, form) {
   <p class="panel__count${n > 4 ? ' is-warn' : ''}" data-count>${n} picked. ${n > 4 ? 'More than 4 takes longer and costs more.' : n < 3 ? 'We suggest 3–4.' : 'Good choice.'}</p>`;
 }
 
+/**
+ * The go-live choices, grouped by what the owner can decide on: `choices` (scored, so they can go live), `waiting`
+ * (still building or voting) and `unbuilt` (failed their checks or need facts: they can never go live this run), each
+ * unbuilt one with its reason in plain words and the raw check text for the curious.
+ */
+export function goliveGroups(run) {
+  const all = Object.values(run.phases || {});
+  return {
+    choices: all.filter((p) => p.phase === 'scored'),
+    waiting: all.filter((p) => !['scored', 'failed', 'blocked'].includes(p.phase)),
+    unbuilt: all
+      .filter((p) => p.phase === 'failed' || p.phase === 'blocked')
+      .map((p) => ({ variant_id: p.variant_id, title: p.title, phase: p.phase, reason: variantReason(run, p.variant_id) })),
+  };
+}
+
+/** Collapsed group at the bottom of the go-live panel: one line per variant that couldn't be built. */
+export function unbuiltGroup(run, unbuilt) {
+  if (!unbuilt.length) return '';
+  const key = `golive-unbuilt:${run.run_id}`;
+  const list = `<ul class="golive-unbuilt__list">${unbuilt
+    .map(
+      (u) => `<li class="golive-unbuilt__row" data-key="${esc(u.variant_id)}">
+        ${statusIcon(u.phase === 'blocked' ? 'warn' : 'failed', { size: 'xs', label: false })}
+        <span class="golive-unbuilt__text"><b class="golive-unbuilt__name" title="${esc(u.title)}">${esc(u.title)}</b><span class="golive-unbuilt__why"${u.reason.raw ? ` title="${esc(u.reason.raw)}"` : ''}>${esc(u.reason.text)}</span></span>
+        <button type="button" class="btn btn--quiet btn--sm golive-unbuilt__go" data-action="goto" data-view="variants" data-variant="${esc(u.variant_id)}">See what happened</button>
+      </li>`,
+    )
+    .join('')}</ul>`;
+  return `<div class="golive-unbuilt" data-key="golive-unbuilt">
+    <div class="golive-unbuilt__head">${foldButton(key, { where: 'gate', name: 'variants that couldn’t be built', text: `Couldn’t be built (${unbuilt.length})` })}${xp('golive-unbuilt')}</div>
+    ${foldBody(key, list, { where: 'gate' })}
+  </div>`;
+}
+
 function goliveBody(run, form) {
-  const ph = Object.values(run.phases).filter((p) => p.phase === 'scored');
-  const others = Object.values(run.phases).filter((p) => p.phase !== 'scored');
+  const { choices: ph, waiting, unbuilt } = goliveGroups(run);
   const live = ['control', ...form.items];
   const pctOf = (id) => form.pct[id] ?? 0;
   const total = live.reduce((s, id) => s + (Number(pctOf(id)) || 0), 0);
@@ -117,7 +152,7 @@ function goliveBody(run, form) {
       .map((p) => {
         const r = run.lab.results[p.variant_id];
         const d = p.decision || r?.decision;
-        return row(p.variant_id, p.title, `<span class="golive-row__lab">${r ? labScoreHtml(r) : '<span class="muted small">Not scored</span>'}${chip(`Lab: ${DECISION_COPY[d]?.label || d}`, DECISION_COPY[d]?.tone)}</span>`, form.items.includes(p.variant_id), false);
+        return row(p.variant_id, p.title, `<span class="golive-row__lab">${r ? labScoreHtml(r) : '<span class="muted small">Not scored</span>'}${chip(`Lab: ${DECISION_COPY[d]?.label || d}`, DECISION_COPY[d]?.tone)}${belowBarChip(run, p.variant_id)}</span>`, form.items.includes(p.variant_id), false);
       })
       .join('')}
   </div>
@@ -132,7 +167,8 @@ function goliveBody(run, form) {
   <p class="split-say" id="split-say">${esc(splitSentence(live, form.pct, name))}</p>
   <p class="muted small">Change one share and the others adjust to keep the total at 100%. Lock a share to keep it fixed.${free.length <= 1 && live.length > 1 ? ' Unlock another version to change this one.' : ''}</p>
   ${overrides.length ? `<div class="note note--people">${ICONS.person}<span><b>You’re overriding the lab.</b>${xp('golive-overrides')} ${overrides.map(esc).join(' ')}</span></div>` : ''}
-  ${others.length ? `<p class="muted small">Not available: ${others.map((p) => `${esc(p.title)} (${p.phase === 'blocked' ? 'needs facts' : p.phase === 'failed' ? 'failed its checks' : 'not scored'})`).join(', ')}.</p>` : ''}`;
+  ${waiting.length ? `<p class="muted small">Not ready yet: ${waiting.map((p) => `${esc(p.title)} (${p.phase === 'voting' ? 'shoppers still voting' : 'still building'})`).join(', ')}.</p>` : ''}
+  ${unbuiltGroup(run, unbuilt)}`;
 }
 
 function winnerBody(run, form, results) {
