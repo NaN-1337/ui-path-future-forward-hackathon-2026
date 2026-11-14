@@ -289,6 +289,28 @@ export function startRunner(runId, { offline = false } = {}) {
   return { started: true, alreadyRunning: false, pid: child.pid };
 }
 
+/**
+ * "Stop run": record the owner's stop (runs/<id>/stop.json), end a busy runner's whole process group (builds, browsers),
+ * then let a one-shot runner close the run cleanly (ends a live test, logs stopped_by_owner).
+ */
+export async function stopRun(runId, { by = 'owner', reason = '' } = {}) {
+  const dir = runDir(runId);
+  if (!fs.existsSync(path.join(dir, 'brief.json'))) throw new Error('Run not found');
+  writeJsonAtomic(path.join(dir, 'stop.json'), { by: String(by).slice(0, 60) || 'owner', at: new Date().toISOString(), ...(reason && { reason: String(reason).slice(0, 300) }) });
+  const st = getRunnerStatus(dir);
+  if (st.running && st.pid) {
+    try { process.kill(-st.pid, 'SIGTERM'); } catch { try { process.kill(st.pid, 'SIGTERM'); } catch {} }
+    for (let i = 0; i < 30 && isPidAlive(st.pid); i++) await new Promise((r) => setTimeout(r, 100));
+    if (isPidAlive(st.pid)) { try { process.kill(-st.pid, 'SIGKILL'); } catch { try { process.kill(st.pid, 'SIGKILL'); } catch {} } }
+  }
+  const out = fs.openSync(path.join(dir, 'runner.out'), 'a');
+  const child = spawn(process.execPath, [path.join(ROOT, 'agent/runner/run.js'), runId], { cwd: ROOT, env: { ...process.env }, detached: true, stdio: ['ignore', out, out] });
+  fs.closeSync(out);
+  await new Promise((resolve) => { child.once('exit', resolve); setTimeout(resolve, 8000); });
+  return { stopped: true };
+}
+const writeJsonAtomic = (f, obj) => { fs.writeFileSync(`${f}.tmp`, JSON.stringify(obj, null, 2)); fs.renameSync(`${f}.tmp`, f); };
+
 // ---------- brief / new run ----------
 /** "4camping.ro" -> "https://4camping.ro"; keeps http(s) URLs as they are. */
 export function normalizeUrl(raw) {
@@ -451,7 +473,7 @@ export function getPendingGate(log, approvals, { runnerRunning = false } = {}) {
   if (isErrorEntry(log.at(-1)) && !runnerRunning) return null;
   for (let i = log.length - 1; i >= 0; i--) {
     const entry = log[i];
-    if (entry.decision === 'done' || entry.decision === 'rejected') return null;
+    if (entry.decision === 'done' || entry.decision === 'rejected' || entry.decision === 'stopped_by_owner') return null;
     if (entry.decision === 'wait_approval' && entry.data?.gate) {
       const gate = entry.data.gate;
       if (!approvals || !approvals[gate]) return gate;
@@ -497,7 +519,7 @@ export function runnerCrash(dir) {
 export function runStatus(log, runner, pendingGate, crash = null) {
   const last = log.at(-1) || null;
   if (last?.decision === 'done') return 'done';
-  if (last?.decision === 'rejected') return 'stopped';
+  if (last?.decision === 'rejected' || last?.decision === 'stopped_by_owner') return 'stopped';
   if (!runner.running && (isErrorEntry(last) || crash)) return 'error';
   if (pendingGate) return 'waiting';
   if (runner.running) return 'running';

@@ -21,8 +21,7 @@ import {
   readPersonas,
   readRunPersonas,
   suggestRunId,
-  readVariantCode,
-} from './lib/run-state.js';
+  readVariantCode, stopRun } from './lib/run-state.js';
 import { renderShell } from './lib/shell.js';
 import { listShops } from '../lib/shops.js';
 import { HISTORY_DIR } from '../lib/history.js';
@@ -148,6 +147,15 @@ export function createApp() {
     } catch (err) {
       res.status(409).json({ error: err.message });
     }
+  });
+
+  app.post('/api/runs/:id/stop', async (req, res) => {
+    if (!runExists(req.params.id)) return res.status(404).json({ error: 'Run not found' });
+    try {
+      await stopRun(req.params.id, { by: req.body?.by, reason: req.body?.reason });
+      res.set('Cache-Control', 'no-store');
+      res.json({ ok: true, state: getRunState(req.params.id, { fresh: true }) });
+    } catch (e) { res.status(400).json({ error: e.message }); }
   });
 
   app.post('/api/runs/:id/resume', (req, res) => {

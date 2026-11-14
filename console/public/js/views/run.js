@@ -265,6 +265,7 @@ function runHeader(run, view, ui) {
             </label>${xp('follow')}</span>`
       }
       ${run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : ''}
+      ${['done', 'stopped'].includes(run.status) ? '' : `<button type="button" class="btn btn--quiet btn--sm btn--danger" data-action="stop-run" data-run="${esc(run.run_id)}" title="End this run now: nothing more is built or tested, and a live test ends">${ICONS.close}Stop run</button>`}
       ${view !== 'log' ? `<button type="button" class="btn btn--quiet btn--sm rail-toggle" data-action="toggle-rail" aria-pressed="${!ui.railHidden}">${ICONS.activity}${ui.railHidden ? 'Show activity' : 'Hide activity'}</button>` : ''}
     </div>
     ${runViews(run, view)}

@@ -832,6 +832,7 @@ const ACTIONS = {
       S.ui.labVariant = el.dataset.variant;
       S.ui.variantSel = el.dataset.variant;
     }
+    if (el.closest('.panel')) S.ui.panel = null; // a link out of an approval panel (go-live "See what happened"); the form is kept
     if (S.run) navigate(`/runs/${encodeURIComponent(S.run.run_id)}/${v}`);
   },
   'open-gate': (el) => openGate(el.dataset.gate),
@@ -964,6 +965,20 @@ const ACTIONS = {
     render();
   },
   'create-run': () => createRun(),
+  'stop-run': async (el) => {
+    if (!window.confirm('Stop this run?\n\nNothing more will be built or tested. If a live test is running, it ends and every visitor sees your current shop again. You can start a new run any time.')) return;
+    el.classList.add('is-busy'); el.disabled = true; el.lastChild.textContent = 'Stopping…';
+    try {
+      await post(`/api/runs/${encodeURIComponent(el.dataset.run)}/stop`, { by: S.ui.by || 'owner' });
+      toast('Run stopped. Nothing more will happen in it.', 'done');
+      S.runRaw = '';
+      loadRun({ fresh: true });
+      loadRuns();
+    } catch (err) {
+      el.classList.remove('is-busy'); el.disabled = false; el.lastChild.textContent = 'Stop run';
+      toast(err.message, 'failed');
+    }
+  },
   resume: async (el) => {
     try {
       const r = await post(`/api/runs/${encodeURIComponent(el.dataset.run)}/resume`);
