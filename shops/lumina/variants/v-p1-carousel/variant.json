@@ -1,0 +1,1 @@
+{"id": "v-p1-carousel", "pattern_id": "p1", "title": "Carusel cu categorii", "slots": {"global.header_after": "carousel.html"}, "css": "style.css", "js": "script.js"}
