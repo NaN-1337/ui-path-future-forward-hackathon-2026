@@ -23,9 +23,12 @@ const tunnelId = yml.match(/^tunnel:\s*(\S+)/m)?.[1];
 const credLine = yml.match(/^credentials-file:.*$/m)?.[0];
 if (!tunnelId || !credLine) throw new Error(`cannot read tunnel id/credentials from ${CFG}`);
 
+// The presentation (scripts/serve-slides.js), public like the shops. SLIDES_HOST= (empty) leaves it out.
+const SLIDES = { hostname: process.env.SLIDES_HOST ?? 'slides.bdycot.com', port: Number(process.env.SLIDES_PORT || 3200) };
 const routes = [
   ...listShops().map((s) => ({ hostname: new URL(s.public_url).hostname, port: s.port })),
   CONSOLE,
+  ...(SLIDES.hostname ? [SLIDES] : []),
 ];
 const zoneName = routes[0].hostname.split('.').slice(-2).join('.');
 const next = [
