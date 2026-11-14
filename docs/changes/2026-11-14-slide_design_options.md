@@ -34,6 +34,7 @@
 - The synthetic lab slide is rebuilt around one number: "Fiecare variantă primește o probabilitate." The builder agent makes the variant, AI shoppers compare it with the original, it gets a probability (0,86 as an example), and the 0,20 / 0,80 scale says what happens next: drop, back to the builder agent with the shoppers' reasons, or to you for OK. The three text columns and the footnote are gone.
 - The lab slide gets back some detail, kept short: the builder agent card lists 5 automatic checks, up to 3 attempts and only real shop facts; the AI shoppers card shows 20+ blind screenshot votes and 12 shopping sessions, generated from your catalog across 7 model families; under the probability, votes and in-shop behaviour are combined, about 2 minutes per variant.
 - The probability version of the lab slide is dropped. The lab slide is back to the earlier three columns, clearer: "Lab sintetic: cumpărătorii AI votează primii.", one short line per column (shoppers from your catalog, screenshot votes, browsing the shop), big numbers 20–100, 7 and 12, and the 0,20 / 0,80 scale whose middle now reads "înapoi la agentul builder, cu motivele cumpărătorilor". The note is one line.
+- The lab slide scale has no numbers now (no 0,20 / 0,80 ticks). It explains in words what happens: "Nu le place" → drop the variant, "Neclar" → back to the builder agent with the shoppers' reasons, "Le place clar" → to you for OK.
 
 ## Why
 The team needs to pick a slide look before writing the final story.

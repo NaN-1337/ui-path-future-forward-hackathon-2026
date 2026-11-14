@@ -221,13 +221,13 @@
     .lab p { margin:10px 0 0; }
     .lab .big { margin-top:auto; padding-top:24px; }
     .lab .dp__n { display:block; font-size:72px; }
-    .scale { margin-top:100px; height:64px; display:grid; grid-template-columns:20fr 60fr 20fr; font-size:22px; font-weight:700; }
-    .scale > span { display:flex; align-items:center; justify-content:center; gap:10px; }
+    .scale { margin-top:100px; display:grid; grid-template-columns:25fr 50fr 25fr; font-size:22px; font-weight:700; }
+    .scale > span { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:18px 16px; text-align:center; }
+    .scale em { font-style:normal; font-weight:400; font-size:20px; opacity:.8; }
+    .scale__mid > span { display:flex; align-items:center; gap:10px; }
     .scale__drop { background:var(--neutral-2); }
     .scale__mid { background:#fff; box-shadow:inset 0 0 0 2px var(--agentic-teal); color:var(--agent-ink); }
     .scale__go { background:var(--testing-purple); color:#fff; }
-    .scale__ticks { position:relative; height:28px; margin-top:10px; font-size:20px; color:var(--ink-muted); }
-    .scale__ticks span { position:absolute; top:0; transform:translateX(-50%); }
   </style>
   <h1 class="h1" style="max-width:none">Lab sintetic: cumpărătorii AI votează <span class="testing">primii</span><span class="uip-stop">.</span></h1>
   <div class="lab">
@@ -245,8 +245,7 @@
       <span class="big"><span class="dp__n testing">12</span><span class="small muted">sesiuni de cumpărături pe variantă</span></span></div>
   </div>
   <div class="anim" data-k="fade" style="--d:1100ms">
-    <div class="scale"><span class="scale__drop">renunță</span><span class="scale__mid"><svg class="ic ic--sm agents"><use href="#i-loop"/></svg>înapoi la agentul builder, cu motivele cumpărătorilor</span><span class="scale__go">promovează</span></div>
-    <div class="scale__ticks"><span style="left:0;transform:none">0</span><span style="left:20%">0,20</span><span style="left:50%">șansa ca varianta să fie mai bună</span><span style="left:80%">0,80</span><span style="left:auto;right:0;transform:none">1</span></div>
+    <div class="scale"><span class="scale__drop"><em>Nu le place</em>renunță la variantă</span><span class="scale__mid"><em>Neclar</em><span><svg class="ic ic--sm agents"><use href="#i-loop"/></svg>înapoi la agentul builder, cu motivele cumpărătorilor</span></span><span class="scale__go"><em>Le place clar</em>merge la tine, pentru OK</span></div>
   </div>
   <p class="small muted" style="margin-top:28px">~2 minute pe variantă. Labul e un filtru: decid vizitatorii reali.</p>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>06</span></div>
