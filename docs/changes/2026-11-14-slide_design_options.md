@@ -33,6 +33,7 @@
 - The "Cel mai tare: se corectează singur" slide and the four-point "De ce merge" slide are removed: they were hard to follow. The synthetic lab is now slide 06 and the deck has 7 slides.
 - The synthetic lab slide is rebuilt around one number: "Fiecare variantă primește o probabilitate." The builder agent makes the variant, AI shoppers compare it with the original, it gets a probability (0,86 as an example), and the 0,20 / 0,80 scale says what happens next: drop, back to the builder agent with the shoppers' reasons, or to you for OK. The three text columns and the footnote are gone.
 - The lab slide gets back some detail, kept short: the builder agent card lists 5 automatic checks, up to 3 attempts and only real shop facts; the AI shoppers card shows 20+ blind screenshot votes and 12 shopping sessions, generated from your catalog across 7 model families; under the probability, votes and in-shop behaviour are combined, about 2 minutes per variant.
+- The probability version of the lab slide is dropped. The lab slide is back to the earlier three columns, clearer: "Lab sintetic: cumpărătorii AI votează primii.", one short line per column (shoppers from your catalog, screenshot votes, browsing the shop), big numbers 20–100, 7 and 12, and the 0,20 / 0,80 scale whose middle now reads "înapoi la agentul builder, cu motivele cumpărătorilor". The note is one line.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
