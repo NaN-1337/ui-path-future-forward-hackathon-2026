@@ -29,6 +29,8 @@
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v13H3z"/><path d="M3 11h18"/></symbol>
   <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 8h16l-1 13H5z"/><path d="M9 8V3h6v5"/></symbol>
   <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M7 9l3 3-3 3M12 15h5"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></symbol>
   <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 12V6h14"/><path d="M15 3l3 3-3 3"/><path d="M20 12v6H6"/><path d="M9 21l-3-3 3-3"/></symbol>
   <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M9 4v16M13 9h4M13 13h4"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
@@ -52,9 +54,9 @@
     <i style="--c:2;--r:1"></i><i style="--c:3;--r:1"></i><i style="--c:4;--r:1"></i><i style="--c:5;--r:1"></i><i style="--c:3;--r:2"></i><i class="teal" style="--c:4;--r:2"></i><i style="--c:5;--r:2"></i><i style="--c:4;--r:3"></i><i style="--c:5;--r:3"></i><i style="--c:5;--r:4"></i>
   </div>
   <div class="brand brand--xl" style="color:#fff;margin-top:150px"><span class="mark"><i></i><i></i></span>SplitPath</div>
-  <h1 class="h1" style="margin-top:72px;max-width:1300px">Platforma agentică pentru A/B testing<span class="uip-stop">.</span></h1>
-  <p class="lede" style="max-width:1100px">Agenții găsesc cele mai profitabile tipare din e-commerce, le aplică pe magazinul tău și le testează. Tu ai ultimul cuvânt.</p>
-  <div class="foot" style="color:var(--ink-muted)"><span></span><span>1337 Team</span></div>
+  <h1 class="h1" style="margin-top:72px;max-width:1300px">Agentic e-Commerce A/B Testing<span class="uip-stop">.</span></h1>
+  <p class="lede" style="max-width:1100px">Agenții găsesc cele mai profitabile tipare din e-commerce, le aplică pe magazinul tău și le testează.</p>
+  <img class="anim" data-k="fade" src="logos/1337.png" alt="1337 Team" style="position:absolute;right:180px;top:50%;width:540px;height:540px;margin-top:-270px;--d:400ms">
 </div></div>
 </section>
 
@@ -115,150 +117,195 @@
       <p class="small muted">pe an doar pe unealtă. Plus reclame plătite, ca să aduci trafic.</p></div>
   </div>
   <div class="gap">
-    <div><span class="dp__n testing">1,2–1,5 mld $</span><span class="dp__l">valoarea pieței de A/B testing în 2025. Crește cu ~11% pe an.</span></div>
+    <div><span class="dp__n testing">2,5–2,8 mld $</span><span class="dp__l">valoarea estimată a pieței de A/B testing în 2026</span></div>
   </div>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>03</span></div>
 </div></div>
 </section>
 
-<!-- ============ 04 · Ce face SplitPath ============ -->
-<section class="item" data-tag="<b>04</b> · Ce face SplitPath">
+<!-- ============ 04 · Ce face SplitPath: analiza competitorilor, apoi Self-Learning Loop; intervenția ta pe fiecare pas ============ -->
+<section class="item" data-tag="<b>04</b> · Ce face SplitPath · workflow agentic">
 <div class="frame"><div class="slide" style="padding-top:88px">
   <style>
-    .what { display:grid; grid-template-columns:repeat(4,1fr); gap:32px; margin-top:150px; }
-    .what .col { padding-top:28px; }
-    .what .h3 { display:block; margin-top:28px; }
-    .what p { margin:14px 0 0; }
+    .wf { margin:40px -24px 0; padding:20px 24px 26px; background:color-mix(in srgb, var(--agentic-teal) 7%, #fff); }
+    .wf .lane-hd { display:flex; align-items:center; gap:14px; }
+    .wf .lane-hd .badge { display:grid; place-items:center; width:42px; height:42px; color:#fff; background:var(--agentic-teal); }
+    .wf .lane-hd .badge svg { width:26px; height:26px; }
+    .wf .lane-hd b { font-family:var(--font-display); font-weight:600; font-size:24px; letter-spacing:-0.02em; }
+    /* competitors first, then the loop */
+    .wf .lane { display:grid; grid-template-columns:270px 70px 1356px; align-items:start; margin-top:14px; }
+    .wf .first { margin-top:82px; }
+    .wf .arr { justify-self:center; width:36px; height:36px; color:var(--ink-muted); }
+    .wf .lane > .arr { margin-top:108px; }
+    .wf .loopbox { position:relative; box-sizing:border-box; padding:80px 18px 84px; border:2px solid var(--agentic-teal); background:#fff; }
+    .wf .loopbox > .name { position:absolute; top:-15px; left:16px; display:flex; align-items:center; gap:8px; padding:0 10px; background:color-mix(in srgb, var(--agentic-teal) 7%, #fff); font-size:18px; font-weight:700; color:var(--agent-ink); }
+    .wf .loopbox > .name svg { width:24px; height:24px; color:var(--agentic-teal); }
+    .wf .lrow { position:relative; display:grid; grid-template-columns:287px 56px 287px 56px 287px 56px 287px; }
+    .wf .lrow > .arr { align-self:start; margin-top:26px; }
+    .wf .st { position:relative; display:flex; flex-direction:column; box-sizing:border-box; height:100%; padding:20px 20px 18px; border:1px solid var(--line); border-top:6px solid var(--agentic-teal); background:#fff; }
+    .wf .first .st { height:auto; min-height:328px; }
+    .wf .st--you { border-top-color:var(--testing-purple); }
+    .wf .st .hd { display:flex; align-items:center; gap:12px; }
+    .wf .st .hd svg { width:34px; height:34px; }
+    .wf .st b { font-family:var(--font-display); font-weight:600; font-size:26px; letter-spacing:-0.025em; line-height:1.12; }
+    .wf .st .desc { margin:12px 0 0; font-size:19px; line-height:1.4; color:var(--ink-muted); }
+    .wf .st .logos { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:16px; }
+    .wf .st .logos span { display:flex; align-items:center; gap:7px; font-size:15px; line-height:1.2; font-weight:500; white-space:nowrap; }
+    .wf .st .logos img { width:22px; height:22px; flex:none; }
+    /* what you do at the end of the step */
+    .wf .st .you { display:flex; gap:10px; align-items:center; margin:auto -20px -18px; padding:12px 20px 14px; background:var(--neutral-1, #f4f4f4); font-size:18px; line-height:1.3; font-weight:700; color:var(--ink); }
+    .wf .st .you .p { flex:none; display:grid; place-items:center; width:28px; height:28px; background:var(--people); color:#fff; }
+    .wf .st .you .p svg { width:18px; height:18px; }
+    .wf .st .you--none { background:transparent; border-top:1px solid var(--line); font-weight:500; color:var(--ink-muted); }
+    .wf .st .you--none .p { background:transparent; color:var(--ink-muted); box-shadow:inset 0 0 0 2px var(--line); }
+    /* the builder fixes itself: a badge on the card edge */
+    .wf .st .self { position:absolute; top:-17px; left:14px; display:flex; align-items:center; gap:6px; padding:3px 10px 3px 8px; background:var(--agentic-teal); color:#fff; font-size:15px; font-weight:700; white-space:nowrap; }
+    .wf .st .self svg { width:18px; height:18px; }
+    /* two loops: live results back to patterns above, the lab's revision below */
+    .wf .arc { position:absolute; border:3px solid var(--agentic-teal); }
+    .wf .arc::before { content:""; position:absolute; left:-10px; border:8px solid transparent; }
+    .wf .arc--next { left:143px; width:1029px; top:-40px; height:40px; border-bottom:0; }
+    .wf .arc--next::before { bottom:-2px; border-bottom:0; border-top:11px solid var(--agentic-teal); }
+    .wf .arc--revise { left:603px; width:226px; top:100%; height:40px; border-top:0; }
+    .wf .arc--revise::before { top:-2px; border-top:0; border-bottom:11px solid var(--agentic-teal); }
+    .wf .arc--revise span { position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-50%); display:flex; align-items:center; gap:8px; white-space:nowrap; font-size:18px; font-weight:700; color:var(--agent-ink); }
+    .wf .arc--revise span svg { width:22px; height:22px; color:var(--agentic-teal); }
   </style>
-  <h1 class="h1" style="max-width:none">Ce face SplitPath<span class="uip-stop">.</span></h1>
-  <p class="lede" style="max-width:1500px">Îi dai adresa magazinului. Agenții fac munca de la idee până la test, iar tu aprobi.</p>
-  <div class="what">
-    <div class="col anim" data-k="slide" style="border-top:6px solid var(--agentic-teal);--d:300ms"><span class="row" style="align-items:center;gap:16px"><span class="num">1</span><svg class="ic agents"><use href="#i-search"/></svg></span>
-      <span class="h3">Se uită la concurență</span>
-      <p class="small muted">Găsește magazinele rivale și ce folosesc ei ca să vândă mai mult, dar tu nu: bannere, pop-up-uri, recenzii, oferte, recompense.</p></div>
-    <div class="col anim" data-k="slide" style="border-top:6px solid var(--agentic-teal);--d:500ms"><span class="row" style="align-items:center;gap:16px"><span class="num">2</span><svg class="ic agents"><use href="#i-code"/></svg></span>
-      <span class="h3">Construiește variante</span>
-      <p class="small muted">Pune fiecare idee pe magazinul tău, ca variantă separată. Originalul rămâne neatins.</p></div>
-    <div class="col anim" data-k="slide" style="border-top:6px solid var(--testing-purple);--d:700ms"><span class="row" style="align-items:center;gap:16px"><span class="num">3</span><svg class="ic testing"><use href="#i-people"/></svg></span>
-      <span class="h3">Le testează <span class="testing">sintetic</span></span>
-      <p class="small muted">Cumpărători simulați de AI compară variantele și navighează magazinul, în câteva minute. Fiecare variantă primește o probabilitate de succes.</p></div>
-    <div class="col anim" data-k="slide" style="border-top:6px solid var(--black);--d:900ms"><span class="row" style="align-items:center;gap:16px"><span class="num">4</span><svg class="ic"><use href="#i-gate"/></svg></span>
-      <span class="h3">Tu aprobi testul real</span>
-      <p class="small muted">Variantele cu cea mai mare probabilitate pleacă, cu OK-ul tău, în test pe vizitatori reali.</p></div>
+  <h1 class="h1" style="max-width:none">Ce face SplitPath?</h1>
+  <p class="lede" style="max-width:1500px">Agenții lucrează singuri, în buclă, de la idee până la test.</p>
+  <div class="wf">
+    <div class="lane-hd anim" data-k="fade" style="--d:200ms"><span class="badge"><svg class="ic"><use href="#i-agent"/></svg></span><b>Workflow agentic</b></div>
+    <div class="lane">
+      <div class="first anim" data-k="slide" style="--d:300ms">
+        <div class="st st--you"><span class="hd"><svg class="ic testing"><use href="#i-search"/></svg><b>Competitors Analysis</b></span>
+          <p class="desc">Găsește competitorii din nișa ta și le salvează paginile.</p>
+          <span class="logos"><span><img src="logos/exa.svg" alt="">Exa</span><span><img src="logos/firecrawl.svg" alt="">Firecrawl</span><span><img src="logos/playwright.svg" alt="">Playwright</span></span>
+          <span class="you"><span class="p"><svg class="ic"><use href="#i-person"/></svg></span>Cu intervenție</span></div></div>
+      <svg class="ic arr"><use href="#i-arrow"/></svg>
+      <div class="loopbox anim" data-k="fade" style="--d:450ms">
+        <span class="name"><svg class="ic"><use href="#i-loop"/></svg>Self-Learning Loop</span>
+        <div class="lrow">
+          <div class="st st--you"><span class="hd"><svg class="ic testing"><use href="#i-grid"/></svg><b>Patterns</b></span>
+            <p class="desc">Vede ce folosesc competitorii ca să vândă mai mult: bannere, pop-up-uri, recenzii, oferte.</p>
+            <span class="logos"><span><img src="logos/gemini.svg" alt="">Gemini</span><span><img src="logos/openrouter.svg" alt="">OpenRouter</span></span>
+            <span class="you"><span class="p"><svg class="ic"><use href="#i-person"/></svg></span>Cu intervenție</span></div>
+          <svg class="ic arr"><use href="#i-arrow"/></svg>
+          <div class="st"><span class="self"><svg class="ic"><use href="#i-loop"/></svg>se repară singur</span><span class="hd"><svg class="ic agents"><use href="#i-code"/></svg><b>Build Variants</b></span>
+            <p class="desc">Pune fiecare idee pe magazinul tău, ca variantă separată. Originalul rămâne neatins.</p>
+            <span class="logos"><span><img src="logos/opencode.svg" alt="">OpenCode</span><span><img src="logos/claude.svg" alt="">Claude</span><span><img src="logos/playwright.svg" alt="">Playwright</span></span>
+            <span class="you you--none"><span class="p"><svg class="ic"><use href="#i-person"/></svg></span>Fără intervenție</span></div>
+          <svg class="ic arr"><use href="#i-arrow"/></svg>
+          <div class="st st--you"><span class="hd"><svg class="ic testing"><use href="#i-people"/></svg><b>Synthetic Lab</b></span>
+            <p class="desc">Cumpărători simulați compară variantele în câteva minute. Fiecare primește o probabilitate de succes.</p>
+            <span class="logos"><span><img src="logos/openai.svg" alt="">OpenAI</span><span><img src="logos/claude.svg" alt="">Claude</span><span><img src="logos/gemini.svg" alt="">Gemini</span><span><img src="logos/meta.svg" alt="">Llama</span></span>
+            <span class="you"><span class="p"><svg class="ic"><use href="#i-person"/></svg></span>Cu intervenție</span></div>
+          <svg class="ic arr"><use href="#i-arrow"/></svg>
+          <div class="st"><span class="hd"><svg class="ic agents"><use href="#i-shop"/></svg><b>Live Test</b></span>
+            <p class="desc">Variantele cele mai probabile ajung la vizitatori reali.</p>
+            <span class="logos"><span><img src="logos/nodejs.svg" alt="">Node.js</span><span><img src="logos/sqlite.svg" alt="">SQLite</span><span><img src="logos/cloudflare.svg" alt="">Cloudflare</span></span>
+            <span class="you you--none"><span class="p"><svg class="ic"><use href="#i-person"/></svg></span>Fără intervenție</span></div>
+          <div class="arc arc--next"></div>
+          <div class="arc arc--revise"><span><svg class="ic"><use href="#i-loop"/></svg>revizuire, cu motivele cumpărătorilor</span></div>
+        </div>
+      </div>
+    </div>
   </div>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>04</span></div>
 </div></div>
 </section>
 
-<!-- ============ 05 · Arhitectura: unde e agentul, unde ești tu ============ -->
-<section class="item" data-tag="<b>05</b> · Arhitectura · agent și aprobări">
-<div class="frame"><div class="slide" style="padding-top:88px">
-  <style>
-    .flow { position:relative; margin-top:200px; }
-    .flow__cards { display:grid; grid-template-columns:repeat(5,288px); column-gap:64px; }
-    .flow .st { display:flex; flex-direction:column; border:1px solid var(--line); border-top:6px solid var(--agentic-teal); padding:22px 22px 20px; min-height:320px; background:#fff; }
-    .flow .st--test { border-top-color:var(--testing-purple); }
-    .flow .st b { font-family:var(--font-display); font-weight:600; font-size:28px; letter-spacing:-0.025em; line-height:1.15; margin-top:16px; }
-    .flow .st .logos { display:grid; grid-template-columns:1fr; gap:10px; margin-top:16px; }
-    .flow .st .logos span { display:flex; align-items:center; gap:8px; font-size:16px; line-height:1.2; font-weight:500; white-space:nowrap; }
-    .flow .st .logos img { width:26px; height:26px; flex:none; }
-    .flow .st .ai { margin-top:auto; padding-top:14px; border-top:1px solid var(--line); font-size:20px; line-height:1.35; }
-    .flow .st .ai i { display:inline-block; width:12px; height:12px; background:var(--agentic-teal); margin-right:8px; }
-    .flow .arr { position:absolute; top:140px; width:40px; height:40px; color:var(--ink-muted); }
-    .flow .line { position:absolute; width:2px; background:var(--black); }
-    .flow .gate { position:absolute; width:200px; display:flex; gap:10px; align-items:flex-start; padding:12px 14px; box-shadow:inset 0 0 0 2px var(--black); background:#fff; font-weight:700; font-size:21px; line-height:1.25; }
-    .flow .gate svg { flex:none; width:26px; height:26px; }
-    .flow .loop { position:absolute; top:-46px; height:46px; border:2px solid var(--agentic-teal); border-bottom:0; }
-    .flow .tag { position:absolute; font-size:20px; font-weight:700; color:var(--agent-ink); }
-  </style>
-  <h1 class="h1" style="max-width:none">Arhitectura din spate<span class="uip-stop">.</span></h1>
-    <div class="flow">
-    <!-- revise loop: lab back to builder -->
-    <div class="loop anim" data-k="fade" style="left:848px;width:352px;--d:1500ms"></div>
-    <svg class="anim" data-k="fade" style="position:absolute;left:839px;top:-12px;width:20px;height:14px;--d:1500ms" viewBox="0 0 20 14"><path d="M2 2l8 10 8-10" fill="none" stroke="var(--agentic-teal)" stroke-width="2.5"/></svg>
-    <div class="tag anim" data-k="fade" style="left:880px;top:-82px;--d:1500ms">revizuire, cu motivele cumpărătorilor</div>
-
-    <div class="flow__cards">
-      <div class="st anim" data-k="slide" style="--d:300ms"><svg class="ic agents"><use href="#i-search"/></svg><b>Descoperire</b><span class="logos"><span><img src="logos/exa.svg" alt="">Exa</span><span><img src="logos/firecrawl.svg" alt="">Firecrawl</span><span><img src="logos/playwright.svg" alt="">Playwright</span></span>
-        <span class="ai"><i></i>Alege singur rivalii potriviți.</span></div>
-      <div class="st anim" data-k="slide" style="--d:450ms"><svg class="ic agents"><use href="#i-grid"/></svg><b>Tipare</b><span class="logos"><span><img src="logos/gemini.svg" alt="">Gemini</span><span><img src="logos/openrouter.svg" alt="">OpenRouter</span></span>
-        <span class="ai"><i></i>Găsește ce au rivalii și tu nu, apoi le ordonează.</span></div>
-      <div class="st anim" data-k="slide" style="--d:600ms"><svg class="ic agents"><use href="#i-code"/></svg><b>Builder</b><span class="logos"><span><img src="logos/opencode.svg" alt="">OpenCode</span><span><img src="logos/claude.svg" alt="">Claude</span><span><img src="logos/playwright.svg" alt="">Playwright</span></span>
-        <span class="ai"><i></i>Generează o variantă pe baza unui tipar.</span></div>
-      <div class="st st--test anim" data-k="slide" style="--d:750ms"><svg class="ic testing"><use href="#i-people"/></svg><b>Lab sintetic</b><span class="logos"><span><img src="logos/openai.svg" alt="">OpenAI</span><span><img src="logos/claude.svg" alt="">Claude</span><span><img src="logos/gemini.svg" alt="">Gemini</span><span><img src="logos/meta.svg" alt="">Meta Llama</span></span>
-        <span class="ai"><i></i>Simulează cumpărători care votează variantele.</span></div>
-      <div class="st st--test anim" data-k="slide" style="--d:900ms"><svg class="ic testing"><use href="#i-shop"/></svg><b>Test live</b><span class="logos"><span><img src="logos/nodejs.svg" alt="">Node.js</span><span><img src="logos/sqlite.svg" alt="">SQLite</span><span><img src="logos/cloudflare.svg" alt="">Cloudflare</span></span>
-        <span class="ai"><i></i>Oprește singur o variantă cu erori.</span></div>
-    </div>
-
-    <!-- arrows between stages -->
-    <svg class="ic arr" style="left:300px"><use href="#i-arrow"/></svg>
-    <svg class="ic arr" style="left:652px"><use href="#i-arrow"/></svg>
-    <svg class="ic arr" style="left:1004px"><use href="#i-arrow"/></svg>
-    <svg class="ic arr" style="left:1356px"><use href="#i-arrow"/></svg>
-
-    <!-- your four approvals -->
-    <div class="anim" data-k="fade" style="--d:1200ms">
-      <div class="line" style="left:319px;top:184px;height:236px"></div>
-      <div class="line" style="left:671px;top:184px;height:236px"></div>
-      <div class="line" style="left:1375px;top:184px;height:236px"></div>
-      <div class="gate" style="left:220px;top:420px"><svg class="ic"><use href="#i-gate"/></svg>Aprobi rivalii</div>
-      <div class="gate" style="left:572px;top:420px"><svg class="ic"><use href="#i-gate"/></svg>Alegi tiparele</div>
-      <div class="gate" style="left:1276px;top:420px"><svg class="ic"><use href="#i-gate"/></svg>Aprobi testul live</div>
-    </div>
-  </div>
-  <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>05</span></div>
-</div></div>
-</section>
-
-<!-- ============ 06 · Lab sintetic ============ -->
-<section class="item" data-tag="<b>06</b> · Lab sintetic">
-<div class="frame"><div class="slide" style="padding-top:88px">
-  <style>
-    .lab { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; margin-top:100px; }
-    .lab .col { border-top:6px solid var(--testing-purple); padding-top:24px; display:flex; flex-direction:column; align-items:flex-start; }
-    .lab .h3 { display:block; margin-top:20px; }
-    .lab p { margin:10px 0 0; }
-    .lab .big { margin-top:auto; padding-top:24px; }
-    .lab .dp__n { display:block; font-size:72px; }
-    .scale { margin-top:100px; display:grid; grid-template-columns:25fr 50fr 25fr; font-size:22px; font-weight:700; }
-    .scale > span { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:18px 16px; text-align:center; }
-    .scale em { font-style:normal; font-weight:400; font-size:20px; opacity:.8; }
-    .scale__mid > span { display:flex; align-items:center; gap:10px; }
-    .scale__drop { background:var(--neutral-2); }
-    .scale__mid { background:#fff; box-shadow:inset 0 0 0 2px var(--agentic-teal); color:var(--agent-ink); }
-    .scale__go { background:var(--testing-purple); color:#fff; }
-  </style>
-  <h1 class="h1" style="max-width:none">Lab sintetic: cumpărătorii AI votează <span class="testing">primii</span><span class="uip-stop">.</span></h1>
-  <div class="lab">
-    <div class="col anim" data-k="slide" style="--d:300ms"><svg class="ic testing"><use href="#i-people"/></svg>
-      <span class="h3">Cumpărători din catalogul tău</span>
-      <p class="small muted">5 tipuri, de la clienți fideli la sceptici.</p>
-      <span class="big"><span class="dp__n testing">20–100</span><span class="small muted">cumpărători pe magazin</span></span></div>
-    <div class="col anim" data-k="slide" style="--d:500ms"><svg class="ic testing"><use href="#i-split"/></svg>
-      <span class="h3">Votează pe capturi</span>
-      <p class="small muted">A sau B, fără să știe care e nouă.</p>
-      <span class="big"><span class="dp__n testing">7</span><span class="small muted">familii de modele AI</span></span></div>
-    <div class="col anim" data-k="slide" style="--d:700ms"><svg class="ic testing"><use href="#i-browser"/></svg>
-      <span class="h3">Navighează magazinul</span>
-      <p class="small muted">Dau click, închid pop-up-uri, pun în coș.</p>
-      <span class="big"><span class="dp__n testing">12</span><span class="small muted">sesiuni de cumpărături pe variantă</span></span></div>
-  </div>
-  <div class="anim" data-k="fade" style="--d:1100ms">
-    <div class="scale"><span class="scale__drop"><em>Nu le place</em>renunță la variantă</span><span class="scale__mid"><em>Neclar</em><span><svg class="ic ic--sm agents"><use href="#i-loop"/></svg>înapoi la agentul builder, cu motivele cumpărătorilor</span></span><span class="scale__go"><em>Le place clar</em>merge la tine, pentru OK</span></div>
-  </div>
-  <p class="small muted" style="margin-top:28px">~2 minute pe variantă. Labul e un filtru: decid vizitatorii reali.</p>
-  <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>06</span></div>
-</div></div>
-</section>
-
-<!-- ============ 9B · Takeaway, Deep Blue close ============ -->
-<section class="item" data-tag="<b>07</b> · Final">
+<!-- ============ 05 · Demo: introducere ============ -->
+<section class="item" data-tag="<b>05</b> · Demo">
 <div class="frame"><div class="slide slide--deep">
-  <div class="brand brand--xl" style="color:#fff;margin-top:220px"><span class="mark"><i></i><i></i></span>SplitPath</div>
-  <h1 class="h1" style="margin-top:64px">Tu dai OK. <span style="color:var(--robotic-orange)">Agenții</span> fac restul<span class="uip-stop">.</span></h1>
-  <p class="lede">Mulțumim! Întrebări? Promitem răspunsuri mai rapide decât un test A/B.</p>
-  <div class="foot" style="color:var(--ink-muted)"><span>1337 Team</span><span>07</span></div>
+  <style>
+    /* hero photo of our shop: replace the placeholder content with <img src="shots/demo-shop.png" alt=""> */
+    .shopshot { position:absolute; right:112px; top:50%; width:820px; height:560px; margin-top:-280px; display:grid; place-items:center; overflow:hidden; background:var(--ground-2); box-shadow:inset 0 0 0 2px var(--line); }
+    .shopshot img { width:100%; height:100%; object-fit:cover; object-position:top; }
+    .shopshot .ph { display:flex; flex-direction:column; align-items:center; gap:16px; font-size:22px; color:var(--ink-muted); }
+    .shopshot .ph svg { width:72px; height:72px; }
+  </style>
+  <div class="uip-pixels px-tr" style="--uip-cols:5">
+    <i style="--c:3;--r:1"></i><i style="--c:4;--r:1"></i><i style="--c:5;--r:1"></i><i class="teal" style="--c:4;--r:2"></i><i style="--c:5;--r:2"></i><i style="--c:5;--r:3"></i>
+  </div>
+  <span class="brand" style="color:#fff;margin-top:250px;display:inline-flex;gap:20px;font-size:48px"><span class="mark" style="width:44px;height:44px"><i></i><i></i></span>SplitPath · DEMO</span>
+  <h1 class="h1" style="margin-top:40px;max-width:780px">Hai să-l vedem<br>în acțiune<span class="uip-stop">.</span></h1>
+  <p class="lede" style="max-width:780px">Magazinul nostru, cu competitori reali. Agenții lucrează live, iar noi intervenim doar când ne cer.</p>
+  <div class="shopshot anim" data-k="fade" style="--d:400ms">
+    <span class="ph"><svg class="ic"><use href="#i-browser"/></svg>Captură din magazinul nostru</span>
+  </div>
+  <div class="foot" style="color:var(--ink-muted)"><span></span><span>05</span></div>
+</div></div>
+</section>
+
+<!-- ============ B1 · Backup: Synthetic Lab, pe înțelesul tuturor (detalii în SOURCES.md) ============ -->
+<section class="item" data-tag="<b>B1</b> · Backup · Synthetic Lab">
+<div class="frame"><div class="slide" style="padding-top:88px">
+  <style>
+    .lab3 { display:grid; grid-template-columns:1fr 56px 1fr 56px 1fr 56px 1fr; margin-top:72px; }
+    .lab3 .arr { align-self:start; justify-self:center; margin-top:34px; width:36px; height:36px; color:var(--ink-muted); }
+    .lab3 .box { display:flex; flex-direction:column; box-sizing:border-box; padding:26px 26px 26px; border:1px solid var(--line); border-top:6px solid var(--agentic-teal); background:#fff; }
+    .lab3 .n { font-family:var(--font-display); font-weight:700; font-size:20px; color:var(--ink-muted); }
+    .lab3 .hd { display:flex; align-items:center; gap:12px; margin-top:8px; }
+    .lab3 .hd svg { width:36px; height:36px; color:var(--agentic-teal); }
+    .lab3 .hd b { font-family:var(--font-display); font-weight:600; font-size:28px; letter-spacing:-0.025em; line-height:1.15; }
+    .lab3 .big { display:block; margin-top:22px; font-family:var(--font-display); font-weight:700; font-size:56px; letter-spacing:-0.04em; line-height:1; color:var(--agent-ink); }
+    .lab3 .big small { font-size:22px; letter-spacing:0; font-weight:600; color:var(--ink-muted); }
+    .lab3 p { margin:16px 0 0; font-size:21px; line-height:1.45; color:var(--ink); }
+    .lab3 .fams { display:flex; flex-wrap:wrap; gap:12px; margin-top:auto; padding-top:20px; }
+    .lab3 .fams img { width:28px; height:28px; }
+    .lab3 .dec { display:grid; gap:10px; margin-top:22px; }
+    .lab3 .dec div { padding:10px 14px 11px; border-left:6px solid var(--line); background:var(--neutral-1, #f4f4f4); }
+    .lab3 .dec b { display:block; font-size:21px; }
+    .lab3 .dec span { display:block; margin-top:2px; font-size:17px; line-height:1.35; color:var(--ink-muted); }
+    .lab3 .dec .go { border-left-color:var(--agentic-teal); }
+    .lab3 .dec .rev { border-left-color:var(--people); }
+    .lab3 .dec .drop { border-left-color:var(--ink-muted); }
+    .labfacts { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:40px; }
+    .labfacts div { display:flex; gap:14px; align-items:flex-start; padding:18px 22px; background:var(--neutral-1, #f4f4f4); font-size:19px; line-height:1.4; }
+    .labfacts svg { flex:none; width:28px; height:28px; color:var(--agentic-teal); }
+    .labfacts b { display:block; font-size:19px; }
+  </style>
+  <h1 class="h1" style="max-width:none">Synthetic Lab<span class="uip-stop">.</span></h1>
+  <p class="lede" style="max-width:1600px">Înainte să ajungă la vizitatori reali, fiecare variantă e judecată de cumpărători AI.</p>
+  <div class="lab3">
+    <div class="box anim" data-k="slide" style="--d:200ms">
+      <span class="n">01</span>
+      <span class="hd"><svg class="ic"><use href="#i-people"/></svg><b>Cumpărătorii</b></span>
+      <span class="big">5 <small>tipuri de clienți</small></span>
+      <p>Creați pentru fiecare magazin, din catalog, prețuri și condiții. De la clienți fideli la sceptici care compară.</p>
+    </div>
+    <svg class="ic arr"><use href="#i-arrow"/></svg>
+    <div class="box anim" data-k="slide" style="--d:350ms">
+      <span class="n">02</span>
+      <span class="hd"><svg class="ic"><use href="#i-window"/></svg><b>Votează</b></span>
+      <span class="big">20 <small>de voturi</small></span>
+      <p>Compară versiunea A cu B, dau note și spun de ce. Răspund 7 modele AI diferite, ca să nu decidă unul singur.</p>
+      <span class="fams"><img src="logos/openai.svg" alt="OpenAI"><img src="logos/claude.svg" alt="Anthropic"><img src="logos/gemini.svg" alt="Google"><img src="logos/meta.svg" alt="Meta"><img src="logos/mistral.svg" alt="Mistral"><img src="logos/qwen.svg" alt="Qwen"><img src="logos/zai.svg" alt="Z.ai"></span>
+    </div>
+    <svg class="ic arr"><use href="#i-arrow"/></svg>
+    <div class="box anim" data-k="slide" style="--d:500ms">
+      <span class="n">03</span>
+      <span class="hd"><svg class="ic"><use href="#i-shop"/></svg><b>Navighează</b></span>
+      <span class="big">12 <small>vizite</small></span>
+      <p>Folosesc magazinul ca un client: derulează, deschid produse, adaugă în coș. Jumătate văd varianta, jumătate originalul.</p>
+    </div>
+    <svg class="ic arr"><use href="#i-arrow"/></svg>
+    <div class="box anim" data-k="slide" style="--d:650ms;border-top-color:var(--people)">
+      <span class="n">04</span>
+      <span class="hd"><svg class="ic" style="color:var(--people)"><use href="#i-flag"/></svg><b>Verdict</b></span>
+      <div class="dec">
+        <div class="go"><b>Promovează</b><span>e clar mai bună: merge la testul live</span></div>
+        <div class="rev"><b>Revizuiește</b><span>o dată, cu motivele cumpărătorilor</span></div>
+        <div class="drop"><b>Elimină</b><span>nu ajunge la vizitatori reali</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="labfacts anim" data-k="fade" style="--d:800ms">
+    <div><svg class="ic"><use href="#i-gate"/></svg><span><b>Promovăm doar ce e clar mai bun</b>Încredere de cel puțin 80% și o diferență reală de notă, nu doar o preferință vagă.</span></div>
+    <div><svg class="ic"><use href="#i-split"/></svg><span><b>Se verifică singur</b>Originalul comparat cu el însuși trebuie să iasă la egalitate.</span></div>
+    <div><svg class="ic"><use href="#i-clock"/></svg><span><b>~2 minute, sub 0,10 $</b>pentru fiecare variantă testată.</span></div>
+  </div>
+  <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>B1 · Backup</span></div>
 </div></div>
 </section>
 
