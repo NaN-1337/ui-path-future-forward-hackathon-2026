@@ -37,10 +37,10 @@ export function toPageBox(inst, tile) {
 }
 
 /**
- * One page -> { instances: [{ type, bbox:{x,y,w,h}, what, claims, confidence, tile }], tiles, cost_usd, calls, errors }
+ * One page (`page` = page type, `label` = file label such as "product-2") -> { instances: [{ type, bbox:{x,y,w,h}, what, claims, confidence, tile }], tiles, cost_usd, calls, errors }
  * Cached per (screenshot hash, tile rect, model, prompt version): offline replays without re-encoding tiles.
  */
-export async function extractPage({ file, capture, site, page, model, imager, tmpDir, offline }) {
+export async function extractPage({ file, capture, site, page, label = page, model, imager, tmpDir, offline }) {
   const size = pngSize(file);
   const rects = tileRects(size, TILE);
   const hash = sha(file);
@@ -51,11 +51,11 @@ export async function extractPage({ file, capture, site, page, model, imager, tm
     let res;
     try {
       res = await cached('patterns-extract', key, async () => {
-        const tilePng = path.join(tmpDir, `${site}-${page}-${i}.png`);
+        const tilePng = path.join(tmpDir, `${site}-${label}-${i}.png`);
         const r = await imager.crop(file, { x: tile.x, y: tile.y, w: tile.w, h: tile.h }, tilePng, { checkBlank: false });
         if (!r.ok) throw new Error(`tile crop failed: ${r.reason}`);
         const messages = extractMessages({ imagePart: imagePart(tilePng), pageText, page, tileInfo: `${i + 1}/${rects.length} (page y ${tile.y}-${tile.y + tile.h} of ${size.height})` });
-        const c = await chat({ model, messages, schema: EXTRACT_SCHEMA, temperature: 0, max_tokens: 6000, cacheTag: `patterns:${site}/${page}/${i}` }, { offline });
+        const c = await chat({ model, messages, schema: EXTRACT_SCHEMA, temperature: 0, max_tokens: 6000, cacheTag: `patterns:${site}/${label}/${i}` }, { offline });
         const json = parseInstances(c);
         // Not cached here when unparseable: the raw reply stays in the openrouter cache, so a parser fix replays for free.
         if (!json) throw new Error(`unparseable model output: ${JSON.stringify(String(c.content).slice(0, 120))}`);

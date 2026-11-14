@@ -5,6 +5,8 @@ CLI: `node agent/patterns/cli.js <run_id> [--offline] [--model <openrouter id>]`
 Checks (run directly, not via `node --test`; paid calls are cached, `OFFLINE=1` replays with zero network):
 - `node --test agent/patterns/test/unit.test.js` — pure functions: tiling, boxes, needs_facts, formula, origin/novelty/research, history (synthetic ledger in a temp `HISTORY_DIR`).
 - `node agent/patterns/test/patterns-check.js` — lucky off: fixtures → run `patterns-check`, ranked table, model comparison, fingerprint.
+  Optional `ABROAD=outdoorshop` (mark fixture sites abroad) and `EXTRA_PAGES=4camping/product-2=sportano/product,self/product-2=4camping/product`
+  (extra captures copied from fixture pages) exercise the wider-discovery inputs; unset = the default run and its fingerprint.
 - `node agent/patterns/test/lucky-check.js` — lucky on: same fixtures + one inspiration site (`fixtures/inspiration/captures/glossier`) +
   `fixtures/inspiration/research.json` (a hand-written **test fixture**, fictitious example.org sources). `WITH_HISTORY=1` adds a synthetic history book.
 - `node agent/patterns/test/real-run-check.js <run dir>` — any real run (e.g. lucky-mode discovery output), copied read-only into a temp RUNS_DIR.
@@ -12,9 +14,11 @@ Checks (run directly, not via `node --test`; paid calls are cached, `OFFLINE=1` 
   by the self-audit and that needs_facts follows the pack's facts.json.
 
 ## Pipeline
-1. **Inputs**: `captures/<site>/<page>.{png,json}` for approved competitors (`approvals.json` competitors.items, falling back to
-   `competitors.json` approved=true) and `self`. Pages with status `blocked`/`failed`, or a missing/empty PNG, are skipped
-   (returned in `summary.skipped` and logged as `skip_page`).
+1. **Inputs**: `captures/<site>/<page>.{png,json}` and the extra pages of a type, `<page>-2`, `<page>-3` (`brief.options.capture.per_type`),
+   for approved competitors (`approvals.json` competitors.items, falling back to `competitors.json` approved=true) and `self`.
+   Every capture is extracted; its page *type* is the `<page>` part. Pages with status `blocked`/`failed`, or a missing/empty PNG,
+   are skipped (returned in `summary.skipped` as `product-2` etc. and logged as `skip_page`). Sites with `abroad: true` in competitors.json
+   (same niche, other country) are extracted like competitors and count half in `frequency` (see Ranking).
 2. **Tiling** (`image.js`): full-page PNGs are cut into 1366×1400 tiles with 200 px overlap, at most 6 tiles
    (`PATTERNS_TILE_H`, `PATTERNS_MAX_TILES`). Tiles are cut with Playwright from a local page (no network).
 3. **Extraction** (`extract.js`, `prompt.js`): one vision call per tile via `lib/openrouter.js chat()`, strict JSON schema,
@@ -24,7 +28,7 @@ Checks (run directly, not via `node --test`; paid calls are cached, `OFFLINE=1` 
    popup/takeover) and confidence < 0.85 (`PATTERNS_MIN_CONF`) are dropped; same-type boxes seen in two overlapping tiles are merged.
    Each tile result is cached under `.cache/patterns-extract/` keyed by (screenshot sha256, tile rect, model, prompt version),
    on top of the `openrouter` cache, so offline replay needs no image re-encoding and no network.
-4. **Evidence crops**: bbox + 12 px margin → `patterns/evidence/<type>-<site>-<page>[-n].png`. Crops smaller than 24×16 or
+4. **Evidence crops**: bbox + 12 px margin → `patterns/evidence/<type>-<site>-<page or page-n>[-n].png` (e.g. `benefits-4camping-product-2.png`). Crops smaller than 24×16 or
    with luma std-dev < 5 (blank) are rejected (`summary.rejected_crops`). Up to 4 evidence crops per pattern, max 1 per site.
 5. **Self audit**: same extractor on `self` → `self_audit.present_types`.
 6. **Merge & rank** (`rank.js`): one pattern per (type, page) across sites.
@@ -40,9 +44,14 @@ score = (0.40·frequency + 0.25·(visibility−1)/2 + 0.20·(3−build_cost)/2 +
          + 0.20·cross + 0.15·support + hist_bonus)
         × (we_have ? 0.2 : 1) × (needs_facts ? 0.6 : 1) × hist_factor
 ```
-- `frequency` = approved *competitor* sites (kind `competitor`, ≥1 analysed page) showing the type on that page ÷ number of such sites.
-  Reference and inspiration sites still give evidence but never count.
-- `we_have`: self shows the type on the same page; for global types (banner, popup, takeover), or when self has no capture of that page, on any page.
+- `frequency` = Σ weight(competitor sites showing the type on that page type) ÷ Σ weight(all competitor sites), rounded to 3 decimals.
+  Competitor sites are approved sites of kind `competitor` with ≥1 analysed page; weight **1**, or **0.5 for `abroad: true`** sites
+  (numerator and denominator alike). Examples with 2 home + 2 abroad sites: an idea on both abroad sites only = 1/3, on one home site only = 1/3,
+  on everything = 1; so a pattern common abroad but absent at home still surfaces, at half the pull. A site counts **once** for a
+  pattern however many of its pages of that type (`product`, `product-2`, …) show it; evidence may come from any of them (one crop per
+  site, home-market sites before abroad, competitors before inspiration). With one page per type and no abroad site this is the plain
+  share `n/N`, and the ranking is byte-identical to before. Reference and inspiration sites still give evidence but never count.
+- `we_have`: any of our pages of that page type (`product`, `product-2`, …) shows the type; for global types (banner, popup, takeover), or when self has no capture of that page, on any page.
   Also true when the history book says the idea was **adopted**.
 - `visibility`: 3 if the topmost instance starts above the fold (y < 900), 2 if y < 1800, else 1; popup/takeover are always 3.
   Research-only patterns (nothing observed): banner/popup/takeover/carousel 3, others 2.
@@ -92,7 +101,9 @@ needs reviews/store rating and rewards a loyalty programme. `facts_note` says wh
 One cached text call (`MODELS.text`) writes title + description per pattern from our facts only; competitor observations are
 passed as untrusted model summaries. The shop is described from `brief.country`/`brief.category`. Lucky and history hints are added
 to the prompt only when present, so lucky-off/no-history prompts and their cache keys are unchanged. A failed call falls back to
-templates and is reported in `summary.text_error`. Output naming a competitor (id, name, domain stem) or containing a number not in
+templates and is reported in `summary.text_error`. When a pattern was seen on an abroad shop the writer prompt adds a rule (and `seen_in`): describe what *we* would build for our market,
+in our own words, no foreign country/language/currency/brand names (prompt unchanged without abroad sites; abroad evidence notes end with "; shop abroad").
+Output naming a competitor (id, name, domain stem) or containing a number not in
 facts.json is replaced by a template (`summary.text_sources`).
 
 ## Model choice (2026-11-13)

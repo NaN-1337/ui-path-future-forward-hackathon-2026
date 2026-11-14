@@ -10,8 +10,9 @@ process.env.HISTORY_DIR = HISTORY_TMP;
 process.on('exit', () => fs.rmSync(HISTORY_TMP, { recursive: true, force: true }));
 const { tileRects } = await import('../image.js');
 const { toPageBox, mergeInstances, parseInstances } = await import('../extract.js');
-const { backableClaims, factsVerdict, score, rankGroups, visibilityOf, researchSupport, matchFindings, claimsFromText, historyEffect, historyFor, materiallyDifferent, relaxInconclusive, HISTORY } = await import('../rank.js');
-const { cropRect, noveltyPhrase, loadHistory } = await import('../index.js');
+const { backableClaims, factsVerdict, score, rankGroups, visibilityOf, researchSupport, matchFindings, claimsFromText, historyEffect, historyFor, materiallyDifferent, relaxInconclusive, HISTORY, frequencyOf } = await import('../rank.js');
+const { cropRect, noveltyPhrase, loadHistory, sitePages, ABROAD_WEIGHT } = await import('../index.js');
+const { writeMessages } = await import('../prompt.js');
 const { appendHistory, summarizeHistory } = await import('../../../lib/history.js');
 
 const FACTS = { free_shipping_threshold: 350, currency: 'RON', return_days: 30, delivery_days: '2–4', payment_methods: ['Card'], contact_email: 'x@y' };
@@ -275,4 +276,81 @@ test('loadHistory resolves the shop from the brief and excludes the current run'
   assert.equal(h.map['popup@home'].times_tested, 1, 'run2 events excluded');
   const empty = loadHistory('/tmp/runs/x', { run_id: 'x', shop_id: 'lumina' });
   assert.deepEqual([empty.shopId, empty.active, Object.keys(empty.map).length], ['lumina', false, 0]);
+});
+
+// ---- several pages per type, abroad competitors (contracts/README.md "Wider discovery and configurable captures") ----
+test('sitePages reads <page>.json and <page>-<n>.json (n = 2..3), in page order; blocked extra pages are skipped with their label', () => {
+  const run = fs.mkdtempSync(path.join(os.tmpdir(), 'patterns-unit-pages-'));
+  try {
+    const dir = path.join(run, 'captures/shop');
+    fs.mkdirSync(dir, { recursive: true });
+    const png = Buffer.alloc(1500, 1); // only its size matters here
+    const cap = (page, extra = {}) => ({ site: 'shop', page, url: 'https://x.ro/', captured_at: '2026-01-01T00:00:00Z', method: 'playwright', status: 'ok', ...extra });
+    const put = (label, page, extra) => { fs.writeFileSync(path.join(dir, `${label}.json`), JSON.stringify(cap(page, extra))); fs.writeFileSync(path.join(dir, `${label}.png`), png); };
+    put('home', 'home'); put('product', 'product'); put('product-2', 'product', { index: 2 }); put('product-3', 'product', { index: 3 });
+    put('category-2', 'category', { index: 2 }); put('product-1', 'product'); put('product-x', 'product');
+    put('cart', 'cart', { status: 'blocked', error: 'HTTP 403' }); put('cart-2', 'cart', { status: 'failed' });
+    const { pages, skipped } = sitePages(run, 'shop');
+    assert.deepEqual(pages.map((p) => [p.page, p.n, p.label]), [['home', 1, 'home'], ['category', 2, 'category-2'], ['product', 1, 'product'], ['product', 2, 'product-2'], ['product', 3, 'product-3']]);
+    assert.deepEqual(skipped.map((s) => s.page), ['cart', 'cart-2']);
+    assert.deepEqual(sitePages(run, 'nobody').skipped.map((s) => s.reason), ['no captures']);
+  } finally { fs.rmSync(run, { recursive: true, force: true }); }
+});
+
+test('an idea on several pages of one site counts once for that site; any of our pages of the type counts for we_have', () => {
+  // site a shows benefits on product AND product-2 (two group entries), site b on product only, c nowhere.
+  const groups = new Map([['benefits|product', [{ site: 'a', page: 'product', label: 'product', inst: inst('benefits', 100) }, { site: 'a', page: 'product', label: 'product-2', inst: inst('benefits', 150) }, { site: 'b', page: 'product', label: 'product', inst: inst('benefits', 100) }]]]);
+  const rows = rankGroups({ groups, selfFound: [], selfPages: new Set(['product']), competitorSites: ['a', 'b', 'c'], backable: backableClaims(FACTS) });
+  assert.equal(rows[0].frequency, 0.667, '2 of 3 sites, not 3 of 3');
+  assert.deepEqual(rows[0].sites.sort(), ['a', 'b']);
+  // only a single page of a single site on 3 sites: 1/3 (same as before)
+  const one = rankGroups({ groups: new Map([['benefits|product', [groups.get('benefits|product')[0]]]]), selfFound: [], selfPages: new Set(), competitorSites: ['a', 'b', 'c'], backable: backableClaims(FACTS) });
+  assert.equal(one[0].frequency, 0.333);
+  // self audit: our product page 1 lacks it, our product-2 has it -> selfFound has one entry of that type on a product page -> we_have
+  const mine = rankGroups({ groups, selfFound: [{ type: 'benefits', page: 'product', label: 'product-2' }], selfPages: new Set(['home', 'product']), competitorSites: ['a', 'b'], backable: backableClaims(FACTS) });
+  assert.equal(mine[0].we_have, true);
+  const notMine = rankGroups({ groups, selfFound: [{ type: 'benefits', page: 'home', label: 'home' }], selfPages: new Set(['home', 'product']), competitorSites: ['a', 'b'], backable: backableClaims(FACTS) });
+  assert.equal(notMine[0].we_have, false, 'home page benefits are not the product page benefits');
+});
+
+test('abroad competitors weigh 0.5 in frequency (numerator and denominator); an idea seen only abroad still surfaces', () => {
+  assert.equal(ABROAD_WEIGHT, 0.5);
+  const W = new Map([['x', 0.5], ['y', 0.5]]);
+  const all = ['a', 'b', 'x', 'y']; // 2 home + 2 abroad = total weight 3
+  assert.equal(frequencyOf(['x', 'y'], all, W), 0.333);
+  assert.equal(frequencyOf(['a'], all, W), 0.333);
+  assert.equal(frequencyOf(['a', 'x'], all, W), 0.5);
+  assert.equal(frequencyOf(['a', 'b', 'x', 'y'], all, W), 1);
+  assert.equal(frequencyOf(['x'], ['a', 'x'], W), 0.333, '0.5 / 1.5');
+  // no weights, or all weights 1: the plain share, rounded like before
+  assert.equal(frequencyOf(['a'], ['a', 'b', 'c']), 0.333);
+  assert.equal(frequencyOf(['a'], ['a', 'b', 'c'], new Map()), 0.333);
+  assert.equal(frequencyOf([], []), 0);
+  // rows: common abroad, absent at home -> frequency > 0 (unweighted-at-home would be 0), flagged abroad_only, ranks above what we already have
+  const groups = new Map([
+    ['popup|home', [{ site: 'x', inst: inst('popup', 200) }, { site: 'y', inst: inst('popup', 200) }]],
+    ['banner|home', [{ site: 'a', inst: inst('banner', 0, ['free_shipping']) }, { site: 'x', inst: inst('banner', 0, ['free_shipping']) }]],
+    ['carousel|home', [{ site: 'a', inst: inst('carousel', 100) }, { site: 'b', inst: inst('carousel', 100) }]],
+  ]);
+  const args = { groups, selfFound: [{ type: 'carousel', page: 'home' }], selfPages: new Set(['home']), competitorSites: all, backable: backableClaims(FACTS) };
+  const rows = rankGroups({ ...args, siteWeights: W });
+  const by = Object.fromEntries(rows.map((r) => [r.type, r]));
+  assert.deepEqual([by.popup.frequency, by.popup.abroad, by.popup.abroad_only], [0.333, true, true]);
+  assert.deepEqual([by.banner.frequency, by.banner.abroad, by.banner.abroad_only], [0.5, true, false]);
+  assert.deepEqual([by.carousel.frequency, by.carousel.abroad], [0.667, undefined]);
+  assert.ok(by.popup.rank < by.carousel.rank, 'abroad-only idea beats a common idea we already have');
+  // without weights the same groups give the pre-abroad numbers, and no abroad fields
+  const plain = rankGroups(args);
+  assert.deepEqual(Object.fromEntries(plain.map((r) => [r.type, r.frequency])), { popup: 0.5, banner: 0.5, carousel: 0.5 });
+  assert.ok(plain.every((r) => r.abroad === undefined));
+  assert.deepEqual(rankGroups({ ...args, siteWeights: new Map() }).map((r) => [r.type, r.score, r.rank]), plain.map((r) => [r.type, r.score, r.rank]));
+});
+
+test('writer prompt gets the abroad rule only when a pattern was seen abroad', () => {
+  const base = { facts: FACTS, items: [{ key: 'popup|home' }], shop: { country: 'RO', category: 'outdoor' } };
+  const off = writeMessages(base).map((m) => m.content).join('\n');
+  assert.ok(!/abroad/.test(off), 'default prompt (and its cache key) unchanged');
+  const on = writeMessages({ ...base, abroad: true }).map((m) => m.content).join('\n');
+  assert.match(on, /"seen_in": "abroad"/);
+  assert.match(on, /no foreign country, language, currency, brand or shop names/);
 });

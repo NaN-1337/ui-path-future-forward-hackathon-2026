@@ -32,6 +32,7 @@ export function cropRect(b) {
   return { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h };
 }
 const PAGES = ['home', 'category', 'product', 'cart'];
+export const ABROAD_WEIGHT = 0.5; // an abroad competitor counts half in how-common (numerator and denominator)
 
 /** Earlier runs on this run's shop: { shopId, map, active } or null. Read only; the runner writes the ledger. */
 export function loadHistory(runDir, brief) {
@@ -47,18 +48,29 @@ function loadFacts() {
   try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; }
 }
 
-/** Usable captures of one site: [{ page, file, capture }] plus skipped notes. */
-function sitePages(runDir, site) {
+/**
+ * Usable captures of one site: [{ page, n, label, file, capture }] plus skipped notes. `page` is the page type;
+ * a type can have several captures (captures/<site>/<page>.json = 1st, <page>-<n>.json = nth, see contracts/README.md);
+ * `label` is "product" or "product-2" (file and evidence names).
+ */
+export function sitePages(runDir, site) {
   const dir = path.join(runDir, 'captures', site);
   const pages = [], skipped = [];
   if (!fs.existsSync(dir)) { skipped.push({ site, page: '*', reason: 'no captures' }); return { pages, skipped }; }
-  for (const page of PAGES) {
-    const cap = readJson(runDir, `captures/${site}/${page}.json`, null);
+  const found = [];
+  for (const f of fs.readdirSync(dir)) {
+    const m = /^(home|category|product|cart)(?:-(\d+))?\.json$/.exec(f);
+    if (m && (!m[2] || Number(m[2]) >= 2)) found.push({ page: m[1], n: m[2] ? Number(m[2]) : 1 });
+  }
+  found.sort((a, b) => PAGES.indexOf(a.page) - PAGES.indexOf(b.page) || a.n - b.n);
+  for (const { page, n } of found) {
+    const label = n > 1 ? `${page}-${n}` : page;
+    const cap = readJson(runDir, `captures/${site}/${label}.json`, null);
     if (!cap) continue;
-    const png = path.join(runDir, cap.screenshot || `captures/${site}/${page}.png`);
-    if (cap.status !== 'ok') { skipped.push({ site, page, reason: `${cap.status}${cap.error ? `: ${cap.error}` : ''}` }); continue; }
-    if (!fs.existsSync(png) || fs.statSync(png).size < 1000) { skipped.push({ site, page, reason: 'screenshot missing or empty' }); continue; }
-    pages.push({ page, file: png, capture: cap });
+    const png = path.join(runDir, cap.screenshot || `captures/${site}/${label}.png`);
+    if (cap.status !== 'ok') { skipped.push({ site, page: label, reason: `${cap.status}${cap.error ? `: ${cap.error}` : ''}` }); continue; }
+    if (!fs.existsSync(png) || fs.statSync(png).size < 1000) { skipped.push({ site, page: label, reason: 'screenshot missing or empty' }); continue; }
+    pages.push({ page, n, label, file: png, capture: cap });
   }
   return { pages, skipped };
 }
@@ -116,6 +128,7 @@ export function noveltyPhrase(r) {
 }
 
 async function writeTexts(rows, facts, { offline, banned, shop, siteInfo }) {
+  const abroad = rows.some((r) => r.abroad);
   const lucky = rows.some((r) => r.origin);
   const retry = rows.some((r) => r.history?.outcome === 'inconclusive');
   const items = rows.map((r) => {
@@ -124,6 +137,7 @@ async function writeTexts(rows, facts, { offline, banned, shop, siteInfo }) {
       observed: untrusted('model summaries of competitor elements', r.ev.map((e) => e.inst.what).slice(0, 4).join(' | ')),
     };
     // Lucky-mode fields are added only when present, so lucky-off prompts (and their cache keys) stay unchanged.
+    if (r.abroad) item.seen_in = r.abroad_only ? 'abroad' : 'abroad and at home';
     if (r.origin && r.origin !== 'niche') item.origin = r.origin;
     if (r.origin === 'cross_niche') {
       item.novelty = `shown by ${r.inspiration.length} top shop(s) outside our niche, by none of our competitors`;
@@ -137,7 +151,7 @@ async function writeTexts(rows, facts, { offline, banned, shop, siteInfo }) {
   });
   let byKey = new Map(), cost = 0, error = null;
   try {
-    const c = await chat({ model: MODELS.text, messages: writeMessages({ facts, items, shop, lucky, retry }), schema: WRITE_SCHEMA, temperature: 0, max_tokens: Math.max(4000, 200 * items.length), cacheTag: 'patterns:write' }, { offline });
+    const c = await chat({ model: MODELS.text, messages: writeMessages({ facts, items, shop, lucky, retry, abroad }), schema: WRITE_SCHEMA, temperature: 0, max_tokens: Math.max(4000, 200 * items.length), cacheTag: 'patterns:write' }, { offline });
     // ≤ 20 patterns keep max_tokens 4000 (cache keys of earlier runs stay valid); more patterns get room to finish the JSON.
     if (!c.json?.items) error = `unparseable writer output (${String(c.content || '').length} chars); templates used`;
     byKey = new Map((c.json?.items || []).map((i) => [i.key, i]));
@@ -167,6 +181,7 @@ export async function run(runDir, opts = {}) {
   const brief = readJson(runDir, 'brief.json', {});
   const lucky = brief?.options?.lucky === true;
   const kindOf = (id) => siteInfo.get(id)?.kind ?? 'competitor';
+  const isAbroad = (id) => siteInfo.get(id)?.abroad === true;
   // Inspiration sites are only used in lucky mode; frequency never counts them (nor reference sites).
   const competitorIds = approvedIds.filter((id) => id !== 'self' && (lucky || kindOf(id) !== 'inspiration'));
   const inspirationIds = competitorIds.filter((id) => kindOf(id) === 'inspiration');
@@ -191,19 +206,20 @@ export async function run(runDir, opts = {}) {
 
     // Self audit.
     const selfRes = results.filter((r) => r.site === 'self');
-    const selfFound = selfRes.flatMap((r) => r.res.instances.map((i) => ({ type: i.type, page: r.page })));
-    const selfPages = new Set(selfRes.map((r) => r.page));
+    const selfFound = selfRes.flatMap((r) => r.res.instances.map((i) => ({ type: i.type, page: r.page, label: r.label })));
+    const selfPages = new Set(selfRes.map((r) => r.page)); // page types: any of our pages of a type that shows the idea counts
 
     // Group competitor instances per (type, page), best first.
     const observed = new Set(results.filter((r) => r.site !== 'self' && r.res.calls > 0).map((r) => r.site));
     const freqSites = competitorIds.filter((id) => observed.has(id) && kindOf(id) === 'competitor');
     const inspObserved = inspirationIds.filter((id) => observed.has(id));
     const groups = new Map();
+    const siteWeights = new Map(freqSites.filter(isAbroad).map((id) => [id, ABROAD_WEIGHT]));
     for (const r of results.filter((x) => x.site !== 'self')) {
       for (const inst of r.res.instances) {
         const key = `${inst.type}|${r.page}`;
         if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push({ site: r.site, page: r.page, file: r.file, inst });
+        groups.get(key).push({ site: r.site, page: r.page, label: r.label, file: r.file, inst });
       }
     }
     // Crop evidence: per group, best instance per site first, until MAX_EVIDENCE good crops.
@@ -211,11 +227,13 @@ export async function run(runDir, opts = {}) {
     for (const [key, list] of groups) {
       // Competitor evidence first; inspiration crops fill the remaining slots (no-op when lucky is off).
       const insp = (e) => (kindOf(e.site) === 'inspiration' ? 1 : 0);
-      list.sort((a, b) => insp(a) - insp(b) || b.inst.confidence - a.inst.confidence || b.inst.bbox.w * b.inst.bbox.h - a.inst.bbox.w * a.inst.bbox.h);
+      // Home-market evidence before abroad evidence (no-op without abroad sites).
+      const abr = (e) => (isAbroad(e.site) ? 1 : 0);
+      list.sort((a, b) => insp(a) - insp(b) || abr(a) - abr(b) || b.inst.confidence - a.inst.confidence || b.inst.bbox.w * b.inst.bbox.h - a.inst.bbox.w * a.inst.bbox.h);
       const chosen = [], perSite = new Map();
       for (const e of list) {
         if (chosen.length >= MAX_EVIDENCE || perSite.get(e.site)) continue;
-        const base = `${e.inst.type}-${e.site}-${e.page}`;
+        const base = `${e.inst.type}-${e.site}-${e.label}`;
         const n = (used.get(base) || 0) + 1;
         const rel = `patterns/evidence/${base}${n > 1 ? `-${n}` : ''}.png`;
         const r = await imager.crop(e.file, cropRect(e.inst.bbox), path.join(runDir, rel));
@@ -232,6 +250,7 @@ export async function run(runDir, opts = {}) {
     let rows = rankGroups({
       groups, selfFound, selfPages, backable, history: hist,
       competitorSites: freqSites.length ? freqSites : [...observed].filter((id) => kindOf(id) !== 'inspiration'),
+      siteWeights,
       lucky: lucky ? { inspirationSites: inspObserved, findings } : null,
     });
     const banned = [...competitorIds, ...competitorIds.map((id) => siteInfo.get(id)?.name), ...competitorIds.map((id) => { try { return new URL(siteInfo.get(id)?.url).hostname.replace(/^www\./, '').split('.')[0]; } catch { return null; } })].filter(Boolean);
@@ -243,7 +262,7 @@ export async function run(runDir, opts = {}) {
 
     const patterns = rows.map((r, i) => ({
       id: `p${i + 1}`, type: r.type, page: r.page, title: r.text.title, description: r.text.description,
-      evidence: r.ev.map((e) => ({ site: e.site, page: e.page, crop: e.crop, bbox: [e.inst.bbox.x, e.inst.bbox.y, e.inst.bbox.w, e.inst.bbox.h], note: `${e.inst.what} (confidence ${e.inst.confidence.toFixed(2)})` })),
+      evidence: r.ev.map((e) => ({ site: e.site, page: e.page, crop: e.crop, bbox: [e.inst.bbox.x, e.inst.bbox.y, e.inst.bbox.w, e.inst.bbox.h], note: `${e.inst.what} (confidence ${e.inst.confidence.toFixed(2)})${isAbroad(e.site) ? '; shop abroad' : ''}` })),
       frequency: r.frequency, we_have: r.we_have, build_cost: r.build_cost, visibility: r.visibility, score: r.score, rank: r.rank,
       needs_facts: r.needs_facts, ...(r.facts_note && { facts_note: r.facts_note }), selected: false,
       ...(lucky && { origin: r.origin, novelty: r.novelty, research: r.research }),
@@ -258,14 +277,14 @@ export async function run(runDir, opts = {}) {
       self_audit: {
         present_types: presentTypes,
         notes: selfRes.length
-          ? `Audited ${selfRes.length} page(s) of our shop (${[...selfPages].join(', ')}): ${selfFound.map((s) => `${s.type} on ${s.page}`).join(', ') || 'no conversion patterns found'}.`
+          ? `Audited ${selfRes.length} page(s) of our shop (${[...new Set(selfRes.map((r) => r.label))].join(', ')}): ${selfFound.map((s) => `${s.type} on ${s.label}`).join(', ') || 'no conversion patterns found'}.`
           : 'Our shop (site self) had no usable capture, so every pattern is treated as missing.',
       },
       patterns,
     });
     const summary = {
-      model, pages: results.map((r) => `${r.site}/${r.page}`), skipped, rejected_crops: rejected, errors,
-      frequency_sites: freqSites, cost_usd: Math.round(cost * 10000) / 10000, calls: results.reduce((s, r) => s + r.res.calls, 0),
+      model, pages: results.map((r) => `${r.site}/${r.label}`), skipped, rejected_crops: rejected, errors,
+      frequency_sites: freqSites, ...(siteWeights.size && { abroad_sites: [...siteWeights.keys()] }), cost_usd: Math.round(cost * 10000) / 10000, calls: results.reduce((s, r) => s + r.res.calls, 0),
       text_sources: rows.map((r) => r.text.text_source),
       ...(textError && { text_error: textError }),
     };

@@ -3,6 +3,10 @@
 // compares bbox accuracy of vision models against hand-labelled boxes (fixtures/truth.json), and prints a
 // fingerprint of patterns.json + evidence so an OFFLINE=1 rerun can be checked for identical output.
 // Env: RUN_ID (default patterns-check), COMPARE_MODELS (comma list), OFFLINE=1 (cache only; counts fetch calls).
+//   ABROAD=outdoorshop        mark those fixture sites `abroad: true` (counts 0.5 in how-common)
+//   EXTRA_PAGES=4camping/product-2=sportano/product,self/product-2=4camping/product
+//                             add extra captures (<site>/<label>=<fixture site>/<fixture label>): the PNG is copied (so the vision
+//                             cache hits), the capture json gets the new site/page/index. Both unset = the default run (same fingerprint as before).
 import '../../../lib/env.js';
 // `node --test` (npm test) globs **/test/**/*.js: never scrape or spend credits from the test runner.
 if (process.env.NODE_TEST_CONTEXT) { console.log('# skipped: run this script directly, not via node --test'); process.exit(0); }
@@ -42,6 +46,22 @@ const SITES = [
 ];
 writeJson(dir, 'brief.json', { run_id: RUN_ID, shop_url: 'http://localhost:4300', country: 'RO', language: 'ro', category: 'outdoor', price_positioning: 'mid', known_competitors: SITES.map((s) => s.url), options: { persona_count: 20, offline, max_revise_rounds: 1 }, created_at: now() });
 writeJson(dir, 'competitors.json', { generated_at: now(), source: 'user', sites: SITES.map((s) => ({ ...s, reason: 'test fixture: Romanian outdoor/sports shop', kind: 'competitor', approved: true, capture_status: 'ok' })) });
+const ABROAD = (process.env.ABROAD || '').split(',').filter(Boolean);
+for (const s of ABROAD) { const site = JSON.parse(fs.readFileSync(path.join(dir, 'competitors.json'), 'utf8')).sites.find((x) => x.id === s); if (!site) throw new Error(`ABROAD: unknown site ${s}`); }
+if (ABROAD.length) {
+  const c = JSON.parse(fs.readFileSync(path.join(dir, 'competitors.json'), 'utf8'));
+  for (const s of c.sites) if (ABROAD.includes(s.id)) Object.assign(s, { abroad: true, country: 'PL' });
+  writeJson(dir, 'competitors.json', c);
+}
+for (const spec of (process.env.EXTRA_PAGES || '').split(',').filter(Boolean)) {
+  const [to, from] = spec.split('=');
+  const [site, label] = to.split('/'), [fsite, flabel] = from.split('/');
+  const m = /^(home|category|product|cart)(?:-(\d+))?$/.exec(label);
+  const cap = JSON.parse(fs.readFileSync(path.join(FIX, 'captures', fsite, `${flabel}.json`), 'utf8'));
+  fs.mkdirSync(path.join(dir, 'captures', site), { recursive: true });
+  fs.copyFileSync(path.join(FIX, 'captures', fsite, `${flabel}.png`), path.join(dir, 'captures', site, `${label}.png`));
+  writeJson(dir, `captures/${site}/${label}.json`, { ...cap, site, page: m[1], ...(m[2] && { index: Number(m[2]) }), screenshot: `captures/${site}/${label}.png`, note: `test fixture: copy of ${from}` });
+}
 // A blocked page, as discovery writes it when a site answers 403: the stage must skip it and say so.
 writeJson(dir, 'captures/4camping/cart.json', { site: '4camping', page: 'cart', url: 'https://www.4camping.ro/cos/', captured_at: now(), method: 'playwright', status: 'blocked', error: 'HTTP 403 (synthetic, test)', screenshot: null });
 // The test plays the user here (like scripts/approve.js); the stage itself never writes approvals.json.
@@ -88,7 +108,7 @@ const compare = [];
 try {
   for (const model of models) {
     const { results } = await extractSites(dir, truthSites, { model, offline, imager, tmpDir });
-    const byKey = new Map(results.map((r) => [`${r.site}/${r.page}`, r.res]));
+    const byKey = new Map(results.map((r) => [`${r.site}/${r.label}`, r.res]));
     let hits = 0, sumIoU = 0, n = 0, typeOK = 0, inst = 0, tiles = 0, cost = 0, errs = 0;
     for (const [k, list] of Object.entries(truth)) {
       const res = byKey.get(k);

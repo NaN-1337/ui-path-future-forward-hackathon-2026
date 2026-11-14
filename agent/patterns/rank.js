@@ -1,7 +1,9 @@
 // Gap ranking: merge instances across sites per (type, page), then score.
 //
 // score = (0.40·frequency + 0.25·vis + 0.20·cheap + 0.15 + 0.20·cross + 0.15·support) × (we_have ? 0.2 : 1) × (needs_facts ? 0.6 : 1)
-//   frequency = share of approved competitor sites (with ≥1 usable capture) showing the type on that page
+//   frequency = weighted share of approved competitor sites (with ≥1 usable capture) showing the type on that page:
+//               Σ weight(sites showing) ÷ Σ weight(all sites); weight 1, abroad competitors 0.5. A site counts ONCE however many
+//               of its pages of that type (home, category, category-2, product, product-2 …) show the idea. No abroad sites = the plain share.
 //   vis       = (visibility − 1) / 2      visibility 3 = top of the box within the first 900 px (above the fold)
 //   cheap     = (3 − build_cost) / 2      build_cost from the type and our slot system (contracts/SHOP.md)
 //   0.15      = base so a lone, visible, cheap gap still beats a common pattern we already have
@@ -81,6 +83,14 @@ export function factsVerdict(type, instances, backable, who = 'Competitors') {
 // unless the type is inherently about a fact we lack.
 function hasBackableCore(claims, backable) {
   return claims.some((c) => backable.has(c) && !['none', 'product_categories', 'new_arrivals'].includes(c));
+}
+
+/** Share of competitor sites showing an idea, weighted: Σ weight(showing) ÷ Σ weight(all). Each site counts once; weights default to 1. */
+export function frequencyOf(showing, competitorSites, weights = null) {
+  const w = (id) => weights?.get(id) ?? 1;
+  const total = competitorSites.reduce((s, id) => s + w(id), 0);
+  const hit = [...showing].reduce((s, id) => s + w(id), 0);
+  return total ? Math.round((hit / total) * 1000) / 1000 : 0;
 }
 
 export function visibilityOf(type, instances) {
@@ -206,9 +216,10 @@ export function relaxInconclusive(rows, titleOf, hist) {
  * selfFound: [{ type, page }] ; selfPages: Set of pages captured for self ; competitorSites: ids counted for frequency
  * lucky (optional): { inspirationSites: ids of analysed inspiration sites, findings: research.json findings }.
  *   When given, rows carry origin/novelty/research, research-only rows are added, and the score gets cross/support.
+ * siteWeights (optional): Map site id -> weight for frequency (default 1; abroad competitors 0.5), see frequencyOf.
  * history (optional): { map: summarizeHistory() result, active: ledger has entries }. Rows get `history` and its score effect.
  */
-export function rankGroups({ groups, selfFound, selfPages, competitorSites, backable, lucky = null, history = null }) {
+export function rankGroups({ groups, selfFound, selfPages, competitorSites, backable, lucky = null, history = null, siteWeights = null }) {
   const rows = [];
   const weHave = (type, page) => (GLOBAL.has(type) || !selfPages.has(page)
     ? selfFound.some((s) => s.type === type)
@@ -217,13 +228,15 @@ export function rankGroups({ groups, selfFound, selfPages, competitorSites, back
   for (const [key, ev] of groups) {
     const [type, page] = key.split('|');
     const sitesShowing = new Set(ev.filter((e) => competitorSites.includes(e.site)).map((e) => e.site));
-    const frequency = competitorSites.length ? Math.round((sitesShowing.size / competitorSites.length) * 1000) / 1000 : 0;
+    const frequency = frequencyOf(sitesShowing, competitorSites, siteWeights);
+    const abroadShowing = [...sitesShowing].filter((id) => (siteWeights?.get(id) ?? 1) < 1);
     const we_have = weHave(type, page);
     const insts = ev.map((e) => e.inst);
     const { needs_facts, facts_note } = factsVerdict(type, insts, backable);
     const visibility = visibilityOf(type, insts);
     const build_cost = BASE_COST[type];
     const row = { type, page, ev, frequency, we_have, needs_facts, facts_note, visibility, build_cost, sites: [...sitesShowing] };
+    if (abroadShowing.length) Object.assign(row, { abroad: true, abroad_only: abroadShowing.length === sitesShowing.size });
     if (lucky) {
       const inspShowing = [...new Set(ev.filter((e) => insp.includes(e.site)).map((e) => e.site))];
       const found = matchFindings(lucky.findings, type, page);
