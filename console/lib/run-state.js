@@ -579,6 +579,20 @@ function readDirJson(dir, sub, skip = []) {
   return out;
 }
 
+/**
+ * The popup a capture saved before closing it: top-level `popup` { screenshot, kind } (contracts/README.md "Capture
+ * extras"), else the older `structure.popup`. Its `text` is the competitor's own copy (untrusted): never sent to the UI.
+ */
+export function capturePopup(c) {
+  const p = c?.popup && typeof c.popup === 'object' && c.popup.screenshot ? c.popup : c?.structure?.popup?.screenshot ? c.structure.popup : null;
+  return p && typeof p.screenshot === 'string' ? { screenshot: p.screenshot, kind: typeof p.kind === 'string' ? p.kind : 'popup' } : null;
+}
+/** Raw provider/browser error text (top-level `debug`, else `structure.debug`), cut short: a tooltip on a failed cell. */
+export function captureDebug(c) {
+  const d = typeof c?.debug === 'string' ? c.debug : typeof c?.structure?.debug === 'string' ? c.structure.debug : '';
+  const t = d.replace(/\s+/g, ' ').trim();
+  return t ? (t.length > 400 ? `${t.slice(0, 400)}…` : t) : null;
+}
 const slimCapture = (c) => ({
   site: c.site,
   page: c.page,
@@ -590,7 +604,8 @@ const slimCapture = (c) => ({
   screenshot: c.screenshot ?? null,
   ...(c.index > 1 ? { index: c.index } : {}),
   ...(c.note ? { note: c.note } : {}),
-  ...(c.structure?.popup?.screenshot ? { popup: c.structure.popup.screenshot } : {}),
+  ...(capturePopup(c) ? { popup: capturePopup(c).screenshot, popup_kind: capturePopup(c).kind } : {}),
+  ...(c.status !== 'ok' && captureDebug(c) ? { debug: captureDebug(c) } : {}),
   ...(Array.isArray(c.structure?.overlays) && c.structure.overlays.length ? { dismissed: `Closed before the screenshot: ${c.structure.overlays.map((o) => ({ cookie: 'cookie banner', newsletter: 'newsletter popup', chat: 'chat widget', region: 'country selector', drawer: 'open menu', modal: 'popup' })[o.kind] || o.kind).filter((x, i, a) => a.indexOf(x) === i).join(', ')}` } : {}),
 });
 /** The capture slots a brief asks for: ['home', 'category', 'product', 'product-2', 'cart'] (default: the four types once). */
@@ -805,7 +820,14 @@ export function computeStages(ctx) {
   else st.lab = 'pending';
   const promoted = ph.filter((p) => p.phase === 'scored' && p.decision === 'promote').length;
   count.lab = st.lab === 'done' ? `${promoted} promoted` : buildable.length ? `${scored}/${buildable.length} scored` : aa ? 'A/A done' : '';
-  if (aa) count.labNote = `A/A ${aa.probability.toFixed(2)}`;
+  // The fairness check: "fair" / "leans", with lab v3's confidence when it was computed (never the old probability).
+  if (aa) {
+    const conf = Number.isFinite(aa.confidence) && Number.isFinite(aa.effect_points) ? aa.confidence : null;
+    // aa_ok is the lab's own verdict; older files without it get the same 0.35–0.65 range check (a check, not a chance).
+    const c = conf ?? (Number.isFinite(aa.probability) ? aa.probability : null);
+    const fair = aa.aa_ok ?? (c != null ? c >= 0.35 && c <= 0.65 : null);
+    count.labNote = `A/A ${fair === false ? 'leans' : fair ? 'fair' : 'done'}${conf != null ? ` · ${conf.toFixed(2)}` : ''}`;
+  }
 
   // Live
   const liveExp = experiment && experiment.run_id === ctx.runId ? experiment : null;
@@ -1167,6 +1189,65 @@ export function readPersonas() {
       personality: p.personality,
     })),
   }));
+}
+
+/**
+ * The shopper panel that judged a run: runs/<id>/lab/personas/pool.json (built per shop and run by the lab), else the
+ * lab's old fixed pool agent/lab/personas.json for runs scored before per-shop panels. Pure apart from the reads.
+ */
+export const RUN_POOL_FILE = 'lab/personas/pool.json';
+export function runPersonasSource(dir) {
+  const abs = path.join(dir, RUN_POOL_FILE);
+  if (fs.existsSync(abs)) return { source: 'run', abs, file: RUN_POOL_FILE };
+  return { source: 'fallback', abs: PERSONAS_FILE, file: rel(ROOT, PERSONAS_FILE) };
+}
+const str = (x) => (typeof x === 'string' ? x : x == null ? '' : String(x));
+/** Normalise a pool.json (or the old personas.json) into what the lab view shows. */
+export function personaPanel(raw, { source = 'run', file = RUN_POOL_FILE } = {}) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const segments = (Array.isArray(r.segments) ? r.segments : []).map((s, i) =>
+    typeof s === 'string' ? { id: i + 1, label: shortSegment(s), description: s } : { id: s.id ?? i + 1, label: str(s.label) || shortSegment(str(s.description)), description: str(s.description) },
+  );
+  const personas = (Array.isArray(r.personas) ? r.personas : []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    age: p.age,
+    city: p.city,
+    occupation: p.occupation,
+    segment: p.segment,
+    readiness: p.readiness,
+    price_sensitivity: p.price_sensitivity,
+    looking_for: p.looking_for,
+    personality: p.personality,
+    device: p.device,
+  }));
+  const counts = {};
+  for (const p of personas) counts[p.segment] = (counts[p.segment] || 0) + 1;
+  return {
+    source,
+    file,
+    shop_id: r.shop_id ?? null,
+    shop_name: r.shop_name ?? null,
+    external: Boolean(r.external),
+    inputs: (Array.isArray(r.inputs_in_words) ? r.inputs_in_words : []).map(str),
+    inputs_hash: r.inputs_hash ?? null,
+    status: r.status ?? (source === 'fallback' ? 'fixed' : null),
+    status_in_words: str(r.status_in_words),
+    reused: r.reused === true,
+    reused_from: r.reused_from && typeof r.reused_from === 'object' ? { file: str(r.reused_from.file), generated_at: str(r.reused_from.generated_at) } : null,
+    model: r.model ?? null,
+    generator: r.generator ?? null,
+    cost_usd: Number.isFinite(r.cost_usd) ? r.cost_usd : null,
+    count: personas.length,
+    created_at: r.created_at ?? r.generated_at ?? null,
+    summary: str(r.summary),
+    segments: segments.map((s) => ({ ...s, personas: counts[s.id] || 0 })),
+    personas,
+  };
+}
+export function readRunPersonas(runId) {
+  const src = runPersonasSource(runDir(runId));
+  return readJsonCached(src.abs, null, (raw) => personaPanel(raw, src)) || personaPanel(null, src);
 }
 
 export { RUNS_DIR };

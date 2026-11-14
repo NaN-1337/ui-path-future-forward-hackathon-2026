@@ -2,6 +2,7 @@
 import { esc, attr } from '../dom.js';
 import { statusIcon, chip, host, dateTime, headline, ICONS, safeHref } from '../ui.js';
 import { capabilityChip, ANALYSIS_NOTE } from './shops.js';
+import { xp } from '../explain.js';
 
 const CAN = [
   ['Find competitors and capture their pages', true, true],
@@ -68,7 +69,7 @@ export function renderConnections(S) {
   const shops = S.detect?.shops;
   return `<section class="page page--conn">
     <header class="page__head">
-      ${headline('Connections.')}
+      ${headline('Connections.').replace('</h1>', `${xp('connections')}</h1>`)}
       <p class="lede">Bring in sites that live somewhere else. Shops on this server need no connection: the console finds them on its own.</p>
     </header>
     ${vercelCard(S)}

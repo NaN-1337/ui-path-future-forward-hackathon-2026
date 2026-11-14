@@ -79,7 +79,7 @@ function shoppers(f) {
   const n = shoppersValue(f.persona_count);
   const e = estimate(n ?? 20);
   return `<fieldset class="field shoppers">
-    <legend>Shoppers in the lab</legend>
+    <legend>Shoppers in the lab${xp('shoppers')}</legend>
     <div class="shoppers__row">
       <div class="stepper">
         <button type="button" class="stepper__btn" data-action="shoppers-step" data-dir="-1" aria-label="One shopper fewer"${attr('disabled', n != null && n <= SHOPPERS_MIN)}>${ICONS.minus}</button>
@@ -175,7 +175,7 @@ function onboarding(S) {
       <p class="lede" id="onboard-title">Pick a shop or paste its address. The agent does the research, the building and the testing. You approve the four steps that matter.</p>
       <form class="form" data-form="new-run" novalidate>
         <fieldset class="field picker-field">
-          <legend>Shops on this server <span class="legend-note">Click one to fill in the form.</span></legend>
+          <legend>Shops on this server${xp('shop-picker')} <span class="legend-note">Click one to fill in the form.</span></legend>
           ${picker(S)}
           ${vercelPicker(S)}
         </fieldset>
@@ -195,12 +195,12 @@ function onboarding(S) {
         ${shoppers(f)}
         <div class="start-row">
           <button type="submit" class="uip-cta btn-cta"${attr('disabled', ui.creating)}>${ui.creating === 'plain' ? 'Starting…' : 'Start run'}</button>
-          <button type="button" class="btn btn--ghost lucky-btn" data-action="create-run-lucky"${attr('disabled', ui.creating)}>${ui.creating === 'lucky' ? 'Starting…' : 'I’m feeling lucky'}</button>
+          <button type="button" class="btn btn--ghost lucky-btn" data-action="create-run-lucky"${attr('disabled', ui.creating)}>${ui.creating === 'lucky' ? 'Starting…' : 'I’m feeling lucky'}</button>${xp('lucky')}
           <p class="muted small start-row__why">“I’m feeling lucky” also learns from top-performing shops in other niches and from published conversion research.</p>
         </div>
         ${ui.newRunError && /Shoppers/.test(ui.newRunError) ? `<p class="field__error" role="alert">${esc(ui.newRunError)}</p>` : ''}
         <details class="disclosure"${attr('open', ui.briefOpen)} data-action="toggle-brief">
-          <summary>${ICONS.chevron}<span>About your shop</span><span class="muted">${picked ? `Filled in from ${esc(picked.name)}. Change anything.` : 'Optional. Helps the agent find the right competitors.'}</span></summary>
+          <summary>${ICONS.chevron}<span>About your shop</span>${xp('about-shop')}<span class="muted">${picked ? `Filled in from ${esc(picked.name)}. Change anything.` : 'Optional. Helps the agent find the right competitors.'}</span></summary>
           <div class="grid-2">
             <div class="field"><label for="category">What you sell</label><input id="category" name="category" placeholder="Trail running shoes" data-bind="newRun.category"${attr('value', f.category)}></div>
             <div class="field field--pair">
@@ -242,7 +242,7 @@ export function renderOverview(S) {
     ${onboarding(S)}
     ${
       waiting.length
-        ? `<section class="block"><h2 class="h2">Waiting for you</h2><div class="todo">${waiting
+        ? `<section class="block"><h2 class="h2">Waiting for you${xp('waiting')}</h2><div class="todo">${waiting
             .map(
               (r) => `<a class="todo__item" data-key="${esc(r.run_id)}" href="/runs/${encodeURIComponent(r.run_id)}?approve=${r.pendingGate}" data-nav>
                 ${statusIcon('waiting')}<span><b>${esc(GATE_COPY[r.pendingGate].title)}</b><span class="muted">${esc(host(r.brief.shop_url))}, run ${esc(r.run_id)}</span></span>${ICONS.chevron}</a>`,
@@ -294,7 +294,7 @@ export function runsTable(runs, { compact = false } = {}) {
 export function renderRunsPage(S) {
   return `<section class="page">
     <header class="page__head page__head--row">
-      <div>${headline('Runs.')}<p class="lede">Every run keeps its files in runs/&lt;run name&gt;/, so you can inspect every decision later.</p></div>
+      <div>${headline('Runs.').replace('</h1>', `${xp('runs-list')}</h1>`)}<p class="lede">Every run keeps its files in runs/&lt;run name&gt;/, so you can inspect every decision later.</p></div>
       <a class="uip-cta btn-cta" href="/" data-nav>New run</a>
     </header>
     ${runsTable(S.runs)}

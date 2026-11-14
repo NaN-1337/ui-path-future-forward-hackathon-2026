@@ -21,7 +21,7 @@ export function sourceItem(src) {
 export function renderResearch(run) {
   const r = run.research;
   if (!r?.findings?.length) {
-    return `<section class="view">${viewHead('Research', 'What published studies and benchmarks say about converting shoppers.')}<div class="card empty-card"><p class="muted">${run.brief.options?.lucky ? 'The agent has not written its research yet.' : 'Research is part of “I’m feeling lucky” runs.'}</p></div></section>`;
+    return `<section class="view">${viewHead('Research', 'What published studies and benchmarks say about converting shoppers.', '', 'research')}<div class="card empty-card"><p class="muted">${run.brief.options?.lucky ? 'The agent has not written its research yet.' : 'Research is part of “I’m feeling lucky” runs.'}</p></div></section>`;
   }
   const pats = run.patterns?.patterns || [];
   const sites = Object.fromEntries((run.competitors?.sites || []).map((s) => [s.id, s]));
@@ -29,7 +29,7 @@ export function renderResearch(run) {
   for (const f of r.findings) by[f.strength] = (by[f.strength] || 0) + 1;
   const sources = new Set(r.findings.flatMap((f) => f.sources.map((s) => s.url))).size;
   return `<section class="view view--research">
-    ${viewHead('Research', `“I’m feeling lucky” read ${sources} ${sources === 1 ? 'source' : 'sources'} about what makes shoppers buy and kept ${r.findings.length} practices with evidence: ${by.strong} strong, ${by.moderate} moderate, ${by.weak} weak. Ideas backed by a finding rank higher.`)}
+    ${viewHead('Research', `“I’m feeling lucky” read ${sources} ${sources === 1 ? 'source' : 'sources'} about what makes shoppers buy and kept ${r.findings.length} practices with evidence: ${by.strong} strong, ${by.moderate} moderate, ${by.weak} weak. Ideas backed by a finding rank higher.`, '', 'research')}
     <p class="muted small research__key"><b>Strong</b>: a controlled study or a large benchmark. <b>Moderate</b>: a case study. <b>Weak</b>: expert opinion. Quotes are shown as the sources state them.</p>
     <div class="findings">${r.findings
       .map((f) => {

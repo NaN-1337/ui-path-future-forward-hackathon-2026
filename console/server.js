@@ -19,6 +19,7 @@ import {
   runShop,
   readExperiment,
   readPersonas,
+  readRunPersonas,
   suggestRunId,
   readVariantCode,
 } from './lib/run-state.js';
@@ -162,6 +163,12 @@ export function createApp() {
   });
 
   app.get('/api/personas', (req, res) => res.json(readPersonas()));
+  // The shopper panel of one run (lab/personas/pool.json; the old fixed pool for runs scored before per-shop panels).
+  app.get('/api/runs/:id/personas', (req, res) => {
+    if (!runExists(req.params.id)) return res.status(404).json({ error: 'Run not found' });
+    res.set('Cache-Control', 'no-store');
+    res.json(readRunPersonas(req.params.id));
+  });
 
   // ---------- shops ----------
   // The Shops page: shops on this server (health, builtins, adopted, runs) and external sites.

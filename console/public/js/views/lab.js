@@ -4,7 +4,7 @@
 // warnings (flags) and the decision with its reasons. Results scored before v3 have no confidence/flags/reasons: the card then
 // shows what it can derive honestly (effect from mean_diff, ratings from the votes file) and says the confidence was not computed.
 import { esc } from '../dom.js';
-import { statusIcon, chip, prob, money, DECISION_COPY, ICONS, PAGE_NAMES, modelName } from '../ui.js';
+import { statusIcon, chip, prob, money, DECISION_COPY, ICONS, PAGE_NAMES, modelName, confidenceLevel, dateTime } from '../ui.js';
 import { viewHead, shot, controlShot, variantShot, hasFile } from './stages.js';
 import { xp } from '../explain.js';
 
@@ -64,6 +64,17 @@ const LAB_CSS = `
 .view--lab .lab-reasons li+li{margin-top:3px}
 .view--lab .lab-seven{margin:14px 0 0;padding:7px 10px;border-left:3px solid var(--agent);background:var(--agent-tint);font-size:12.5px;font-weight:400}
 .view--lab .lab-meta{margin:8px 0 0}
+.view--lab .panel-card{margin-bottom:24px}
+.view--lab .panel-card__head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:12px}
+.view--lab .panel-card__head .h3{margin:0}
+.view--lab .panel-card__meta{margin:0;font-size:13px;color:var(--ink-muted)}
+.view--lab .segs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.view--lab .seg-item{padding:10px 12px;background:var(--bg-subtle)}
+.view--lab .seg-item__name{display:flex;justify-content:space-between;gap:8px;margin:0 0 4px;font-weight:700;font-size:13.5px}
+.view--lab .seg-item__n{font-variant-numeric:tabular-nums;color:var(--ink-muted);font-weight:600;white-space:nowrap}
+.view--lab .seg-item__desc{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.view--lab .panel-card__inputs{margin-top:10px;font-size:13px}
+.view--lab .panel-card__inputs ul{margin:6px 0 0;padding-left:18px;color:var(--ink-muted)}
 .view--lab .lab-meter{position:relative;height:8px;margin:8px 0 2px;background:linear-gradient(90deg,var(--fail-tint) 0 var(--d),var(--bg-subtle) var(--d) var(--p),var(--ok-tint) var(--p) 100%);box-shadow:inset 0 0 0 1px var(--line)}
 .view--lab .lab-meter i{position:absolute;top:-4px;width:3px;height:16px;margin-left:-1px;background:var(--ink)}
 .view--lab .lab-meter__ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-muted)}
@@ -93,12 +104,8 @@ const fmtRating = (x) => { const a = r2(x); return Number.isInteger(a) ? a.toFix
 /** One decimal for the big number. */
 const fmtBig = (x) => (x == null || !Number.isFinite(x) ? '–' : `${x > 0.049 ? '+' : x < -0.049 ? '−' : ''}${Math.abs(x).toFixed(1)}`);
 
-/** Confidence word: how far from an even split (0.50 = no idea). */
-export function confidenceLevel(c) {
-  if (c == null) return null;
-  const d = Math.abs(c - 0.5);
-  return d >= 0.4 ? 'high' : d >= 0.3 ? 'medium' : 'low';
-}
+/** Confidence word (ui.js, shared with every view that prints a lab score). */
+export { confidenceLevel };
 
 /**
  * Lab v3 numbers for one result, with honest fallbacks for results scored before v3:
@@ -225,6 +232,28 @@ function votingState(n, text) {
 const flagList = (r, v, keys = v.flags) =>
   keys.length ? `<ul class="lab-flags" aria-label="Warnings">${keys.map((f) => `<li data-flag="${esc(f)}">${ICONS.bang}<span>${esc(FLAG_COPY[f]?.(r, v) || f.replace(/_/g, ' '))}</span></li>`).join('')}</ul>` : '';
 
+/** "Who judged this run": the run's shopper panel (lab/personas/pool.json), its groups and what it was built from. */
+function panelCard(run, S) {
+  const p = S.personas?.[run.run_id];
+  const head = (meta) => `<div class="panel-card__head"><h3 class="h3">Who judged this run${xp('shopper-panel')}</h3>${meta ? `<p class="panel-card__meta">${meta}</p>` : ''}</div>`;
+  if (!p || (p.loading && !p.segments?.length)) return `<div class="card panel-card" data-key="lab-panel">${head('')}<div class="loader-row">${statusIcon('running', { size: 'sm' })}<span>Reading the shopper panel…</span></div></div>`;
+  const segs = p.segments || [];
+  const fallback = p.source !== 'run';
+  const made = fallback
+    ? 'the lab’s fixed pool (scored before panels were built per shop)'
+    : p.reused
+      ? `reused${p.reused_from?.generated_at ? ` from ${esc(dateTime(p.reused_from.generated_at))}` : ''}: same inputs, no new calls`
+      : `generated${p.model ? ` by ${esc(modelName(p.model))}` : ''}${p.cost_usd ? ` for ${esc(money(p.cost_usd))}` : ''}`;
+  const meta = `${p.count || p.personas?.length || 0} shoppers${p.shop_name || p.shop_id ? ` for <b>${esc(p.shop_name || p.shop_id)}</b>` : ''} in ${segs.length} ${segs.length === 1 ? 'group' : 'groups'} · ${made}`;
+  return `<div class="card panel-card" data-key="lab-panel" data-panel-source="${esc(p.source || '')}" data-xp-host>
+    ${head(meta)}
+    ${segs.length ? `<ul class="segs" aria-label="Shopper groups">${segs
+      .map((g) => `<li class="seg-item" data-segment="${esc(g.id)}"><p class="seg-item__name"><span>${esc(g.label)}</span>${g.personas ? `<span class="seg-item__n">${g.personas} ${g.personas === 1 ? 'shopper' : 'shoppers'}</span>` : ''}</p>${g.description && g.description !== g.label ? `<p class="seg-item__desc" title="${esc(g.description)}">${esc(g.description)}</p>` : ''}</li>`)
+      .join('')}</ul>` : '<p class="muted small">No shopper groups recorded.</p>'}
+    ${p.inputs?.length ? `<details class="panel-card__inputs"><summary>Built from ${p.inputs.length} ${p.inputs.length === 1 ? 'input' : 'inputs'}</summary><ul>${p.inputs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+  </div>`;
+}
+
 function aaCard(run, S) {
   const aa = run.lab.aa;
   const n = run.brief.options?.persona_count || 20;
@@ -251,12 +280,12 @@ function aaCard(run, S) {
       ${kicker}
       <h3 class="h3">${statusIcon(ok ? 'done' : 'warn', { size: 'sm' })} ${title}${xp('aa')}</h3>
       <p>We showed every shopper your current page twice. A fair panel sees no difference, so this tells you whether the lab leans one way. It is not a score for any variant.</p>
-      <p class="aa__result"><b>Result: ${esc(counts)}.</b> ${v.v3 ? `Confidence ${prob(c)}` : `Score ${prob(c)}`} (0.50 = even split). ${ok ? 'The lab shows no lean.' : 'The lab leans one way, so read the variant results with caution.'}</p>
+      <p class="aa__result"><b>Result: ${esc(counts)}.</b> ${v.v3 ? `Confidence ${prob(c)} (0.50 = even split).` : 'Confidence not computed (scored before the lab measured it).'} ${ok ? 'The lab shows no lean.' : 'The lab leans one way, so read the variant results with caution.'}</p>
       ${flagList(aa, v, flags)}
     </div>
     <div class="aa__grid">
       <p class="lab-kicker">Same page vs same page · ${total} shoppers</p>
-      ${grid(sortTiles(tiles(aa, votes, S.personas)), { interactive: false, names: AA_PICK, labels: false })}${legend(aa, AA_PICK)}
+      ${grid(sortTiles(tiles(aa, votes, S.personas?.[run.run_id])), { interactive: false, names: AA_PICK, labels: false })}${legend(aa, AA_PICK)}
     </div>
   </div>`;
 }
@@ -268,7 +297,7 @@ function verdictBlock(r, v, { shown, earlier }) {
   const lvl = confidenceLevel(v.decisionInput);
   const conf = v.v3
     ? `<p class="lab-conf">Confidence: <b>${lvl}</b> (${prob(v.decisionInput)})${xp('labconfidence')}${v.browsed ? ` <span class="muted small">votes ${prob(v.confidence)}, with browsing ${prob(v.decisionInput)}</span>` : ''}</p>${meter(v.decisionInput, t)}`
-    : `<p class="lab-conf">Confidence: <b>not computed</b>${xp('labconfidence')}</p><p class="muted small">Scored before the lab measured it. The old score (${prob(r.probability)}) counted every answer as an independent shopper, so it is not a real chance and is not shown as one.</p>`;
+    : `<p class="lab-conf">Confidence: <b>not computed</b>${xp('labconfidence')}</p><p class="muted small">Scored before the lab measured it. The old score counted every answer as an independent shopper, so it is not a real chance and is not shown.</p>`;
   const budget = shown === 'ask' && r.decision === 'revise' ? ['The revise budget for this variant is used up, so you decide.'] : [];
   if (earlier) budget.push(`When this run was scored, the agent decided “${decisionLabel(earlier)}” with the old rules. Re-scored from the same votes with the current rules, the lab says “${decisionLabel(shown)}”.`);
   const why = [...budget, ...(v.reasons.length ? v.reasons : [`${dc?.words || ''} (Scored before lab v3: this decision used the old score alone.)`])];
@@ -307,7 +336,7 @@ export function renderLab(run, S) {
     `${n} synthetic shoppers, each with their own budget, needs and habits, compare a screenshot of your current shop with each variant and say where they would rather buy.`,
   );
   const variantsHead = (count) => `<div class="lab-variants__head"><p class="lab-kicker">Variant results</p><h3 class="h3">${count} ${count === 1 ? 'variant' : 'variants'} tested against your current shop</h3><p class="muted small">Pick a variant tab to see its own shoppers, score and decision.</p></div>`;
-  if (!ph.length) return `<section class="view view--lab">${style}${head}${aaCard(run, S)}<div class="lab-variants">${variantsHead(0)}<div class="card empty-card"><p class="muted">Variants show up here once they are built.</p></div></div></section>`;
+  if (!ph.length) return `<section class="view view--lab">${style}${head}${panelCard(run, S)}${aaCard(run, S)}<div class="lab-variants">${variantsHead(0)}<div class="card empty-card"><p class="muted">Variants show up here once they are built.</p></div></div></section>`;
 
   const sel = ui.labVariant && run.phases[ui.labVariant] ? ui.labVariant : (ph.find((p) => p.phase === 'voting') || ph.find((p) => run.lab.results[p.variant_id]) || ph[0]).variant_id;
   const p = run.phases[sel];
@@ -318,8 +347,9 @@ export function renderLab(run, S) {
   const r = roundsAll.find((x) => x.revision === roundSel) || roundsAll.at(-1);
   const path = r ? votesPath(r, sel, r.revision) : null;
   const votes = path ? S.votes[path]?.rows : null;
-  const list = r ? sortTiles(tiles(r, votes, S.personas)) : [];
-  const segs = Object.fromEntries((S.personas?.segments || []).map((s) => [s.id, s.label]));
+  const panel = S.personas?.[run.run_id];
+  const list = r ? sortTiles(tiles(r, votes, panel)) : [];
+  const segs = Object.fromEntries((panel?.segments || []).map((s) => [s.id, s.label]));
   for (const t of list) if (t.persona) t.persona = { ...t.persona, segmentLabel: segs[t.persona.segment] };
   const selTile = list.find((t) => t.id === ui.labPersona) || list.find((t) => t.persona && t.pick === 'variant') || list.find((t) => t.persona);
   const page = r?.page || p.page;
@@ -335,7 +365,7 @@ export function renderLab(run, S) {
       return `<button type="button" role="tab" class="tab${x.variant_id === sel ? ' is-active' : ''}" aria-selected="${x.variant_id === sel}" data-key="${esc(x.variant_id)}" data-action="lab-variant" data-variant="${esc(x.variant_id)}">
         <span class="tab__kicker">Variant ${i + 1} · ${esc(pageWord(lr?.page || x.page))} page</span>
         <span class="tab__title">${esc(x.title)}</span>
-        <span class="tab__meta">${x.phase === 'voting' ? `${statusIcon('running', { size: 'xs' })}<span>Voting</span>` : lr ? `<span class="tab__eff">${fmtBig(eff)}/10</span>${chip(DECISION_COPY[d]?.label || d, DECISION_COPY[d]?.tone)}${lr.flags?.length ? `<span class="muted tab__warn" title="${esc(lr.flags.map((f) => f.replace(/_/g, ' ')).join(', '))}">⚠ ${lr.flags.length}</span>` : ''}` : `<span class="muted">${x.phase === 'failed' ? 'Build failed' : 'Not scored yet'}</span>`}</span>
+        <span class="tab__meta">${x.phase === 'voting' ? `${statusIcon('running', { size: 'xs' })}<span>Voting</span>` : lr ? `<span class="tab__eff">${fmtBig(eff)}/10</span>${chip(DECISION_COPY[d]?.label || d, DECISION_COPY[d]?.tone)}${lr.flags?.length ? chip(`${lr.flags.length} ${lr.flags.length === 1 ? 'warning' : 'warnings'}`, 'warn', ` title="${esc(lr.flags.map((f) => f.replace(/_/g, ' ')).join(', '))}"`) : ''}` : `<span class="muted">${x.phase === 'failed' ? 'Build failed' : 'Not scored yet'}</span>`}</span>
       </button>`;
     })
     .join('')}</div>`;
@@ -381,6 +411,7 @@ export function renderLab(run, S) {
   return `<section class="view view--lab">
     ${style}
     ${head}
+    ${panelCard(run, S)}
     ${aaCard(run, S)}
     <div class="lab-variants">
       ${variantsHead(ph.length)}

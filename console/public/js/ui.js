@@ -123,6 +123,48 @@ export const DECISION_COPY = {
   ask: { label: 'Your call', words: 'Still unclear after a revision, so you decide whether it goes live.', tone: 'wait' },
 };
 
+// ---------- honest lab numbers (lab v3: effect in points, confidence grouped by model family) ----------
+/** Confidence word: how far from an even split (0.50 = no idea). high ≥0.90 or ≤0.10, medium ≥0.80 or ≤0.20, else low. */
+export function confidenceLevel(c) {
+  if (c == null || !Number.isFinite(c)) return null;
+  const d = Math.abs(c - 0.5);
+  return d >= 0.4 - 1e-9 ? 'high' : d >= 0.3 - 1e-9 ? 'medium' : 'low';
+}
+/** "+0.8" / "−1.2" / "0.0": one decimal, real minus sign. */
+export const signedPoints = (x) => (x == null || !Number.isFinite(x) ? '–' : `${x > 0.049 ? '+' : x < -0.049 ? '−' : ''}${Math.abs(x).toFixed(1)}`);
+/**
+ * The lab's honest score for one result (a lab file, a log entry's input or a history event's data):
+ * "+0.8/10 · confidence high (0.92)". Results scored before lab v3 have no confidence: "confidence not computed".
+ * The old `probability` is never shown as a chance. Effect falls back to mean_diff × 10 (same number, older field).
+ */
+export function labScore(r) {
+  if (!r || typeof r !== 'object') return { effect: null, confidence: null, level: null, computed: false, flags: [], text: '–' };
+  const effect = Number.isFinite(r.effect_points) ? r.effect_points : Number.isFinite(r.mean_diff) ? Math.round(r.mean_diff * 1000) / 100 : null;
+  // Lab v3 always writes both. A confidence without an effect is an old result relabelled (the runner logs
+  // `confidence: result.confidence ?? result.probability`), so it is not computed.
+  const computed = Number.isFinite(r.confidence) && Number.isFinite(r.effect_points);
+  const confidence = computed ? r.confidence : null;
+  const level = confidenceLevel(confidence);
+  const eff = effect == null ? '' : `${signedPoints(effect)}/10 · `;
+  return { effect, confidence, level, computed, flags: Array.isArray(r.flags) ? r.flags : [], text: `${eff}confidence ${computed ? `${level} (${confidence.toFixed(2)})` : 'not computed'}` };
+}
+/** Short labels for the lab's warning flags (agent/lab verdict.js), shown as amber chips. */
+export const FLAG_LABEL = {
+  stale_panel: ['Built for another shop', 'These shoppers were generated for another shop: rescore with this shop’s own panel'],
+  low_relevance: ['Neither page relevant', 'Shoppers rated both pages 2.5/10 or less: check the shopper panel'],
+  few_valid_votes: ['Few usable votes', 'Too few valid answers: read the result loosely'],
+  families_disagree: ['Model families disagree', 'The AI model families disagree on the direction'],
+  majority_no_difference: ['Most saw no difference', 'Most shoppers saw no real difference between the pages'],
+  small_effect: ['Small difference', 'The rating gain is under the +0.5 needed to promote'],
+};
+export const flagChips = (flags) =>
+  (flags || []).map((f) => chip(FLAG_LABEL[f]?.[0] || String(f).replace(/_/g, ' '), 'warn', ` title="${esc(FLAG_LABEL[f]?.[1] || '')}" data-flag="${esc(f)}"`)).join('');
+/** One inline line: "+0.8/10 · confidence high (0.92)" plus amber flag chips. */
+export const labScoreHtml = (r) => {
+  const s = labScore(r);
+  return `<span class="labscore${s.computed ? '' : ' labscore--old'}" data-labscore>${esc(s.text)}</span>${flagChips(s.flags)}`;
+};
+
 /** "anthropic/claude-haiku-5.5" -> "Claude Haiku 5.5" */
 export function modelName(id) {
   if (!id) return 'unknown model';

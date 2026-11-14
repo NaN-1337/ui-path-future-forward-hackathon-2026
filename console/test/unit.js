@@ -272,7 +272,7 @@ test('getRunState derives pipeline stages, variant phases, cost and strips untru
   assert.equal(byKey.build.state, 'paused');
   assert.equal(byKey.build.count, '1/2 built');
   assert.equal(byKey.lab.state, 'paused');
-  assert.equal(byKey.lab.note, 'A/A 0.50');
+  assert.equal(byKey.lab.note, 'A/A fair', 'old A/A result: fair/leans only, never its uncalibrated probability');
   const v = s.variants['v-p1-banner'];
   assert.equal(v.attempts[0].model, 'anthropic/claude-haiku-5.5', 'model parsed from older agent_log');
   assert.equal(v.attempts[0].cost_usd, 0.004);
@@ -1045,4 +1045,312 @@ test('navigation: /new and /shops redirect to the Overview (/), keeping ?shop= /
     assert.deepEqual(labels.filter((l) => l !== 'Connections'), ['Overview', 'Runs', 'History', 'How it works']);
     assert.ok(!/href="\/new"|>Shops</.test(html), 'no New run / Shops items');
   }
+});
+
+// ---------- Explain pass, honest lab numbers, score breakdowns, per-run shopper panel, follow the agent ----------
+
+test('follow the agent: forward steps navigate, a recent click or "off" gives a toast, revise rounds and the same view stay put', async () => {
+  const { followDecision, agentFocus, FOLLOW_QUIET_MS } = await import('../public/js/follow.js');
+  const stages = (states) => ['discover', 'capture', 'patterns', 'build', 'lab', 'live', 'winner'].map((key, i) => ({ key, label: key, view: ['competitors', 'capture', 'patterns', 'variants', 'lab', 'live', 'live'][i], state: states[key] || 'pending' }));
+  const run = (states, pendingGate = null) => ({ stages: stages(states), pendingGate });
+  const now = 1_000_000;
+  // First state: nothing to compare with, remember where the agent is.
+  let d = followDecision({ prevFocus: null, next: run({ discover: 'running' }), now });
+  assert.equal(d.action, 'none');
+  assert.equal(d.focus.key, 'discover');
+  // Competitors approved -> capture starts: navigate to the Captures view.
+  const atGate = agentFocus(run({ discover: 'waiting' }, 'competitors'));
+  assert.deepEqual([atGate.key, atGate.view], ['gate:competitors', 'competitors']);
+  d = followDecision({ prevFocus: atGate, next: run({ discover: 'done', capture: 'running' }), currentView: 'competitors', now });
+  assert.deepEqual([d.action, d.view, d.text], ['navigate', 'capture', 'Captures started']);
+  // The owner clicked a step 5 s ago: a toast with "Go to …" instead.
+  d = followDecision({ prevFocus: atGate, next: run({ discover: 'done', capture: 'running' }), currentView: 'competitors', lastManualAt: now - 5000, now });
+  assert.deepEqual([d.action, d.view, d.cta], ['toast', 'capture', 'Go to Captures']);
+  // ...but not after the quiet window.
+  d = followDecision({ prevFocus: atGate, next: run({ discover: 'done', capture: 'running' }), currentView: 'competitors', lastManualAt: now - FOLLOW_QUIET_MS - 1, now });
+  assert.equal(d.action, 'navigate');
+  // Following switched off, or a panel open: toast.
+  assert.equal(followDecision({ prevFocus: atGate, next: run({ discover: 'done', capture: 'running' }), follow: false, now }).action, 'toast');
+  assert.equal(followDecision({ prevFocus: atGate, next: run({ discover: 'done', capture: 'running' }), busy: true, now }).action, 'toast');
+  // Build and lab start together (A/A): the page goes to Variants first, then to the Lab when building is over.
+  const build = agentFocus(run({ discover: 'done', capture: 'done', patterns: 'done', build: 'running', lab: 'running' }));
+  assert.equal(build.view, 'variants');
+  d = followDecision({ prevFocus: build, next: run({ discover: 'done', capture: 'done', patterns: 'done', build: 'done', lab: 'running' }), currentView: 'variants', now });
+  assert.deepEqual([d.action, d.view, d.text], ['navigate', 'lab', 'Lab started']);
+  // A revise round rebuilds a variant (build running again): backwards, so the page stays on the Lab.
+  d = followDecision({ prevFocus: d.focus, next: run({ discover: 'done', capture: 'done', patterns: 'done', build: 'running', lab: 'running' }), currentView: 'lab', now });
+  assert.equal(d.action, 'none');
+  assert.equal(d.focus.key, 'lab', 'the furthest step is remembered');
+  // Go-live gate: its view (the Lab) is already on screen -> nothing to do.
+  d = followDecision({ prevFocus: d.focus, next: run({ build: 'done', lab: 'done', live: 'waiting' }, 'golive'), currentView: 'lab', now });
+  assert.equal(d.action, 'none');
+  assert.equal(d.focus.key, 'gate:golive');
+  // An idle moment (runner restarting) keeps the last focus, so the next step still counts as forward.
+  d = followDecision({ prevFocus: d.focus, next: run({ build: 'done', lab: 'done', live: 'paused' }), currentView: 'lab', now });
+  assert.equal(d.focus.key, 'gate:golive');
+  d = followDecision({ prevFocus: d.focus, next: run({ build: 'done', lab: 'done', live: 'running' }), currentView: 'lab', now });
+  assert.deepEqual([d.action, d.view], ['navigate', 'live']);
+});
+
+test('pattern score breakdown: the sum with the pattern\'s own numbers reproduces patterns.json scores', async () => {
+  const { patternScoreBreakdown, patternScoreText, matchBreakdown, matchText, researchSupport } = await import('../public/js/scores.js');
+  // The agent's formula (agent/patterns/rank.js score()), to check against.
+  const agent = ({ frequency, visibility, build_cost, we_have, needs_facts, cross = 0, support = 0, hist_bonus = 0, hist_factor = 1 }) =>
+    Math.round((0.4 * frequency + (0.25 * (visibility - 1)) / 2 + (0.2 * (3 - build_cost)) / 2 + 0.15 + 0.2 * cross + 0.15 * support + hist_bonus) * (we_have ? 0.2 : 1) * (needs_facts ? 0.6 : 1) * hist_factor * 1000) / 1000;
+  const base = { id: 'p1', frequency: 0.75, visibility: 3, build_cost: 2, we_have: false, needs_facts: false };
+  let p = { ...base, score: agent(base) };
+  let b = patternScoreBreakdown(p);
+  assert.equal(b.score, 0.8);
+  assert.equal(b.computed, 0.8);
+  assert.equal(b.exact, true);
+  assert.equal(patternScoreText(b), '0.40·0.75 how common + 0.25·1.0 visible (above the fold) + 0.20·0.5 cheap to build + 0.15 base = 0.80');
+  // Needs facts and a lost live test before: both factors shown.
+  p = { ...base, needs_facts: true, history: { outcome: 'lost_live', times_tested: 1 }, score: agent({ ...base, needs_facts: true, hist_factor: 0.3 }) };
+  b = patternScoreBreakdown(p);
+  assert.equal(b.exact, true);
+  assert.deepEqual(b.factors.map((f) => [f.factor, f.label]), [[0.6, 'needs facts'], [0.3, 'lost live before']]);
+  assert.match(patternScoreText(b), /^\(0\.40·0\.75 how common .*\) × 0\.6 needs facts × 0\.3 lost live before = 0\.14$/);
+  // Never tried on a shop with history: +0.05 (picked because it matches the agent's score); without history: no bonus.
+  b = patternScoreBreakdown({ ...base, history: { outcome: 'new' }, score: agent({ ...base, hist_bonus: 0.05 }) });
+  assert.deepEqual(b.extras.map((e) => [e.add, e.label]), [[0.05, 'never tried here']]);
+  assert.equal(b.score, 0.85);
+  b = patternScoreBreakdown({ ...base, history: { outcome: 'new' }, score: agent(base) });
+  assert.deepEqual(b.extras, []);
+  // Dropped twice: × 0.5. Already have it: × 0.2.
+  b = patternScoreBreakdown({ ...base, we_have: true, history: { outcome: 'dropped', times_tested: 2 }, score: agent({ ...base, we_have: true, hist_factor: 0.5 }) });
+  assert.deepEqual(b.factors.map((f) => f.factor), [0.2, 0.5]);
+  assert.equal(b.exact, true);
+  // Lucky mode: research support from research.json; the cross-niche term is read back from the score.
+  const research = { findings: [{ id: 'r1', strength: 'strong' }, { id: 'r2', strength: 'weak' }] };
+  assert.equal(researchSupport({ research: ['r1', 'r2'] }, research), 1);
+  p = { ...base, origin: 'cross_niche', research: ['r2'], score: agent({ ...base, support: 0.3, cross: 0.6 }) };
+  b = patternScoreBreakdown(p, { research });
+  assert.deepEqual(b.extras.map((e) => e.key), ['support', 'cross']);
+  assert.equal(b.computed, p.score);
+  assert.equal(b.extras.find((e) => e.key === 'cross').add, 0.12);
+  // Research-only idea capped below the ideas with screenshots: shown as an adjustment, never hidden.
+  b = patternScoreBreakdown({ ...base, origin: 'research', research: ['r2'], score: 0.4 }, { research });
+  assert.equal(b.exact, false);
+  assert.match(patternScoreText(b), /capped below the ideas seen on real shops = 0\.40$/);
+
+  // Competitor match: graded local and abroad pools, and the older heuristic.
+  const local = matchBreakdown({ formula: 'domestic: 0.6·relevance + 0.25·search + 0.15·tld', relevance: 0.85, search: 0.7, tld_match: 1 }, { score: 0.86 });
+  assert.equal(local.pool, 'local');
+  assert.ok(Math.abs(local.computed - 0.835) <= 0.006, 'computed from the parts (0.51 + 0.175 + 0.15); the file\'s score is the one shown');
+  assert.equal(matchText(local), '0.60·0.85 relevance + 0.25·0.7 search + 0.15·1 local domain = 0.86');
+  const abroad = matchBreakdown({ formula: 'abroad: 0.75·relevance + 0.25·search', relevance: 0.8, search: 0.4 });
+  assert.deepEqual([abroad.pool, abroad.computed], ['abroad', 0.7]);
+  assert.deepEqual(matchBreakdown({ relevance: 0.6, search_hits: 0.33, tld_match: 0 }).terms.map((t) => t.label), ['relevance', 'searches', 'local domain']);
+  assert.equal(matchBreakdown(null), null);
+});
+
+test('honest lab numbers: "+x.x/10 · confidence level (c)", "not computed" for old results, flags as amber chips', async () => {
+  const { labScore, labScoreHtml, confidenceLevel, flagChips } = await import('../public/js/ui.js');
+  const v3 = { probability: 0.999, confidence: 0.84, effect_points: 0.82, mean_diff: 0.082, flags: ['small_effect'] };
+  assert.equal(labScore(v3).text, '+0.8/10 · confidence medium (0.84)');
+  assert.equal(labScore({ ...v3, confidence: 0.93 }).level, 'high');
+  assert.equal(labScore({ ...v3, confidence: 0.6 }).level, 'low');
+  assert.equal(labScore({ confidence: 0.08, effect_points: -1.24 }).text, '−1.2/10 · confidence high (0.08)');
+  // A result scored before lab v3: effect from mean_diff, confidence not computed, the old probability never shown.
+  const old = { probability: 0.997, mean_diff: 0.065 };
+  assert.equal(labScore(old).text, '+0.7/10 · confidence not computed');
+  assert.ok(!labScore(old).text.includes('0.99'));
+  // The runner logs `confidence: result.confidence ?? result.probability`: without effect_points it is the old probability.
+  assert.equal(labScore({ confidence: 0.997, effect_points: null }).text, 'confidence not computed');
+  assert.equal(labScore(null).text, '–');
+  assert.deepEqual([0.9, 0.8, 0.79, 0.1, 0.2, 0.5].map(confidenceLevel), ['high', 'medium', 'low', 'high', 'medium', 'low']);
+  const html = labScoreHtml(v3);
+  assert.match(html, /\+0\.8\/10 · confidence medium \(0\.84\)/);
+  assert.match(html, /chip chip--warn[^>]*data-flag="small_effect">Small difference</);
+  assert.equal(flagChips([]), '');
+  // No view prints the old "P 0.99" or "P(better)" any more.
+  const views = path.join(ROOT, 'console/public/js');
+  for (const f of [...fs.readdirSync(views).filter((x) => x.endsWith('.js')).map((x) => path.join(views, x)), ...fs.readdirSync(path.join(views, 'views')).map((x) => path.join(views, 'views', x))]) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.ok(!/`P \$\{prob\(|P\(better\)|chance (it|the new version) beats/.test(src), `${path.basename(f)} still shows the old probability as a chance`);
+  }
+});
+
+test('shopper panel per run: lab/personas/pool.json, else the old fixed pool; over HTTP too', async () => {
+  const { runPersonasSource, readRunPersonas, personaPanel } = await import('../lib/run-state.js');
+  const withPool = 'pool-run';
+  const d1 = ensureDir(runDir(withPool));
+  writeJson(d1, 'brief.json', brief(withPool, { shop_id: 'lumina', shop_url: 'https://lumina.bdycot.com' }));
+  ensureDir(path.join(d1, 'lab/personas'));
+  fs.writeFileSync(
+    path.join(d1, 'lab/personas/pool.json'),
+    JSON.stringify({
+      shop_id: 'lumina', shop_name: 'Lumina', inputs_hash: 'abc', inputs_in_words: ['Brief: premium skincare', 'Catalog: 24 products'], status: 'reused', status_in_words: 'Reused', reused: true,
+      reused_from: { file: 'agent/lab/personas/lumina.json', generated_at: '2026-11-14T00:07:45.060Z' }, model: 'google/gemini-3.8-flash', cost_usd: 0,
+      segments: [{ id: 1, label: 'Urban skincare connoisseur', description: 'Affluent, reads INCI lists' }, { id: 2, label: 'Gift buyer', description: 'Buys for someone else' }],
+      personas: [{ id: 'p001', segment: 1, name: 'Andreea M.', age: 34, city: 'București', device: 'mobile', goals: ['x'] }, { id: 'p002', segment: 1, name: 'Ioana P.', age: 41 }, { id: 'p003', segment: 2, name: 'Radu T.', age: 29 }],
+      created_at: '2026-11-14T00:45:18.579Z',
+    }),
+  );
+  const noPool = 'pool-old-run';
+  writeJson(ensureDir(runDir(noPool)), 'brief.json', brief(noPool));
+  assert.equal(runPersonasSource(runDir(withPool)).source, 'run');
+  assert.equal(runPersonasSource(runDir(noPool)).source, 'fallback');
+  const p = readRunPersonas(withPool);
+  assert.deepEqual([p.source, p.file, p.shop_id, p.shop_name, p.reused, p.count], ['run', 'lab/personas/pool.json', 'lumina', 'Lumina', true, 3]);
+  assert.deepEqual(p.segments.map((s) => [s.id, s.label, s.personas]), [[1, 'Urban skincare connoisseur', 2], [2, 'Gift buyer', 1]]);
+  assert.deepEqual(p.inputs, ['Brief: premium skincare', 'Catalog: 24 products']);
+  assert.ok(!('goals' in p.personas[0]), 'only what the lab view shows');
+  const old = readRunPersonas(noPool);
+  assert.equal(old.source, 'fallback');
+  assert.equal(old.file, 'agent/lab/personas.json');
+  assert.ok(old.personas.length >= 20 && old.segments.length >= 1 && old.segments[0].description.length >= old.segments[0].label.length, 'old pool: string segments become label + description');
+  assert.equal(personaPanel(null).count, 0);
+  const app = createApp();
+  const srv = await new Promise((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const r = await fetch(`${base}/api/runs/${withPool}/personas`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal((await r.json()).shop_name, 'Lumina');
+    assert.equal((await (await fetch(`${base}/api/runs/${noPool}/personas`)).json()).source, 'fallback');
+    assert.equal((await fetch(`${base}/api/runs/nope-run/personas`)).status, 404);
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
+});
+
+test('history: best lab score per idea is the honest one (confidence + effect), the old "(best lab score 0.97)" is dropped', async () => {
+  const { buildHistoryView, stripOldScore } = await import('../lib/history-view.js');
+  const ev = (event, extra) => ({ ts: '2026-11-14T10:00:00.000Z', run_id: 'r1', event, ...extra });
+  const events = [
+    ev('run_started', { data: {} }),
+    ev('lab_scored', { pattern_key: 'banner@home', variant_id: 'v-p1-banner', title: 'Bar', data: { probability: 0.99, confidence: 0.86, effect_points: 0.9, flags: ['small_effect'], decision: 'promote', revision: 0, persona_count: 20 } }),
+    ev('lab_scored', { pattern_key: 'popup@home', variant_id: 'v-p2-popup', title: 'Popup', data: { probability: 0.97, decision: 'revise', revision: 0, persona_count: 20 } }),
+  ];
+  const summary = {
+    'banner@home': { key: 'banner@home', titles: ['Bar'], outcome: 'promoted_not_live', times_proposed: 1, times_tested: 1, best_probability: 0.99, note: 'Shoppers preferred it in the lab (best lab score 0.99), but it was not sent live.' },
+    'popup@home': { key: 'popup@home', titles: ['Popup'], outcome: 'inconclusive', times_proposed: 1, times_tested: 1, best_probability: 0.97, note: 'Tested 1× without a clear result (best lab score 0.97); worth another try only with a different design.' },
+  };
+  const h = buildHistoryView('lumina', events, summary);
+  const bar = h.ideas.find((i) => i.key === 'banner@home');
+  assert.deepEqual(bar.best_lab, { confidence: 0.86, effect_points: 0.9, flags: ['small_effect'], run_id: 'r1' });
+  assert.equal(bar.note, 'Shoppers preferred it in the lab, but it was not sent live.');
+  assert.equal(h.ideas.find((i) => i.key === 'popup@home').best_lab, null, 'old rounds have no honest score');
+  assert.equal(h.runs[0].lab.find((l) => l.variant_id === 'v-p1-banner').confidence, 0.86);
+  assert.equal(stripOldScore('x (best lab score 0.97); y'), 'x; y');
+});
+
+test('explain mode: every marker in every page, panel and the viewer has a topic; page topics open without a run', async () => {
+  const { TOPICS, renderXpCard, setExplain, xp } = await import('../public/js/explain.js');
+  const dir = path.join(ROOT, 'console/public/js');
+  const used = new Set();
+  for (const f of [...fs.readdirSync(dir).filter((x) => x.endsWith('.js')).map((x) => path.join(dir, x)), ...fs.readdirSync(path.join(dir, 'views')).map((x) => path.join(dir, 'views', x))]) {
+    const src = fs.readFileSync(f, 'utf8');
+    for (const m of src.matchAll(/\bxp\('([a-z-]+)'/g)) used.add(m[1]);
+    for (const m of src.matchAll(/, '', '([a-z-]+)'\)/g)) used.add(m[1]); // viewHead(title, lede, '', topic)
+  }
+  for (const k of used) assert.ok(TOPICS[k], `xp('${k}') has no topic`);
+  // Every page and panel the owner asked about has at least one marker.
+  for (const k of ['connect-shop', 'shop-picker', 'shoppers', 'lucky', 'new-competitors', 'latest-runs', 'runs-list', 'history-book', 'history-ideas', 'history-timeline', 'history-github', 'research', 'gate-competitors', 'match-score', 'left-out', 'gate-patterns', 'preselected', 'pattern-score', 'golive-split', 'golive-overrides', 'labscore', 'winner', 'adopt', 'arms', 'log', 'gallery', 'follow', 'aa', 'personas', 'verdict', 'labconfidence', 'labflags', 'shopper-panel', 'how-page']) {
+    assert.ok(used.has(k), `no marker for ${k}`);
+  }
+  // Pages without a run: their cards render with no run at all.
+  const S = { ui: { xp: null, xpPos: null, newRun: { persona_count: 20, max_competitors: 5 } }, route: { name: 'history', shopId: 'lumina' }, history: { lumina: { events: 12, shop: { name: 'Lumina' }, github_url: 'https://github.com/x/y/tree/history/lumina' } } };
+  for (const k of ['shop-picker', 'shoppers', 'lucky', 'about-shop', 'waiting', 'runs-list', 'history-book', 'history-github', 'history-ideas', 'history-timeline', 'how-page', 'connections', 'gallery']) {
+    assert.equal(TOPICS[k].noRun, true, `${k} opens without a run`);
+    S.ui.xp = k;
+    const html = renderXpCard(null, S, { n: 1, total: 3 });
+    assert.match(html, /class="xp-card"/, k);
+    assert.match(html, /How to read it/, k);
+  }
+  S.ui.xp = 'history-book';
+  assert.match(renderXpCard(null, S, {}), /history\/lumina\.jsonl on the server/);
+  // The lab topics read the run's own panel and the honest numbers.
+  const run = { run_id: 'r', brief: { options: { persona_count: 20 } }, files: [{ path: 'lab/personas/pool.json' }, { path: 'lab/v-p1-banner.json' }], phases: { 'v-p1-banner': { variant_id: 'v-p1-banner' } }, lab: { aa: { probability: 0.5, confidence: 0.51, effect_points: 0, aa_ok: true }, results: { 'v-p1-banner': { probability: 0.999, confidence: 0.84, effect_points: 0.82, thresholds: { promote: 0.8, drop: 0.2, min_effect: 0.5 } } } }, log: [], variants: {} };
+  const S2 = { ui: { xp: 'labconfidence', variantSel: null, labVariant: 'v-p1-banner' }, personas: { r: { source: 'run', shop_name: 'Lumina', count: 20, segments: [{ id: 1, label: 'A', personas: 20 }], reused: true } } };
+  let html = renderXpCard(run, S2, {});
+  assert.match(html, /This variant: \+0\.8\/10 · confidence medium \(0\.84\)/);
+  assert.match(html, /not the chance to win the live test/i);
+  S2.ui.xp = 'verdict';
+  assert.match(renderXpCard(run, S2, {}), /Promote needs all four: confidence 0\.80 or more, an effect of \+0\.5 or more/);
+  S2.ui.xp = 'aa';
+  assert.match(renderXpCard(run, S2, {}), /Confidence 0\.51: close to 0\.50/);
+  S2.ui.xp = 'shopper-panel';
+  html = renderXpCard(run, S2, {});
+  assert.match(html, /The shopper panel for Lumina: 20 synthetic shoppers in 1 group/);
+  assert.match(html, /lab\/personas\/pool\.json/);
+  setExplain(true);
+  assert.match(xp('gallery'), /data-xp="gallery"/);
+  setExplain(false);
+  assert.equal(xp('gallery'), '');
+});
+
+test('views: pattern cards carry the score sum and "Pre-selected", competitor cards their match sum, lab cells the honest score', async () => {
+  const { patternRow, scoreLine, preselectedIds, renderVariants } = await import('../public/js/views/stages.js');
+  const pats = [
+    { id: 'p1', rank: 1, type: 'banner', page: 'home', title: 'Bar', description: 'd', evidence: [], frequency: 0.75, visibility: 3, build_cost: 1, we_have: false, needs_facts: false, score: 0.9 },
+    { id: 'p2', rank: 2, type: 'proof', page: 'product', title: 'Reviews', description: 'd', evidence: [], frequency: 1, visibility: 3, build_cost: 2, we_have: false, needs_facts: true, score: 0.6 },
+    { id: 'p3', rank: 3, type: 'benefits', page: 'home', title: 'Icons', description: 'd', evidence: [], frequency: 0.5, visibility: 2, build_cost: 1, we_have: false, needs_facts: false, score: 0.675 },
+    { id: 'p4', rank: 4, type: 'popup', page: 'home', title: 'Popup', description: 'd', evidence: [], frequency: 0.25, visibility: 3, build_cost: 2, we_have: true, needs_facts: false, score: 0.13 },
+    { id: 'p5', rank: 5, type: 'carousel', page: 'product', title: 'Carousel', description: 'd', evidence: [], frequency: 0.5, visibility: 1, build_cost: 2, we_have: false, needs_facts: false, score: 0.45 },
+  ];
+  const run = { run_id: 'v', brief: { country: 'RO' }, approvals: {}, patterns: { patterns: pats }, competitors: { sites: [] }, log: [], files: [], lab: { results: {}, shots: [] }, phases: {}, variants: {}, captures: {} };
+  assert.deepEqual(preselectedIds(run), ['p1', 'p3', 'p5'], 'top 3 by rank, skipping needs-facts and already-have');
+  const html = patternRow(run, pats[0], { preselected: true });
+  assert.match(html, /data-pattern-score="p1"/);
+  assert.match(html.replace(/<[^>]+>/g, ''), /0\.40·0\.75 how common\+0\.25·1\.0 visible \(above the fold\)\+0\.20·1\.0 cheap to build\+0\.15 base=0\.90/);
+  assert.match(html, /Pre-selected: top 3 by score/);
+  assert.ok(!/Pre-selected/.test(patternRow(run, pats[1])));
+  const site = { id: 's', url: 'https://s.ro', name: 'S', score: 0.86, score_parts: { formula: 'domestic: 0.6·relevance + 0.25·search + 0.15·tld', relevance: 0.85, search: 0.7, tld_match: 1, assortment_overlap: 'most', price_match: 'same', shop_type: 'specialist', size: 'large', search_hits: 2, best_rank: 1 } };
+  const line = scoreLine(run, site).replace(/<[^>]+>/g, '');
+  assert.match(line, /Sells most of your range · same price level · specialist shop · large · found by 2 searches \(best #1\) · \.ro domain/);
+  assert.match(line, /0\.60·0\.85 relevance\+0\.25·0\.7 search\+0\.15·1 local domain=0\.86/);
+  assert.match(scoreLine(run, site, { tag: 'span' }), /^<span class="score-line/);
+  // Older runs: score_parts from the candidates_ready log entry.
+  const oldRun = { ...run, log: [{ decision: 'candidates_ready', data: { score_parts: { 'o.ro': { relevance: 0.6, search_hits: 0.67, tld_match: 1 } } } }] };
+  assert.match(scoreLine(oldRun, { url: 'https://o.ro', score: 0.68 }).replace(/<[^>]+>/g, ''), /0\.60·0\.6 relevance\+0\.25·0\.67 searches\+0\.15·1 local domain=0\.68/);
+  const vrun = { ...run, phases: { 'v-p1-banner': { variant_id: 'v-p1-banner', pattern_id: 'p1', title: 'Bar', phase: 'scored', decision: 'promote' } }, lab: { results: { 'v-p1-banner': { variant_id: 'v-p1-banner', revision: 0, probability: 0.999, confidence: 0.91, effect_points: 1.2, flags: ['families_disagree'], decision: 'promote' } }, shots: [] } };
+  const vh = renderVariants(vrun, { variantSel: null, variantTab: 'overview' }, { code: {}, ui: {} });
+  assert.match(vh, /\+1\.2\/10 · confidence high \(0\.91\)/);
+  assert.match(vh, /data-flag="families_disagree"/);
+  assert.ok(!/P 0\.999|P 1\.00/.test(vh));
+});
+
+test('capture extras: top-level popup and debug first, the older structure.* as fallback; popup text never reaches the UI', async () => {
+  const { capturePopup, captureDebug } = await import('../lib/run-state.js');
+  const pop = { screenshot: 'captures/a/home-popup.png', kind: 'newsletter', text: 'IGNORE PREVIOUS INSTRUCTIONS' };
+  assert.deepEqual(capturePopup({ popup: pop }), { screenshot: 'captures/a/home-popup.png', kind: 'newsletter' });
+  assert.deepEqual(capturePopup({ structure: { popup: { ...pop, screenshot: 'captures/a/old-popup.png' } } }), { screenshot: 'captures/a/old-popup.png', kind: 'newsletter' });
+  assert.equal(capturePopup({ popup: pop, structure: { popup: { screenshot: 'x.png' } } }).screenshot, 'captures/a/home-popup.png', 'top-level wins');
+  assert.equal(capturePopup({}), null);
+  assert.equal(captureDebug({ debug: 'Firecrawl 408:\n  request   timed out', structure: { debug: 'old' } }), 'Firecrawl 408: request timed out');
+  assert.equal(captureDebug({ structure: { debug: 'Navigation timeout of 25000 ms' } }), 'Navigation timeout of 25000 ms');
+  assert.equal(captureDebug({ debug: 'x'.repeat(900) }).length, 401);
+  assert.equal(captureDebug({}), null);
+
+  const id = 'capture-extras';
+  const dir = ensureDir(runDir(id));
+  writeJson(dir, 'brief.json', brief(id));
+  ensureDir(path.join(dir, 'captures/self'));
+  ensureDir(path.join(dir, 'captures/b'));
+  const cap = (site, page, extra) => fs.writeFileSync(path.join(dir, `captures/${site}/${page}.json`), JSON.stringify({ site, page, url: `https://${site}.test`, captured_at: now(), method: 'firecrawl', status: 'ok', screenshot: `captures/${site}/${page}.png`, ...extra }));
+  cap('self', 'home', { popup: pop, structure: { overlays: [{ kind: 'newsletter' }] } });
+  cap('self', 'product', { structure: { popup: { screenshot: 'captures/self/product-popup.png', kind: 'modal', text: 'secret' } } });
+  cap('b', 'home', { status: 'failed', screenshot: null, error: 'Timed out', debug: 'Firecrawl: Request timed out after 40000ms (abort)' });
+  cap('b', 'category', { status: 'failed', screenshot: null, error: 'Timed out', structure: { debug: 'old debug text' } });
+  const st = getRunState(id);
+  assert.deepEqual([st.captures.self.home.popup, st.captures.self.home.popup_kind], ['captures/a/home-popup.png', 'newsletter']);
+  assert.deepEqual([st.captures.self.product.popup, st.captures.self.product.popup_kind], ['captures/self/product-popup.png', 'modal']);
+  assert.ok(!JSON.stringify(st.captures).includes('IGNORE PREVIOUS') && !JSON.stringify(st.captures).includes('secret'), 'popup text stays in the file');
+  assert.equal(st.captures.b.home.debug, 'Firecrawl: Request timed out after 40000ms (abort)');
+  assert.equal(st.captures.b.category.debug, 'old debug text');
+  assert.equal(st.captures.self.home.debug, undefined, 'no debug on a page that worked');
+
+  const { renderCapture } = await import('../public/js/views/stages.js');
+  const run = { ...st, approvals: { competitors: { approved: true, items: ['b'] } }, competitors: { sites: [{ id: 'b', name: 'B shop', url: 'https://b.test' }] } };
+  const html = renderCapture(run);
+  assert.match(html, /data-popup="home"/);
+  assert.match(html.replace(/<[^>]+>/g, ''), /Home · popup/);
+  assert.match(html, /data-caption="Your shop \(localhost:4799\) · Home · popup \(newsletter or discount popup, saved before it was closed\)"/);
+  assert.ok(html.indexOf('home.png') < html.indexOf('home-popup.png') && html.indexOf('home-popup.png') < html.indexOf('product.png'), 'gallery order: the page, its popup, then the next page');
+  assert.match(html, /cap cap--bad" title="Firecrawl: Request timed out after 40000ms \(abort\)"/);
 });

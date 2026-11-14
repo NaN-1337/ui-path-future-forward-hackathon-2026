@@ -1,7 +1,8 @@
 // History: one shop's history book (history/<shop_id>.jsonl). A timeline of its runs and every idea it has tried,
 // with the outcome. Future runs read the same book, so they don't repeat what already failed.
 import { esc, attr } from '../dom.js';
-import { statusIcon, chip, dateTime, prob, pct, headline, ICONS, TYPE_NAMES, PAGE_NAMES, OUTCOME_COPY, DECISION_COPY, ORIGIN_COPY } from '../ui.js';
+import { statusIcon, chip, dateTime, pct, headline, ICONS, TYPE_NAMES, PAGE_NAMES, OUTCOME_COPY, DECISION_COPY, ORIGIN_COPY, labScore, labScoreHtml } from '../ui.js';
+import { xp } from '../explain.js';
 
 const outcomeChip = (o, extra = '') => chip(OUTCOME_COPY[o]?.label || o, OUTCOME_COPY[o]?.tone || 'neutral', extra);
 const lift = (x) => (x == null ? '–' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)} pts`);
@@ -15,13 +16,13 @@ function runLink(S, id) {
 function ideasTable(S, h) {
   if (!h.ideas.length) return '<p class="muted pad">No ideas recorded yet.</p>';
   return `<div class="table-card"><table class="table ideas-table">
-    <thead><tr><th>Idea</th><th>Outcome</th><th class="num">Best lab score</th><th class="num">Live lift</th><th>Last run</th><th>What we learned</th></tr></thead>
+    <thead><tr><th>Idea</th><th>Outcome</th><th>Best lab score</th><th class="num">Live lift</th><th>Last run</th><th>What we learned</th></tr></thead>
     <tbody>${h.ideas
       .map(
         (i) => `<tr data-key="${esc(i.key)}" data-outcome="${esc(i.outcome)}">
           <td><div class="cell-title">${esc(i.title)}</div><div class="muted small">${esc(TYPE_NAMES[i.type] || i.type)} on the ${esc((PAGE_NAMES[i.page] || i.page || '').toLowerCase())} page</div></td>
           <td>${outcomeChip(i.outcome)}</td>
-          <td class="num">${i.best_probability == null ? '–' : `P ${prob(i.best_probability)}`}</td>
+          <td class="hist-score">${i.best_lab ? labScoreHtml(i.best_lab) : i.times_tested ? '<span class="labscore labscore--old">confidence not computed</span>' : '–'}</td>
           <td class="num">${lift(i.live_rate_lift)}</td>
           <td>${runLink(S, i.last_run)}</td>
           <td class="small">${esc(i.note)}<div class="muted">Suggested ${i.times_proposed}×, tested ${i.times_tested}×</div></td>
@@ -49,7 +50,7 @@ function runCard(S, r) {
     rows.push([
       'Lab',
       `<span class="hist-lab">${r.lab
-        .map((l) => `<span>${esc(l.title || l.variant_id)} <b>P ${prob(l.probability)}</b> ${chip(DECISION_COPY[l.decision]?.label || l.decision || '–', DECISION_COPY[l.decision]?.tone)}${l.rounds.length > 1 ? ` <span class="muted">after ${l.rounds.length} rounds</span>` : ''}</span>`)
+        .map((l) => `<span>${esc(l.title || l.variant_id)} <b>${esc(labScore(l).text)}</b> ${chip(DECISION_COPY[l.decision]?.label || l.decision || '–', DECISION_COPY[l.decision]?.tone)}${l.rounds.length > 1 ? ` <span class="muted">after ${l.rounds.length} rounds</span>` : ''}</span>`)
         .join('')}</span>`,
     ]);
   if (r.went_live) {
@@ -78,7 +79,7 @@ export function renderHistory(S) {
         .map((s) => `<option value="${esc(s.id)}"${attr('selected', s.id === id)}>${esc(s.name)}${s.has_history ? '' : ' (no history yet)'}</option>`)
         .join('')}</select></label>`;
   const head = `<header class="page__head page__head--row">
-      <div>${headline('History.')}<p class="lede">What every run on a shop suggested, tested and kept. Future runs read this book too, so they don’t repeat what already failed.</p></div>
+      <div>${headline('History.').replace('</h1>', `${xp('history-book')}</h1>`)}<p class="lede">What every run on a shop suggested, tested and kept. Future runs read this book too, so they don’t repeat what already failed.</p></div>
       ${shops.length ? chooser : ''}
     </header>`;
   if (!h) return `<section class="page page--history">${head}<div class="loader-row pad">${statusIcon('running')}<span>Reading the history book…</span></div></section>`;
@@ -94,17 +95,17 @@ export function renderHistory(S) {
         <div><dt>Won live</dt><dd>${h.totals.won_live}</dd></div>
         <div><dt>Lost live</dt><dd>${h.totals.lost_live}</dd></div>
       </dl>
-      <a class="link" id="history-gh" href="${esc(h.github_url)}" target="_blank" rel="noopener noreferrer">The book on GitHub (branch history/${esc(id)})${ICONS.external}</a>
+      <span class="hist-gh"><a class="link" id="history-gh" href="${esc(h.github_url)}" target="_blank" rel="noopener noreferrer">The book on GitHub (branch history/${esc(id)})${ICONS.external}</a>${xp('history-github')}</span>
     </div>` : ''}
     ${
       !h.events
         ? `<div class="card empty-card"><p class="h3">No history yet for ${esc(name)}</p><p class="muted">Every run on this shop adds to it: the ideas it suggested, what shoppers and real visitors said, and what became part of the shop.</p><p><a class="link" href="/new?shop=${encodeURIComponent(id)}" data-nav>Start a run on ${esc(name)}</a></p></div>`
-        : `<section class="block" aria-labelledby="ideas-h">
-            <div class="block__head"><h2 class="h2" id="ideas-h">Ideas</h2><span class="muted">One row per idea (type and page), across all runs</span></div>
+        : `<section class="block" aria-labelledby="ideas-h" data-xp-host>
+            <div class="block__head"><h2 class="h2" id="ideas-h">Ideas${xp('history-ideas')}</h2><span class="muted">One row per idea (type and page), across all runs</span></div>
             <div class="card">${ideasTable(S, h)}</div>
           </section>
-          <section class="block" aria-labelledby="runs-h">
-            <div class="block__head"><h2 class="h2" id="runs-h">Runs</h2><span class="muted">Newest first</span></div>
+          <section class="block" aria-labelledby="runs-h" data-xp-host>
+            <div class="block__head"><h2 class="h2" id="runs-h">Runs${xp('history-timeline')}</h2><span class="muted">Newest first</span></div>
             <ol class="tl">${h.runs.map((r) => runCard(S, r)).join('')}</ol>
           </section>`
     }

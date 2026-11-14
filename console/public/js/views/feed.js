@@ -1,6 +1,6 @@
 // Agent activity: every log.jsonl entry plus the user's approvals, as a live event stream (rail) and as a full log page.
 import { esc, attr } from '../dom.js';
-import { STEP_NAMES, GATE_COPY, clock, chip, statusIcon, variantName, modelName, prob, money, ICONS, fileUrl, num } from '../ui.js';
+import { STEP_NAMES, GATE_COPY, clock, chip, statusIcon, variantName, modelName, money, ICONS, fileUrl, num, labScore, flagChips } from '../ui.js';
 import { xp } from '../explain.js';
 
 const DECISION_NAMES = {
@@ -99,7 +99,11 @@ function facts(e, run) {
   const f = [];
   const i = e.input && typeof e.input === 'object' ? e.input : {};
   const d = e.data && typeof e.data === 'object' ? e.data : {};
-  if (typeof i.probability === 'number') f.push(`P ${prob(i.probability)}`);
+  // Lab decisions: the honest score ("+0.8/10 · confidence high (0.92)"); old entries only had the uncalibrated probability.
+  // The A/A entry logs only a confidence (old runs: the probability), so read the fairness check's own file for it.
+  const aa = ['aa_check', 'aa_warning'].includes(e.decision) && run.lab?.aa ? run.lab.aa : null;
+  if (aa) f.push(`A/A ${labScore(aa).text.replace(/^[^·]*· /, '')}`);
+  else if ('effect_points' in i || 'confidence' in i || typeof i.probability === 'number') f.push(labScore(i).text);
   if (typeof i.personas === 'number') f.push(`${i.personas} shoppers`);
   if (typeof i.revision === 'number' && i.revision > 0) f.push(`round ${i.revision + 1}`);
   if (typeof i.attempts === 'number') f.push(`${i.attempts} ${i.attempts === 1 ? 'attempt' : 'attempts'}`);
@@ -175,7 +179,7 @@ export function renderEvent(e, run, { isNew = false, wide = false } = {}) {
       </div>
       <p class="ev__text">${esc(e.reason)}</p>
       ${codeLinks(e)}
-      ${f.length || esc2 ? `<div class="ev__facts">${f.map((x) => `<span>${esc(x)}</span>`).join('')}${esc2 ? `<span class="tag tag--agent">${ICONS.agent}Switched to ${esc(modelName(esc2))}</span>` : ''}</div>` : ''}
+      ${f.length || esc2 || e.input?.flags?.length ? `<div class="ev__facts">${f.map((x) => `<span>${esc(x)}</span>`).join('')}${esc2 ? `<span class="tag tag--agent">${ICONS.agent}Switched to ${esc(modelName(esc2))}</span>` : ''}${Array.isArray(e.input?.flags) ? flagChips(e.input.flags) : ''}</div>` : ''}
       ${details(e)}
     </div>
   </li>`;

@@ -1,6 +1,7 @@
 // Stage detail views: competitors, captures, patterns, variants.
 import { esc, attr } from '../dom.js';
-import { statusIcon, chip, host, pct, money, prob, fileUrl, PAGE_NAMES, TYPE_NAMES, ICONS, modelName, DECISION_COPY, GATE_COPY, clock, num, dateTime, ORIGIN_COPY, OUTCOME_COPY, STRENGTH_COPY } from '../ui.js';
+import { statusIcon, chip, host, pct, money, fileUrl, PAGE_NAMES, TYPE_NAMES, ICONS, modelName, DECISION_COPY, GATE_COPY, clock, num, dateTime, ORIGIN_COPY, OUTCOME_COPY, STRENGTH_COPY, labScore, labScoreHtml } from '../ui.js';
+import { patternScoreBreakdown, matchBreakdown, n2 } from '../scores.js';
 import { xp } from '../explain.js';
 import { codeBlock, LANG_NAMES } from '../code.js';
 import { sourceItem, strengthChip } from './research.js';
@@ -72,13 +73,49 @@ const OVERLAP_WORD = { none: 'none of your range', little: 'a little of your ran
 const PRICE_WORD = { same: 'same price level', adjacent: 'a nearby price level', different: 'a different price level', unknown: 'price level unclear' };
 const TYPE_WORD = { specialist: 'specialist shop', generalist: 'general retailer', marketplace: 'marketplace', brand_store: 'brand store', not_a_shop: 'not a shop' };
 const SIZE_WORD = { large: 'large', medium: 'medium-sized', small: 'small', unknown: 'size unclear' };
-/** "Sells most of your range · same price level · specialist shop · large · found by 2 searches (best #1) · .ro domain" */
-export function scoreLine(run, siteOrDomain) {
+/**
+ * Two lines under a shop: the judge's words ("Sells most of your range · same price level · specialist shop · …") and the
+ * arithmetic of its match ("0.60·0.85 relevance + 0.25·0.70 search + 0.15·1 local domain = 0.86"), from score_parts.
+ * `tag` lets the approval panel put it inside a <label> (span instead of p).
+ */
+export function scoreLine(run, siteOrDomain, { tag = 'p' } = {}) {
   const p = scorePartsFor(run, siteOrDomain);
-  if (!p || !p.assortment_overlap) return '';
-  const bits = [`Sells ${OVERLAP_WORD[p.assortment_overlap] || p.assortment_overlap}`, PRICE_WORD[p.price_match], TYPE_WORD[p.shop_type], SIZE_WORD[p.size], `found by ${p.search_hits} ${p.search_hits === 1 ? 'search' : 'searches'}${p.best_rank ? ` (best #${p.best_rank})` : ''}`];
-  if (p.pool !== 'abroad') bits.push(p.tld_match ? `.${String(run.brief?.country || '').toLowerCase()} domain` : 'not a local domain');
-  return `<p class="score-line small muted" data-score-line title="${esc(`Match = ${p.formula}. Relevance ${Math.round(p.relevance * 100)}%, search ${Math.round(p.search * 100)}%.`)}">${esc(bits.filter(Boolean).join(' · '))}</p>`;
+  if (!p) return '';
+  const abroad = typeof siteOrDomain === 'object' && siteOrDomain && 'abroad' in siteOrDomain ? Boolean(siteOrDomain.abroad) : null;
+  const score = typeof siteOrDomain === 'object' && Number.isFinite(siteOrDomain?.score) ? siteOrDomain.score : null;
+  const b = matchBreakdown(p, { score, abroad });
+  let words = '';
+  if (p.assortment_overlap) {
+    const bits = [`Sells ${OVERLAP_WORD[p.assortment_overlap] || p.assortment_overlap}`, PRICE_WORD[p.price_match], TYPE_WORD[p.shop_type], SIZE_WORD[p.size], `found by ${p.search_hits} ${p.search_hits === 1 ? 'search' : 'searches'}${p.best_rank ? ` (best #${p.best_rank})` : ''}`];
+    if (b?.pool !== 'abroad') bits.push(p.tld_match ? `.${String(run.brief?.country || '').toLowerCase()} domain` : 'not a local domain');
+    words = `<span class="score-line__words">${esc(bits.filter(Boolean).join(' · '))}</span>`;
+  }
+  const sum = b ? `<span class="score-sum" data-score-sum title="${esc(b.pool === 'abroad' ? 'Shops abroad: 75% relevance + 25% search, no language or domain term' : 'Local shops: 60% relevance + 25% search + 15% a domain from your country')}">${sumHtml(b.terms.map((t) => [t.weight, t.key === 'tld' ? String(t.value) : n2(t.value), t.label]), [], [], b.score)}</span>` : '';
+  if (!words && !sum) return '';
+  return `<${tag} class="score-line small muted" data-score-line>${words}${sum}</${tag}>`;
+}
+
+/** The sum as HTML: "0.40·0.75 how common + … = 0.80", each term kept together on one line. */
+export function sumHtml(terms, extras, factors, total, adjustment = null) {
+  const t = terms.map(([w, v, label]) => `<span class="score-sum__t"><b>${w.toFixed(2)}${v === '' ? '' : `·${esc(v)}`}</b> ${esc(label)}</span>`);
+  const e = extras.map(([add, label]) => `<span class="score-sum__t"><b>${esc(n2(add))}</b> ${esc(label)}</span>`);
+  const body = [...t, ...e].join('<span class="score-sum__op">+</span>');
+  const f = factors.map(([x, label]) => `<span class="score-sum__op">×</span><span class="score-sum__t"><b>${esc(n2(x))}</b> ${esc(label)}</span>`).join('');
+  const adj = adjustment ? `<span class="score-sum__op">${adjustment[0] > 0 ? '+' : '−'}</span><span class="score-sum__t"><b>${esc(n2(Math.abs(adjustment[0])))}</b> ${esc(adjustment[1])}</span>` : '';
+  return `${factors.length ? `<span class="score-sum__p">(</span>${body}<span class="score-sum__p">)</span>${f}` : body}${adj}<span class="score-sum__op">=</span><span class="score-sum__total">${total.toFixed(2)}</span>`;
+}
+
+/** "Score 0.40·0.75 how common + 0.25·1.0 visible + 0.20·0.5 cheap to build + 0.15 base = 0.80" for one pattern. */
+export function patternScoreLine(run, p, { preselected = false, explain = false } = {}) {
+  const b = patternScoreBreakdown(p, { research: run.research });
+  const html = sumHtml(
+    b.terms.map((t) => [t.weight, t.key === 'base' ? '' : t.show, t.label]),
+    b.extras.map((e) => [e.add, e.label]),
+    b.factors.map((f) => [f.factor, f.label]),
+    b.score,
+    b.adjustment ? [b.adjustment, b.adjustmentLabel] : null,
+  );
+  return `<p class="score-line score-line--pattern small" data-pattern-score="${esc(p.id)}"${explain ? ' data-xp-host' : ''}><span class="score-line__k">Score${explain ? xp('pattern-score') : ''}</span><span class="score-sum">${html}</span>${preselected ? `<span class="score-line__pre" data-preselected>${ICONS.agent}Pre-selected: top 3 by score</span>` : ''}</p>`;
 }
 
 const LEFT_OUT_STAGE = {
@@ -107,7 +144,7 @@ export function leftOutList(run, { canAdd = false, addingBack = null, open = fal
         const back = x.added_back || (run.competitors?.sites || []).some((s) => host(s.url) === x.domain);
         return `<li class="left-out__row" data-key="lo-${esc(x.domain)}" data-left-out-row="${esc(x.domain)}">
           <div class="left-out__head"><b>${esc(x.domain)}</b>${chip(label, tone, ` title="${esc(title)}" data-stage="${esc(x.stage)}"`)}${cc && cc !== ours ? `<span class="tag" title="Country">${esc(cc)}</span>` : ''}${typeof x.score === 'number' ? `<span class="muted small">${Math.round(x.score * 100)}% match</span>` : ''}</div>
-          <p class="left-out__why">${esc(x.why)}</p>${x.stage === 'cap' ? scoreLine(run, x.score_parts ? x : x.domain) : ''}
+          <p class="left-out__why">${esc(x.why)}</p>${x.stage !== 'filtered' ? scoreLine(run, x.score_parts ? x : x.domain) : ''}
           <div class="left-out__act">${
             back
               ? `<span class="tag tag--people">${ICONS.person}Added back</span>`
@@ -144,6 +181,7 @@ function filteredOut(run) {
 
 export function renderCompetitors(run, ui = {}) {
   const sites = run.competitors?.sites || [];
+  const firstScored = sites.find((x) => typeof x.score === 'number')?.id; // one match-score note, on the first card
   const a = run.approvals.competitors;
   const searches = run.log.filter((e) => e.decision === 'exa_search' || e.decision === 'exa_find_similar');
   const refs = run.log.filter((e) => e.decision === 'tag_reference');
@@ -175,7 +213,7 @@ export function renderCompetitors(run, ui = {}) {
             ${s.kind !== 'inspiration' ? scoreLine(run, s) : ''}
             ${evidenceList(s)}
             <div class="site__foot">
-              ${typeof s.score === 'number' ? `<span class="meter" title="How closely it matches your shop">${xp('match-score')}<span class="meter__bar"><i style="width:${Math.round(s.score * 100)}%"></i></span><span>${Math.round(s.score * 100)}% match</span></span>` : '<span></span>'}
+              ${typeof s.score === 'number' ? `<span class="meter" title="How closely it matches your shop">${s.id === firstScored ? xp('match-score') : ''}<span class="meter__bar"><i style="width:${Math.round(s.score * 100)}%"></i></span><span>${Math.round(s.score * 100)}% match</span></span>` : '<span></span>'}
               ${picked === true ? `<span class="tag tag--people">${ICONS.person}Picked by you</span>` : picked === false ? '<span class="tag">Not picked</span>' : ''}
             </div>
             ${cap ? `<div class="site__cap">${statusIcon(cap[0], { size: 'sm' })}<span>${esc(cap[1])}</span></div>` : ''}
@@ -204,6 +242,7 @@ export function renderCompetitors(run, ui = {}) {
 }
 
 // ---------- Captures ----------
+const POPUP_WORD = { newsletter: 'newsletter or discount popup', modal: 'popup', cookie: 'cookie banner', chat: 'chat widget', region: 'country selector' };
 export function renderCapture(run) {
   const a = run.approvals.competitors;
   const picked = a?.approved ? a.items : [];
@@ -212,6 +251,7 @@ export function renderCapture(run) {
   const stage = run.stages.find((s) => s.key === 'capture')?.state;
   if (!a) return viewHead('Captures', 'Full-page screenshots of each shop.') + `<div class="card empty-card"><p class="muted">Captures start after you pick the shops to learn from.</p></div>`;
   const skipped = run.log.filter((e) => e.decision === 'skip_blocked_site');
+  let popupXp = true; // one "popups" note, on the first popup tile
   const slots = slotKeys(run);
   const extra = slots.filter((k) => k.includes('-')).length;
   return `<section class="view">
@@ -233,10 +273,15 @@ export function renderCapture(run) {
               ${slots.map((p) => {
                 const c = pages[p];
                 if (!c) return `<td><div class="cap cap--pending">${stage === 'running' ? statusIcon('running', { size: 'sm' }) : ''}<span class="muted small">${stage === 'running' ? 'Capturing…' : 'Not captured'}</span></div></td>`;
-                if (c.status !== 'ok' || !c.screenshot) return `<td><div class="cap cap--bad">${statusIcon('failed', { size: 'sm' })}<span class="small">${esc(c.error || c.status)}</span></div></td>`;
+                // The short error for the owner; the raw provider text (capture `debug`) only on hover.
+                if (c.status !== 'ok' || !c.screenshot) return `<td><div class="cap cap--bad"${c.debug ? ` title="${esc(c.debug)}"` : ''}>${statusIcon('failed', { size: 'sm' })}<span class="small">${esc(c.error || c.status)}</span></div></td>`;
                 const where = id === 'self' ? `Your shop (${host(run.brief.shop_url)})` : `${name} (${host(byId[id]?.url || c.url || '')})`;
-                const popup = c.popup ? shot(run, c.popup, '', 'shot--popup', { title: `${where} · ${slotLabel(p)} page · the popup that was open (saved before closing it)` }) : '';
-                return `<td><div class="cap"${c.note ? ` title="${esc(c.note)}"` : ''}>${shot(run, c.screenshot, '', 'shot--cell', { title: `${where} · ${slotLabel(p)} page` })}${popup ? `<span class="cap__popup" data-popup>${popup}<span class="small muted">Popup${xp('popups')}</span></span>` : ''}${c.dismissed ? `<span class="small muted cap__note">${esc(c.dismissed)}</span>` : ''}<span class="cap__ok">${statusIcon('done', { size: 'xs', label: false })}</span></div></td>`;
+                // A popup open on arrival is its own tile ("Home · popup") right after the page, so the gallery shows it next.
+                const popupTile = c.popup
+                  ? `<div class="cap__popup" data-popup="${esc(p)}">${shot(run, c.popup, `${esc(slotLabel(p))} · popup${popupXp ? xp('popups') : ''}`, 'shot--cell shot--popup', { title: `${where} · ${slotLabel(p)} · popup (${POPUP_WORD[c.popup_kind] || 'popup'}, saved before it was closed)` })}</div>`
+                  : '';
+                if (c.popup) popupXp = false;
+                return `<td><div class="cap"${c.note ? ` title="${esc(c.note)}"` : ''}>${shot(run, c.screenshot, '', 'shot--cell', { title: `${where} · ${slotLabel(p)} page` })}${popupTile}${c.dismissed ? `<span class="small muted cap__note">${esc(c.dismissed)}</span>` : ''}<span class="cap__ok">${statusIcon('done', { size: 'xs', label: false })}</span></div></td>`;
               }).join('')}
             </tr>`;
           })
@@ -250,7 +295,7 @@ export function renderCapture(run) {
 // ---------- Patterns ----------
 const LEVEL = { 1: 'Low', 2: 'Medium', 3: 'High' };
 const EFFORT = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
-export function patternRow(run, p, { selectable = false, checked = false, compact = false, explain = false } = {}) {
+export function patternRow(run, p, { selectable = false, checked = false, compact = false, explain = false, preselected = false } = {}) {
   const metricsXp = explain ? xp('pattern-metrics') : '';
   const picked = run.approvals.patterns?.approved && run.approvals.patterns.items.includes(p.id);
   const ev = p.evidence.filter((x) => x.crop).slice(0, compact ? 2 : 3);
@@ -272,7 +317,7 @@ export function patternRow(run, p, { selectable = false, checked = false, compac
         ${picked ? `<span class="tag tag--people">${ICONS.person}Picked</span>` : ''}
       </div>
       <p class="pattern__desc">${esc(p.description)}</p>
-      ${hist ? `<p class="pattern__seen">${chip(`Seen before: ${OUTCOME_COPY[hist.outcome]?.label || hist.outcome}`, OUTCOME_COPY[hist.outcome]?.tone || 'neutral', ' data-seen-before')}<span>${esc(hist.note || '')}</span></p>` : ''}
+      ${hist ? `<p class="pattern__seen">${chip(`Seen before: ${OUTCOME_COPY[hist.outcome]?.label || hist.outcome}`, OUTCOME_COPY[hist.outcome]?.tone || 'neutral', ' data-seen-before')}<span>${esc(String(hist.note || '').replace(/\s*\(best lab score [0-9.]+\)/g, ''))}</span></p>` : ''}
       ${
         findings.length
           ? `<p class="pattern__research"><span class="metric__label">Backed by research</span>${findings
@@ -295,8 +340,18 @@ export function patternRow(run, p, { selectable = false, checked = false, compac
         <span class="metric"><span class="metric__label">Build effort</span><span>${EFFORT[p.build_cost]}</span></span>
         ${typeof p.novelty === 'number' ? `<span class="metric" title="1 = no competitor in your niche does it"><span class="metric__label">New in your niche</span><span class="meter"><span class="meter__bar meter__bar--cross"><i style="width:${Math.round(p.novelty * 100)}%"></i></span><span>${pct(p.novelty)}</span></span></span>` : ''}
       </div>
+      ${patternScoreLine(run, p, { preselected, explain })}
     </div>
   </article>`;
+}
+
+/** The ideas the patterns approval starts with ticked: the top 3 by rank that can be built (no missing facts, not already there). */
+export function preselectedIds(run) {
+  return [...(run.patterns?.patterns || [])]
+    .sort((a, b) => a.rank - b.rank)
+    .filter((p) => !p.needs_facts && !p.we_have)
+    .slice(0, 3)
+    .map((p) => p.id);
 }
 
 export function renderPatterns(run, ui) {
@@ -305,10 +360,11 @@ export function renderPatterns(run, ui) {
   const sorted = [...pats].sort((x, y) => x.rank - y.rank);
   const shown = ui.patternsAll ? sorted : sorted.slice(0, 8);
   const present = run.patterns.self_audit?.present_types || [];
+  const pre = new Set(preselectedIds(run));
   return `<section class="view">
     ${viewHead('Patterns', `The agent found ${pats.length} things competitors do that your shop doesn’t, ranked by how common, how visible and how easy they are to build.`, '', 'patterns')}
     ${present.length ? `<div class="note">${statusIcon('done', { size: 'sm' })}<span>Your shop already has: ${present.map((t) => esc(TYPE_NAMES[t] || t)).join(', ')}. ${esc(run.patterns.self_audit.notes || '')}</span></div>` : ''}
-    <div class="card patterns" data-gallery="patterns">${shown.map((p, i) => patternRow(run, p, { explain: i === 0 })).join('')}</div>
+    <div class="card patterns" data-gallery="patterns">${shown.map((p, i) => patternRow(run, p, { explain: i === 0, preselected: !run.approvals.patterns && pre.has(p.id) })).join('')}</div>
     ${sorted.length > 8 ? `<button type="button" class="btn btn--ghost block-btn" data-action="toggle-patterns">${ui.patternsAll ? 'Show top 8' : `Show all ${sorted.length} ideas`}</button>` : ''}
   </section>`;
 }
@@ -389,7 +445,7 @@ function rounds(run, vid) {
       .map((x, i) => {
         const next = all[i + 1];
         const objections = next ? (run.variants[vid]?.revision === next.revision ? v.revise_feedback : x.top_reasons?.against || []) : [];
-        return `<li><div class="rounds__row"><b>Round ${x.revision + 1}</b><span class="prob-inline">P ${prob(x.probability)}</span>${chip(DECISION_COPY[x.decision]?.label || x.decision, DECISION_COPY[x.decision]?.tone)}</div>
+        return `<li><div class="rounds__row"><b>Round ${x.revision + 1}</b><span class="prob-inline">${esc(labScore(x).text)}</span>${chip(DECISION_COPY[x.decision]?.label || x.decision, DECISION_COPY[x.decision]?.tone)}</div>
           ${objections.length ? `<div class="rounds__obj"><p class="muted small">Shopper objections the builder fixed next:</p><ul>${objections.map((o) => `<li>${esc(o)}</li>`).join('')}</ul></div>` : ''}</li>`;
       })
       .join('')}</ol>
@@ -411,7 +467,7 @@ export function renderVariants(run, ui, S = { code: {} }) {
     ${viewHead('Variants', 'Each idea is built into your shop behind a feature flag, then checked: does it build, can shoppers still add to cart, is it visible, does it work on a phone. A failed check makes the builder try again.', '', 'variants')}
     <div class="card table-card">
       <table class="table variants-table">
-        <thead><tr><th>Variant</th><th>Checks</th><th>Attempts</th><th>Lab</th><th class="num">Cost</th></tr></thead>
+        <thead><tr><th>Variant</th><th>Checks</th><th>Attempts</th><th>Lab${xp('labscore')}</th><th class="num">Cost</th></tr></thead>
         <tbody>${ph
           .map((x) => {
             const vv = run.variants[x.variant_id];
@@ -422,7 +478,7 @@ export function renderVariants(run, ui, S = { code: {} }) {
               <td><div class="row-title">${statusIcon(st, { size: 'sm' })}<div><div class="cell-title">${esc(x.title)}</div><div class="muted small">${esc(label)}${x.revision ? `, round ${x.revision + 1}` : ''}</div></div></div></td>
               <td>${vv ? checkChips(vv.checks) : '<span class="muted small">Waiting</span>'}</td>
               <td>${vv ? `${vv.attempts.length}${models.length > 1 ? ` <span class="tag tag--agent" title="${esc(models.map(modelName).join(' then '))}">escalated</span>` : ''}` : '–'}</td>
-              <td>${lr ? `<span class="prob-inline">P ${prob(lr.probability)}</span> ${chip(DECISION_COPY[x.decision || lr.decision]?.label || lr.decision, DECISION_COPY[x.decision || lr.decision]?.tone)}` : x.phase === 'voting' ? `<span class="muted small">Voting…</span>` : '–'}</td>
+              <td>${lr ? `<span class="lab-cell">${labScoreHtml(lr)} ${chip(DECISION_COPY[x.decision || lr.decision]?.label || lr.decision, DECISION_COPY[x.decision || lr.decision]?.tone)}</span>` : x.phase === 'voting' ? `<span class="muted small">Voting…</span>` : '–'}</td>
               <td class="num">${vv ? money(vv.cost_usd) : '–'}</td>
             </tr>`;
           })

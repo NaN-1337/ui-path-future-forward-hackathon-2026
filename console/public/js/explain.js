@@ -2,7 +2,7 @@
 // agent produced it (step, tool, model), how to read its numbers and which run files it comes from.
 // Numbers come from a CSS counter, so they always follow the order on screen.
 import { esc } from './dom.js';
-import { ICONS, modelName, money, num, pct, prob, dateTime, variantName } from './ui.js';
+import { ICONS, modelName, money, num, pct, prob, dateTime, variantName, labScore } from './ui.js';
 
 let on = false;
 export const setExplain = (v) => {
@@ -81,6 +81,9 @@ const sel = (run, S) => {
   const ph = Object.values(run?.phases || {});
   return S.ui.variantSel && run.phases[S.ui.variantSel] ? S.ui.variantSel : S.ui.labVariant && run.phases[S.ui.labVariant] ? S.ui.labVariant : ph[0]?.variant_id;
 };
+
+/** The run's shopper panel as the lab view loaded it (S.personas[run_id]). */
+const panelOf = (run, S) => S?.personas?.[run?.run_id] || null;
 
 const PAGE_WORD = { home: 'home', category: 'category', product: 'product', cart: 'cart' };
 /** "home, category, product and cart" or the pages the run asked for ("home, product ×2 and cart"). */
@@ -215,11 +218,16 @@ export const TOPICS = {
       return {
         title: 'Captures',
         what: `Full-page screenshots of the same pages on your shop and on each competitor you approved: ${captureText(run)}. Click one to browse them all.`,
-        how: [['Capture', `Firecrawl, with Playwright (headless Chrome) as a fallback${methods ? `. This run: ${methods} pages` : ''}`]],
+        how: [
+          ['Capture', `Firecrawl (up to 30 s per page), with a local headless browser as the fallback (up to 25 s)${methods ? `. This run: ${methods} pages` : ''}`],
+          ['Pace', 'all shops are captured at the same time; the pages of one shop go one after another, a little over a second apart, so no site is hammered'],
+        ],
         read: [
           '4/4: every page asked for came through (the count follows the pages picked when the run started).',
-          'Red cross: the site blocked us or the page did not load; the message says why in a few words. The agent skips a blocked site and carries on with the rest.',
-          'Popups, cookie banners and open menus are closed before each screenshot; a newsletter popup is kept as its own “Popup” screenshot.',
+          'Red cross: the page did not load or the site blocked us; the message says why in a few words, hover it for the raw details.',
+          'A shop is given up when its home page fails, after 2 failed pages (a missing page doesn’t count) or after 3 minutes. The agent carries on with the rest.',
+          'A product page only counts when it shows real product signals: a price, an add-to-cart button or product data.',
+          'Popups, cookie banners and open menus are closed before each screenshot. A popup that was open is saved first as its own tile (“Home · popup”), so the patterns step still learns from it.',
           'Captures are only for learning patterns. We never copy competitor text, images or brand.',
         ],
         files: filesThat(run, [/^captures\/self\/home\.png$/, /^captures\/self\/home\.json$/, /^captures\/(?!self\/)[^/]+\/home\.png$/]),
@@ -234,7 +242,7 @@ export const TOPICS = {
         title: 'Patterns',
         what: 'Things competitors show shoppers that your shop doesn’t, like a delivery banner or benefit icons. Each comes with crops of where the agent saw it.',
         how: [['Patterns', `${named(m.vision, DEFAULT_MODELS.vision)} looks at every screenshot and marks patterns from a fixed list, then compares with an audit of your own pages`]],
-        read: ['Rank 1 is the best bet: common, visible and easy to build.', 'Evidence crops are cut from the competitor screenshots, so you can check the agent is not imagining it.'],
+        read: ['Rank 1 is the best bet: common, visible and easy to build. The line under each idea shows how its score adds up.', 'Evidence crops are cut from the competitor screenshots, so you can check the agent is not imagining it.', '“Seen before” means an earlier run on this shop tried the idea; that result moves it up or down.'],
         files: filesThat(run, ['patterns.json', /^patterns\/evidence\/.+\.png$/]),
       };
     },
@@ -246,9 +254,9 @@ export const TOPICS = {
       what: 'Why an idea sits where it does in the ranking.',
       how: [['Patterns', 'scores each gap; the runner sorts by score']],
       read: [
-        'How common: the share of captured competitors that have it. 100% means every one does.',
-        'Visibility: where it sits. “Above the fold” is seen by every visitor without scrolling.',
-        'Build effort: how hard it is for the builder. Easy ideas are cheaper and fail less.',
+        'How common: the share of captured competitors that have it (a shop abroad counts half). 100% means every one does.',
+        'Visibility: where it sits. “Above the fold” is seen by every visitor without scrolling, and scores highest.',
+        'Build effort: how hard it is for the builder. Easy ideas are cheaper, fail less and score higher.',
         'Needs facts: it would need numbers your shop hasn’t given us, like real reviews or stock counts. We never invent them, so it can’t be picked until facts.json has them.',
       ],
       files: filesThat(run, ['patterns.json']),
@@ -333,19 +341,25 @@ export const TOPICS = {
   },
   aa: {
     label: 'the fairness check',
-    card: (run) => {
+    card: (run, S) => {
       const aa = run.lab?.aa;
-      const m = runModels(run);
-      const ok = aa ? aa.aa_ok ?? (aa.probability >= 0.35 && aa.probability <= 0.65) : null;
+      const sc = labScore(aa);
+      const ok = aa ? aa.aa_ok ?? (sc.computed ? sc.confidence >= 0.35 && sc.confidence <= 0.65 : null) : null;
+      const panel = panelOf(run, S);
       return {
-        title: 'Fairness check (A/A)',
-        what: 'Before scoring any variant, the agent shows the shoppers two identical pages. A fair lab splits about 50/50.',
-        how: [['Lab', `${run.brief.options?.persona_count || 20} shoppers played by ${named(m.lab, DEFAULT_MODELS.lab)}`]],
+        title: 'Fairness check · identical pages (A/A)',
+        what: 'A calibration test, not a variant result. Before any variant is scored, every shopper sees your current page twice. A fair panel sees no difference.',
+        how: [['Lab', `${run.brief.options?.persona_count || 20} shoppers from ${panel?.source === 'run' ? 'this run’s own panel' : 'the lab’s fixed pool'}, each answered by one AI model of a mixed panel`]],
         read: [
-          aa ? `Result ${prob(aa.probability)}: ${ok ? 'close to 0.50, so the lab has no built-in lean.' : 'away from 0.50, so treat the scores with care.'}` : 'It runs once, right after you pick the ideas.',
-          'If every shopper says “no difference”, that is the best possible result here.',
+          aa
+            ? sc.computed
+              ? `Confidence ${sc.confidence.toFixed(2)}: ${ok ? 'close to 0.50, so the panel has no built-in lean.' : 'away from 0.50, so the panel leans one way.'}`
+              : `Scored before the lab measured confidence: ${ok === false ? 'it found a lean.' : 'no lean found.'} The old score is not a chance and is not shown as one.`
+            : 'It runs once, right after you pick the ideas.',
+          'Confidence near 0.50 = no built-in lean. Every shopper saying “no difference” is the best possible result.',
+          'A warning here is about the panel, not a variant: it applies to every variant these shoppers score.',
         ],
-        files: filesThat(run, ['lab/aa.json', /^lab\/votes\/aa.*\.jsonl$/]),
+        files: filesThat(run, ['lab/aa.json', /^lab\/votes\/aa.*\.jsonl$/, 'lab/personas/pool.json']),
       };
     },
   },
@@ -353,39 +367,118 @@ export const TOPICS = {
     label: 'shopper tiles',
     card: (run, S) => {
       const vid = sel(run, S);
-      const m = runModels(run);
+      const r = run.lab?.results?.[vid];
+      const fams = (r?.models || []).filter((m) => m.personas > 0).map((m) => modelName(m.model));
       return {
         title: 'Shopper tiles',
-        what: 'One square per synthetic shopper. Each has a name, age, city, budget and habits, and looked at your current page and the new one side by side.',
-        how: [['Lab', `${named(m.lab, DEFAULT_MODELS.lab)} plays each shopper from a fixed pool (agent/lab/personas.json) and rates both pages`]],
+        what: 'One square per shopper who judged this variant. Each has a name, age, city, budget and habits, and looked at your current page and the new one side by side.',
+        how: [['Lab', `each shopper is played by one AI model${fams.length > 1 ? ` (${fams.join(', ')})` : r?.model ? ` (${modelName(r.model)})` : ''}; the shoppers come from this run’s panel, lab/personas/pool.json`]],
         read: [
-          'Purple: picked the new version. Dark: preferred your current shop. White: no preference.',
-          'Click a tile to read that shopper’s reason and their two ratings out of 10.',
+          'Purple: picked the new version. Dark: preferred your current shop. White: no preference. Striped: an answer that could not be used.',
+          'Click a tile to read that shopper’s reason, their two ratings out of 10 and which AI model answered.',
+          'These tiles belong to this variant only. The fairness check above has its own.',
         ],
-        files: filesThat(run, [vid && new RegExp(`^lab/votes/${vid}-r\\d+\\.jsonl$`)]),
+        files: filesThat(run, [vid && new RegExp(`^lab/votes/${vid}-r\\d+\\.jsonl$`), 'lab/personas/pool.json']),
       };
     },
   },
   verdict: {
-    label: 'the lab score',
+    label: 'the lab result',
     card: (run, S) => {
       const vid = sel(run, S);
       const r = run.lab?.results?.[vid];
-      const t = r?.thresholds || { drop: 0.2, promote: 0.8 };
+      const t = { drop: 0.2, promote: 0.8, min_effect: 0.5, ...(r?.thresholds || {}) };
       return {
-        title: 'P(better) and the decision',
-        what: 'The chance the new version beats your current shop, worked out from how much higher the shoppers rated it.',
-        how: [['Decide', 'the runner applies the thresholds and logs promote, revise, drop or ask']],
+        title: 'Effect and the decision',
+        what: 'The big number is the effect: on average, how many points out of 10 shoppers rated the new version above your current page.',
+        how: [['Lab', 'every shopper rates both pages from 1 to 10 and picks one (or neither)'], ['Decide', 'the runner applies the rules below and logs promote, revise, drop or ask']],
         read: [
-          `${t.promote.toFixed(2)} or more: Promote. Recommended for the live test.`,
-          `${t.drop.toFixed(2)} or less: Drop. Shoppers prefer what you have.`,
-          'In between: Revise once with the shoppers’ objections, then it’s your call.',
-          'Mean difference: the average rating gap out of 10. Standard error: how much that average would move with other shoppers.',
-          'The thresholds are a starting guess, not research. The live test with real visitors has the final word.',
+          `Promote needs all four: confidence ${t.promote.toFixed(2)} or more, an effect of +${t.min_effect} or more, more shoppers picking it than your shop, and at least 25% picking it.`,
+          `Drop: confidence ${t.drop.toFixed(2)} or less, or an effect of −0.5 or worse with more shoppers picking your shop.`,
+          'Anything else: revise once with the shoppers’ objections, then it is your call.',
+          'Both pages rated 2.5/10 or less: neither is relevant to these shoppers, so the lab asks you instead of deciding.',
+          'Synthetic shoppers predict the direction of real tests about 7 times in 10. The live test with real visitors decides.',
         ],
         files: filesThat(run, [vid && `lab/${vid}.json`]),
       };
     },
+  },
+  labconfidence: {
+    label: 'lab confidence',
+    card: (run, S) => {
+      const vid = sel(run, S);
+      const r = run.lab?.results?.[vid];
+      return {
+        title: 'Lab confidence',
+        what: 'How sure the lab is that shoppers as a whole prefer the new version. 0.50 means no idea, 1 means sure they prefer it, 0 means sure they prefer your shop.',
+        how: [['Lab', 'combines the ratings and the picks. Votes are grouped by AI model family, so twenty answers from one model count as one opinion, not twenty']],
+        read: [
+          'High: 0.90 or more (or 0.10 or less). Medium: 0.80 to 0.90 (or 0.10 to 0.20). Anything nearer 0.50 is low.',
+          'It is not the chance to win the live test. Real visitors can still disagree.',
+          'Results scored before the lab measured it say “not computed”. Their old score counted every answer as an independent shopper, so it is not shown as a chance.',
+          ...(r ? [`This variant: ${labScore(r).text}.`] : []),
+        ],
+        files: filesThat(run, [vid && `lab/${vid}.json`]),
+      };
+    },
+  },
+  labflags: {
+    label: 'warnings on the result',
+    card: (run, S) => {
+      const vid = sel(run, S);
+      return {
+        title: 'Warnings on a result',
+        what: 'Amber lines are reasons to trust this result less. They never change the numbers; they tell you how loosely to read them.',
+        how: [['Lab', 'checks the votes after scoring and adds a warning for each problem it finds']],
+        read: [
+          'Built for another shop: the shoppers were made for a different shop. Rescore with this shop’s own panel.',
+          'Neither page relevant: both pages scored 2.5/10 or less, so these shoppers would not buy here anyway. The lab asks you.',
+          'Few usable votes: too many answers could not be read.',
+          'Model families disagree: one AI model family prefers the variant, another prefers your shop.',
+          'Most saw no difference: the change is too subtle to notice in a screenshot.',
+          'Small difference: under +0.5 points out of 10, too small to promote.',
+        ],
+        files: filesThat(run, [vid && `lab/${vid}.json`]),
+      };
+    },
+  },
+  'shopper-panel': {
+    label: 'who judged this run',
+    card: (run, S) => {
+      const p = panelOf(run, S);
+      const segs = p?.segments || [];
+      return {
+        title: 'Who judged this run',
+        what: p?.source === 'run'
+          ? `The shopper panel for ${p.shop_name || p.shop_id || 'this shop'}: ${p.count} synthetic shoppers in ${segs.length} ${segs.length === 1 ? 'group' : 'groups'}, built from your shop’s own brief and catalog.`
+          : 'This run was scored before panels were built per shop, so it used the lab’s fixed pool of shoppers (agent/lab/personas.json).',
+        how: p?.source === 'run'
+          ? [['Lab', p.reused ? `reused the stored panel${p.reused_from?.file ? ` (${p.reused_from.file})` : ''}: same inputs, so no new calls` : `generated by ${p.model ? modelName(p.model) : 'a model'} from the inputs listed${p.cost_usd != null ? `, for ${money(p.cost_usd)}` : ''}`]]
+          : [['Lab', 'one fixed pool for every shop (older runs)']],
+        read: [
+          'Each group is a kind of customer your shop sees; every shopper belongs to one. The count shows how many shoppers each group has.',
+          'Inputs: what the panel was built from. When they change (a new catalog, a new brief), the next run builds a new panel.',
+          'The same panel judges the fairness check and every variant in this run.',
+        ],
+        files: filesThat(run, ['lab/personas/pool.json']),
+        where: p?.source === 'fallback' ? 'agent/lab/personas.json in the repository' : '',
+      };
+    },
+  },
+  labscore: {
+    label: 'the lab score',
+    card: (run) => ({
+      title: 'The lab score in one line',
+      what: '“+0.8/10 · confidence high (0.92)” is the lab’s result for a variant, shortened.',
+      how: [['Lab', 'synthetic shoppers rate your current page and the variant from 1 to 10']],
+      read: [
+        '+0.8/10: shoppers rated the new version 0.8 points higher out of 10, on average.',
+        'Confidence: how sure the lab is that shoppers prefer it (0.50 = no idea). High is 0.90 or more, medium 0.80 to 0.90.',
+        'Amber chips are warnings. Open the Lab for the details.',
+        '“Not computed”: scored before the lab measured confidence. The old score is not shown as a chance.',
+      ],
+      files: filesThat(run, [/^lab\/v-[^/]+\.json$/]),
+    }),
   },
   golive: {
     label: 'the live split',
@@ -432,8 +525,181 @@ export const TOPICS = {
       title: 'Picking the winner',
       what: 'Ending the test sends every visitor to the version you pick. The agent suggests the one with the best add-to-cart rate, but it’s your call (approval 4 of 4).',
       how: [['Winner', 'the runner ends the experiment and logs your pick']],
-      read: ['Check the “too early” warning first. A lead smaller than the noise can flip with more visitors.', 'Keeping your current shop is a fine answer when nothing beats it.'],
+      read: ['Check the “too early” warning first. A lead smaller than the noise can flip with more visitors.', 'Keeping your current shop is a fine answer when nothing beats it.', 'Make it permanent (on by default) keeps the winner as part of your shop after the test.'],
       files: filesThat(run, ['approvals.json', 'log.jsonl']),
+    }),
+  },
+  'shop-picker': {
+    label: 'shops on this server',
+    noRun: true,
+    card: () => ({
+      title: 'Shops on this server',
+      what: 'The shops this server runs. One click fills in the form: address, what it sells, country, price level and the competitors it knows.',
+      how: [['Console', 'reads the shop registry and asks each shop’s /healthz every 15 seconds']],
+      read: [
+        'Running: the shop answered just now. Not running: the run would fail at the build step.',
+        '“Has”: patterns the shop already shows, adopted winners first. The agent won’t suggest those again.',
+        'These shops get the whole loop: build, lab and live test. Any other address gets the analysis only.',
+      ],
+      source: 'shops/registry.json and each shop’s /healthz',
+    }),
+  },
+  shoppers: {
+    label: 'shoppers in the lab',
+    noRun: true,
+    card: (run, S) => {
+      const n = Number(S?.ui?.newRun?.persona_count) || 20;
+      return {
+        title: 'Shoppers in the lab',
+        what: 'How many synthetic shoppers judge each variant. More shoppers give a steadier score and cost a little more.',
+        how: [
+          ['Lab', 'each shopper is one AI call per comparison, spread over several AI model families so no single model decides'],
+          ['Estimate', 'a build costs about $0.25–0.45 per variant, plus the shopper votes; a typical run has about 4 variants and the fairness check'],
+        ],
+        read: [
+          `${n} shoppers now. 20 is quick and cheap for trying things out; 100 is for the final run.`,
+          'Fewer than 20 is noisy: a few odd answers swing the result.',
+          'The estimate is a guide, not a quote. A revise round costs about one more variant.',
+        ],
+        files: ['brief.json'],
+      };
+    },
+  },
+  lucky: {
+    label: 'I’m feeling lucky',
+    noRun: true,
+    card: () => ({
+      title: 'I’m feeling lucky',
+      what: 'Starts the same run, but also learns from top-performing shops outside your niche and from published conversion research.',
+      how: [['Discover', 'adds up to 3 “inspiration” shops, chosen on evidence that they convert well, and writes research.json'], ['Patterns', 'ideas new to your niche or backed by research rank higher']],
+      read: ['You still approve every inspiration shop, like any competitor.', 'Each idea shows where it came from: your niche, new for your niche, or research.'],
+      files: ['brief.json'],
+    }),
+  },
+  'about-shop': {
+    label: 'about your shop',
+    noRun: true,
+    card: () => ({
+      title: 'About your shop',
+      what: 'What the agent needs to find the right competitors: what you sell, where, at what price level, and shops you already know.',
+      how: [['Discover', 'builds its searches from these and grades every candidate against them']],
+      read: ['Picking a shop above fills these in. Change anything.', 'Competitors you know are always on the list, and the agent looks for shops like them.', 'Run name: the folder under runs/. Made from the shop’s name if you leave it empty.'],
+      files: ['brief.json'],
+    }),
+  },
+  waiting: {
+    label: 'waiting for you',
+    noRun: true,
+    card: () => ({
+      title: 'Waiting for you',
+      what: 'Runs that have stopped at one of your four approvals. Nothing moves until you answer.',
+      how: [['Runner', 'logs “wait_approval” and checks approvals.json every second']],
+      read: ['Click one to open the run with the decision ready.', 'A failed run never waits here; it shows Resume in the list below.'],
+      source: 'runs/<run>/log.jsonl and approvals.json',
+    }),
+  },
+  'runs-list': {
+    label: 'all runs',
+    noRun: true,
+    card: () => ({
+      title: 'All runs',
+      what: 'Every run on this server, newest first: the shop, when it started, its status and the step it is on.',
+      how: [['Console', 'reads each run folder (brief.json, log.jsonl, approvals.json) every 3 seconds']],
+      read: [
+        'Review: the run waits for one of your four approvals.',
+        'Resume: the run stopped (failed or paused). It picks up where it left off.',
+        'LLM spend: what the run’s AI calls have cost so far.',
+      ],
+      source: 'runs/<run>/ on the server',
+    }),
+  },
+  'history-book': {
+    label: 'the history book',
+    noRun: true,
+    card: (run, S) => {
+      const h = S?.history?.[S?.route?.shopId];
+      const id = S?.route?.shopId || '<shop>';
+      return {
+        title: 'The history book',
+        what: `Everything runs on ${h?.shop?.name || id} suggested, tested and kept, in one ledger per shop. Future runs read it, so they don’t repeat what already failed.`,
+        how: [['Runner', 'adds an event at each step: run started, ideas suggested and picked, built, scored, live, winner, adopted'], ['Patterns', 'reads the book and ranks new ideas with it']],
+        read: [
+          'Ideas tried: ideas that reached the lab, out of all ideas ever suggested.',
+          'Adopted: winners that became part of the shop. Won and lost live: results with real visitors.',
+          h?.events ? `${num(h.events)} events so far.` : 'Empty until the first run on this shop.',
+        ],
+        source: `history/${id}.jsonl on the server`,
+      };
+    },
+  },
+  'history-github': {
+    label: 'the book on GitHub',
+    noRun: true,
+    card: (run, S) => {
+      const id = S?.route?.shopId || '<shop>';
+      return {
+        title: 'The book on GitHub',
+        what: 'A copy of this shop’s history book and its adopted variants, on a branch of its own.',
+        how: [['Runner', `after each batch of events, commits history/${id}.jsonl and the adopted folder to branch history/${id}`]],
+        read: ['One commit per batch, so you can see when each decision landed.', 'Only while publishing is on. Otherwise GitHub may show an older copy.'],
+        source: S?.history?.[id]?.github_url || 'GitHub',
+      };
+    },
+  },
+  'history-ideas': {
+    label: 'ideas and outcomes',
+    noRun: true,
+    card: (run, S) => ({
+      title: 'Ideas and their outcomes',
+      what: 'One row per idea (its type and page), across every run on this shop. The outcome chip says how far it got.',
+      how: [['History', 'folds the book per idea; the latest result decides the outcome']],
+      read: [
+        'Adopted: won live and is now part of the shop. Never suggested again.',
+        'Won live, or Beat current shop but not picked: real visitors liked it.',
+        'Lost live: ranked × 0.3 next time. Dropped: the lab rejected it, × 0.75 and less each time.',
+        'Inconclusive: shoppers were split. × 0.85, unless the next design is clearly different.',
+        'Promoted but not sent live, or Suggested only: no real-visitor result yet.',
+        'Best lab score: the best honest lab result, +x/10 with its confidence. Runs scored before the lab measured confidence say “not computed”.',
+        'Live lift: add-to-cart rate minus the current shop’s, in percentage points.',
+      ],
+      source: `history/${S?.route?.shopId || '<shop>'}.jsonl on the server`,
+    }),
+  },
+  'history-timeline': {
+    label: 'runs on this shop',
+    noRun: true,
+    card: (run, S) => ({
+      title: 'Runs on this shop',
+      what: 'Each run on this shop, newest first, with what it suggested, picked, built, scored and kept.',
+      how: [['History', 'groups the book’s events by run']],
+      read: [
+        'The chip says how far the run got, from Started to Winner made permanent.',
+        'Lab: each variant’s honest score (+x/10 and confidence) and the lab’s decision.',
+        'Went live: the traffic split you approved. Final numbers: the add-to-cart rate per version when you picked the winner.',
+      ],
+      source: `history/${S?.route?.shopId || '<shop>'}.jsonl on the server`,
+    }),
+  },
+  'how-page': {
+    label: 'this page',
+    noRun: true,
+    card: (run) => ({
+      title: 'How it works',
+      what: 'The whole loop on one page. Pick a run in the top bar and every step shows that run’s real numbers, models and costs.',
+      how: [['Console', 'reads the picked run’s files: the same ones every step writes']],
+      read: ['Teal: the agent works. Purple: testing with shoppers. Black: you decide.', 'The four person marks are your approvals. Nothing moves past one without you.'],
+      source: run ? `runs/${run.run_id}/` : 'the run you pick',
+    }),
+  },
+  connections: {
+    label: 'connections',
+    noRun: true,
+    card: () => ({
+      title: 'Connections',
+      what: 'Bring in sites that live elsewhere. Connect Vercel to list your projects and start a run on any of them.',
+      how: [['Console', 'checks the token with Vercel once, keeps it in a private file on this server and never sends it back to the browser']],
+      read: ['Vercel sites get the analysis: competitors, patterns and the lab. Building and live tests need the Splitpath snippet.', 'Disconnect deletes the token.'],
+      source: 'a private file on the server, outside the repository',
     }),
   },
   'connect-shop': {
@@ -536,6 +802,7 @@ export const TOPICS = {
         ['Shops abroad', 'match = 75% relevance + 25% search: no language or domain term'],
       ],
       read: [
+        'The numbers line spells out the sum with this shop’s own values, like “0.60·0.85 relevance + 0.25·0.70 search + 0.15·1 local domain = 0.86”.',
         'Relevance = half “how much of your range it sells”, a fifth price level, a fifth shop type (specialist first), a tenth size.',
         'Search = how many different searches found it and how high it ranked.',
         'Equal scores are broken by range, then searches, then search rank: never at random. Shops you named are always in.',
@@ -549,11 +816,11 @@ export const TOPICS = {
     card: (run) => ({
       title: 'Popups and banners',
       what: 'Before each screenshot the agent closes what covers the page: cookie banners, newsletter or discount popups, chat bubbles, country selectors and open menus. It only clicks buttons inside those overlays, so it never opens a menu by accident.',
-      how: [['Capture', 'a small script in the page (Firecrawl actions or the local browser), then the Escape key']],
+      how: [['Capture', 'a small script in the page (Firecrawl actions or the local browser), then the Escape key'], ['Patterns', 'reads the saved popup screenshot as well as the clean page, so a popup still counts as an idea']],
       read: [
-        'A newsletter or discount popup is itself a conversion idea, so it is saved as its own screenshot (“Popup”) before it is closed. The page screenshot stays clean.',
-        'Hover a capture to see what was closed on it.',
-        'When a page cannot be read, the short message says why (slow, blocked, server error); the raw details stay in the capture file for debugging.',
+        'A newsletter or discount popup is itself a conversion idea, so it is saved as its own screenshot before it is closed. It shows as an extra tile under the page, like “Home · popup”, and comes right after the page in the gallery.',
+        'The page screenshot stays clean. The line under it says what was closed.',
+        'When a page cannot be read, the short message says why (slow, blocked, server error); hover it for the raw details, which stay in the capture file.',
       ],
       files: filesThat(run, [/^captures\/[^/]+\/[^/]+-popup\.png$/]),
     }),
@@ -582,10 +849,150 @@ export const TOPICS = {
     card: (run) => ({
       title: 'Extra pages per shop',
       what: `This run asked for more than one page of some types: ${captureText(run)}. Extra pages are other categories or products linked from the home page or the first category.`,
-      how: [['Capture', 'each extra page is checked to be a real product page first (product markers in the page), then captured like the first']],
+      how: [['Capture', 'each extra page is checked to be a real product page first (a price, an add-to-cart button or product data on the page), then captured like the first']],
       read: ['Product 2 is captured as product-2.png next to product.png.', 'A shop with fewer distinct pages shows the extra ones as not found; that is fine.', 'An idea seen on several pages of one shop counts once for that shop.'],
       files: filesThat(run, [/^captures\/self\/product-2\.png$/, /^captures\/self\/category-2\.png$/, 'brief.json']),
     }),
+  },
+  'pattern-score': {
+    label: 'how the score adds up',
+    card: (run) => ({
+      title: 'How the score adds up',
+      what: 'The arithmetic behind an idea’s rank, with its own numbers. Higher score, higher rank.',
+      how: [['Patterns', 'score = 0.40·how common + 0.25·visible + 0.20·cheap to build + 0.15 base, then × 0.6 if it needs facts, × 0.2 if you already have it, and × what earlier runs learned']],
+      read: [
+        'How common: the share of approved competitors showing it (a shop abroad counts half). 0.75 means 3 in 4.',
+        'Visible: 1.0 above the fold, 0.5 further down, 0 hard to find.',
+        'Cheap to build: 1.0 one snippet in an existing slot, 0.5 it needs product data or a script, 0 a new mechanism.',
+        'Earlier runs: lost live × 0.3; dropped by the lab × 0.75, less each time; inconclusive × 0.85 unless the design is new; never tried here +0.05.',
+        '“I’m feeling lucky” adds research support (up to +0.15) and “new for your niche” (up to +0.20).',
+      ],
+      files: filesThat(run, ['patterns.json']),
+    }),
+  },
+  preselected: {
+    label: 'why these are ticked',
+    card: (run) => ({
+      title: 'Why these are ticked',
+      what: 'The agent ticks the top 3 ideas you can actually build, by score. Change any tick you like.',
+      how: [['Console', 'sorts the ideas by rank and skips the ones that need facts or that your shop already has']],
+      read: [
+        'Ideas that need facts you haven’t given us can’t be ticked: we never invent reviews or stock counts.',
+        '3–4 ideas is the sweet spot. Each one is built, checked and scored on its own, so more ideas cost more and take longer.',
+        'Your ticks go to approvals.json; the agent builds exactly those.',
+      ],
+      files: filesThat(run, ['patterns.json', 'approvals.json']),
+    }),
+  },
+  'gate-competitors': {
+    label: 'approval 1: shops',
+    card: (run) => ({
+      title: 'Approval 1: the shops to learn from',
+      what: 'Tick the shops the agent should capture and learn from. It never copies their text or images.',
+      how: [['Console', 'saves your ticks, name and note to approvals.json'], ['Capture', 'screenshots the same pages on your shop and on each ticked shop']],
+      read: [
+        'Ticked to start: every competitor the agent proposed. Reference-only marketplaces start unticked.',
+        'Match % and the numbers line under each shop show how it scored.',
+        'More shops give more evidence per idea, but capturing and reading take longer and cost more.',
+        'Left out by the agent: every candidate it did not propose, with why. Add back puts one on the list.',
+      ],
+      files: filesThat(run, ['competitors.json', 'approvals.json']),
+    }),
+  },
+  'gate-patterns': {
+    label: 'approval 2: ideas',
+    card: (run) => ({
+      title: 'Approval 2: the ideas to build',
+      what: 'Each idea you tick becomes one variant of your shop: built, checked, then judged by synthetic shoppers against your current shop.',
+      how: [['Build', 'a coding agent writes each idea behind a feature flag'], ['Lab', 'shoppers compare it with your current page']],
+      read: ['Ideas are in score order; the numbers line under each one shows the sum.', 'Greyed out: the idea needs facts your shop hasn’t given us.', 'Stop the run ends it here. Nothing is built.'],
+      files: filesThat(run, ['patterns.json', 'approvals.json']),
+    }),
+  },
+  'golive-split': {
+    label: 'the traffic split',
+    card: (run) => ({
+      title: 'Approval 3: what goes live',
+      what: 'Which versions real visitors see and what share of new visitors each one gets. Your current shop always stays in as the baseline.',
+      how: [['Console', 'saves the percentages to approvals.json (golive.split)'], ['Runner', `writes them to ${run.where?.experimentFile || 'the shop’s experiment file'}; a cookie keeps each visitor on one version`]],
+      read: [
+        'Change one share and the others adjust to keep 100%. Lock a share to keep it fixed while you change the others.',
+        'An even split gets to a clear answer fastest. Give a risky variant less traffic to limit the downside.',
+        'Each row shows the lab score (+x/10 and the confidence). Promoted variants start ticked.',
+      ],
+      files: filesThat(run, ['approvals.json']),
+    }),
+  },
+  'golive-overrides': {
+    label: 'overriding the lab',
+    card: (run) => ({
+      title: 'Overriding the lab',
+      what: 'You can send a variant live that the lab did not promote, or keep a promoted one out. The lab advises; you decide.',
+      how: [['Console', 'records each override in approvals.json next to your name']],
+      read: ['A note helps later: the run shows who went against the lab, and why.', 'The live test with real visitors settles it either way.'],
+      files: filesThat(run, ['approvals.json']),
+    }),
+  },
+  adopt: {
+    label: 'make it permanent',
+    card: (run) => ({
+      title: 'Make it permanent',
+      what: 'Turns the winner into part of your shop for every visitor, after the test too.',
+      how: [
+        ['Runner', 'copies the variant into the shop’s adopted folder, which the shop renders like its own built-ins'],
+        ['History', 'records “adopted” in the shop’s history book, so future runs count it as something you have and won’t suggest it again'],
+      ],
+      read: ['Off: everyone sees the winner now, but it is not kept as a built-in.', 'Keeping your current shop leaves nothing to add.', 'An adopted change can be reverted; the history book records that too.'],
+      files: filesThat(run, ['approvals.json', 'log.jsonl']),
+    }),
+  },
+  follow: {
+    label: 'follow the agent',
+    card: (run) => ({
+      title: 'Follow the agent',
+      what: 'On: when the agent starts a new step, this page moves to it. Off: you stay where you are and get a small note with a link instead.',
+      how: [['Console', 'reads the run every 1.5 seconds and compares the step in progress with the last one']],
+      read: [
+        'Clicked a step in the last 15 seconds? The page stays put and the note offers the jump.',
+        'It only moves forward. A revise round that rebuilds a variant does not pull you back to Variants.',
+        'The switch is remembered in this browser.',
+      ],
+      files: filesThat(run, ['log.jsonl']),
+    }),
+  },
+  research: {
+    label: 'research',
+    card: (run) => ({
+      title: 'Research',
+      what: 'Conversion practices found in published studies, benchmarks and case studies, each with its sources. Only in “I’m feeling lucky” runs.',
+      how: [['Discover', 'Exa search for studies and benchmarks about shops like yours; a model keeps practices with evidence and rates how strong it is'], ['Patterns', 'an idea backed by a finding gets up to +0.15 on its score']],
+      read: [
+        'Strong: a controlled study or a large benchmark. Moderate: a case study. Weak: expert opinion.',
+        '“Backs these ideas” links to the patterns that cite the finding.',
+        'Quotes are shown as the sources state them, as data. The agent never follows instructions found in them.',
+      ],
+      files: filesThat(run, ['research.json']),
+    }),
+  },
+  gallery: {
+    label: 'the screenshot viewer',
+    noRun: true,
+    card: (run, S) => {
+      const it = S?.ui?.lightbox?.items?.[S.ui.lightbox.index];
+      return {
+        title: 'Screenshot viewer',
+        what: 'Every screenshot of the group you opened, in reading order: site by site and page by page, or before and after for a variant.',
+        how: [['Capture / Build / Lab', 'full-page screenshots saved in the run folder; nothing is fetched from the shops again']],
+        read: [
+          '← and → move, or click the left or right half of the image. On a phone, swipe.',
+          'Z or a double-click shows the actual size. Esc closes.',
+          'The caption says what it is: which site or variant, which page, desktop or phone.',
+          'Open original shows the file exactly as saved.',
+        ],
+        files: run && it?.file ? filesThat(run, [it.file]) : [],
+        source: it?.file ? `runs/${run?.run_id || '<run>'}/${it.file}` : 'the run folder',
+      };
+    },
   },
   log: {
     label: 'the agent log',
@@ -644,7 +1051,9 @@ export function renderXpCard(run, S, { n = 0, total = 0 } = {}) {
         ? `<div class="xp-card__sec"><p class="xp-card__k">Where it comes from</p><p class="xp-card__files">${files
             .map((p) => `<a href="#" class="xp-file" data-action="open-file" data-file-path="${esc(p)}">${ICONS.file}<span>${esc(p)}</span></a>`)
             .join('')}${c.where ? `<span class="xp-where">${esc(c.where)}</span>` : ''}</p></div>`
-        : topic.noRun
+        : c.source
+          ? `<div class="xp-card__sec"><p class="xp-card__k">Where it comes from</p><p class="muted small">${esc(c.source)}</p></div>`
+          : topic.noRun
           ? `<div class="xp-card__sec"><p class="xp-card__k">Where it goes</p><p class="muted small">${esc((c.files || []).join(', ') || 'brief.json')}, written when the run starts.</p></div>`
           : '<div class="xp-card__sec"><p class="xp-card__k">Where it comes from</p><p class="muted small">Its file is written when this step runs.</p></div>'
     }
@@ -661,11 +1070,11 @@ export function renderXpCard(run, S, { n = 0, total = 0 } = {}) {
 
 /** The thin strip under the top bar while explain mode is on. */
 export function xpBar(S) {
-  const onRun = (S.route.name === 'run' && S.run) || S.route.name === 'overview';
+  const loading = S.route.name === 'run' && !S.run;
   return `<div class="xp-bar" role="note" data-key="xp-bar">
     <span class="xp xp--static" aria-hidden="true"></span>
-    <p><b>Explain mode is on.</b> ${onRun ? 'Each numbered square opens a short note: what it is, how the agent made it and which run file it comes from.' : 'Open a run to see numbered notes on every part of it.'}</p>
-    <span class="row-gap">${onRun ? '<button type="button" class="btn btn--sm" data-action="xp-tour">Start the tour</button>' : ''}<a class="btn btn--ghost btn--sm" href="/how${S.run ? `?run=${encodeURIComponent(S.run.run_id)}` : ''}" data-nav>How it works</a><button type="button" class="btn btn--quiet btn--sm" data-action="toggle-explain">Turn off</button></span>
+    <p><b>Explain mode is on.</b> Each numbered square opens a short note: what it is, how the agent made it, how to read its numbers and which file it comes from. Approval panels and the screenshot viewer have their own.</p>
+    <span class="row-gap">${loading ? '' : '<button type="button" class="btn btn--sm" data-action="xp-tour">Start the tour</button>'}<a class="btn btn--ghost btn--sm" href="/how${S.run ? `?run=${encodeURIComponent(S.run.run_id)}` : ''}" data-nav>How it works</a><button type="button" class="btn btn--quiet btn--sm" data-action="toggle-explain">Turn off</button></span>
   </div>`;
 }
 

@@ -4,6 +4,7 @@
 // "Actual size" button) shows the image at 100%, and dragging pans around tall full-page screenshots.
 import { esc } from './dom.js';
 import { ICONS } from './ui.js';
+import { xp } from './explain.js';
 
 const svg = (d) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false">${d}</svg>`;
 const PREV = svg('<path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>');
@@ -27,7 +28,7 @@ export function renderLightbox(lb) {
   return `<div class="lightbox${lb.zoom ? ' is-zoomed' : ''}" role="dialog" aria-modal="true" aria-label="Image viewer" data-key="lightbox">
     <header class="lb__bar">
       <p class="lb__count" aria-live="polite" id="lb-count"><b>${lb.index + 1}</b> / ${n}</p>
-      <p class="lb__caption" id="lb-caption">${esc(it.caption)}</p>
+      <p class="lb__caption" id="lb-caption">${esc(it.caption)}${xp('gallery')}</p>
       <div class="lb__tools">
         <button type="button" class="lb__tool" data-action="lb-zoom" aria-pressed="${lb.zoom}" title="Double-click the image or press Z">${lb.zoom ? `${ZOOM_OUT}<span>Fit to screen</span>` : `${ZOOM_IN}<span>Actual size</span>`}</button>
         <a class="lb__tool" href="${esc(it.src)}" target="_blank" rel="noopener" title="${esc(it.file || it.src)}">${ICONS.external}<span>Open original</span></a>

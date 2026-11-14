@@ -18,6 +18,8 @@ export const OUTCOMES = {
 };
 
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+/** Drop the old " (best lab score 0.97)" from a history note. */
+export const stripOldScore = (note) => String(note || '').replace(/\s*\(best lab score [0-9.]+\)/g, '');
 
 /** Pure: events (ledger lines) + summary (summarizeHistory) -> what the page shows. */
 export function buildHistoryView(shopId, events, summary) {
@@ -53,7 +55,8 @@ export function buildHistoryView(shopId, events, summary) {
       }
       case 'lab_scored': {
         const rounds = r.lab[e.variant_id]?.rounds || [];
-        rounds.push({ revision: d.revision ?? 0, probability: num(d.probability), decision: d.decision ?? null, persona_count: d.persona_count ?? null });
+        // Lab v3 events carry confidence + effect_points (+ flags); older ones only the uncalibrated probability.
+        rounds.push({ revision: d.revision ?? 0, probability: num(d.probability), confidence: num(d.confidence), effect_points: num(d.effect_points), flags: Array.isArray(d.flags) ? d.flags.filter((f) => typeof f === 'string') : [], decision: d.decision ?? null, persona_count: d.persona_count ?? null });
         r.lab[e.variant_id] = { variant_id: e.variant_id, key: e.pattern_key, title: e.title, rounds, ...rounds.at(-1) };
         break;
       }
@@ -99,6 +102,17 @@ export function buildHistoryView(shopId, events, summary) {
   });
   runs.sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));
 
+  // Best honest lab result per idea (highest confidence among lab v3 rounds), from the events themselves.
+  const bestLab = {};
+  for (const e of events) {
+    if (e?.event !== 'lab_scored' || !e.pattern_key) continue;
+    const d = e.data || {};
+    const c = num(d.confidence);
+    const eff = num(d.effect_points);
+    if (c == null || eff == null) continue;
+    const cur = bestLab[e.pattern_key];
+    if (!cur || c > cur.confidence) bestLab[e.pattern_key] = { confidence: c, effect_points: eff, flags: Array.isArray(d.flags) ? d.flags : [], run_id: e.run_id };
+  }
   const ideas = Object.values(summary || {}).map((h) => {
     const [type, page] = String(h.key).split('@');
     return {
@@ -112,11 +126,13 @@ export function buildHistoryView(shopId, events, summary) {
       times_proposed: h.times_proposed,
       times_tested: h.times_tested,
       best_probability: num(h.best_probability),
+      best_lab: bestLab[h.key] || null,
       live_rate_lift: num(h.live_rate_lift),
       last_decision: h.last_decision ?? null,
       last_run: h.last_run ?? null,
       runs: h.runs || [],
-      note: h.note || '',
+      // lib/history.js writes "(best lab score 0.97)": the old uncalibrated probability, never shown as a chance.
+      note: stripOldScore(h.note || ''),
     };
   });
   ideas.sort((a, b) => (OUTCOMES[a.outcome]?.order ?? 9) - (OUTCOMES[b.outcome]?.order ?? 9) || String(b.last_run).localeCompare(String(a.last_run)) || a.key.localeCompare(b.key));

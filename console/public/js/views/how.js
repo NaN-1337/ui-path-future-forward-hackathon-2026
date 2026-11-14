@@ -1,8 +1,8 @@
 // "How it works": the agent loop as a diagram with the four approvals, a sentence per step, where things live
 // and a short glossary. With a run selected, every step shows that run's real numbers, models and costs.
 import { esc } from '../dom.js';
-import { headline, statusIcon, ICONS, modelName, money, num, prob, host, variantName, fileUrl } from '../ui.js';
-import { runModels, runCounts, DEFAULT_MODELS } from '../explain.js';
+import { headline, statusIcon, ICONS, modelName, money, num, host, variantName, fileUrl, labScore } from '../ui.js';
+import { runModels, runCounts, DEFAULT_MODELS, xp } from '../explain.js';
 
 const LOOP_SVG = `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3M12.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>`;
 
@@ -89,15 +89,15 @@ function stepRows(run, S) {
     {
       key: 'capture',
       name: 'Capture',
-      text: 'Opens the pages you picked when the run started (by default home, category, product and cart, one each; up to three category or product pages per shop) on your shop and each approved competitor, and saves a full-page screenshot plus the page structure. Product candidates are checked to be real product pages first, and links that would change something on the site (add to cart, wishlist) are never followed. Cookie banners, popups, chat bubbles and open menus are closed before each screenshot (a newsletter popup is kept as its own screenshot, since it is an idea in itself). Blocked or slow sites are skipped with a short reason.',
+      text: 'Opens the pages you picked when the run started (by default home, category, product and cart, one each; up to three category or product pages per shop) on your shop and each approved competitor, and saves a full-page screenshot plus the page structure. All shops are captured at the same time; the pages of one shop go one after another, a little over a second apart. Each page gets up to 30 seconds with Firecrawl, or 25 seconds in the local browser it falls back to. A shop is given up when its home page fails, after 2 failed pages (a missing page doesn’t count) or after 3 minutes, with a short reason. A product page only counts when it shows real product signals (a price, an add-to-cart button or product data), and links that would change something on the site (add to cart, wishlist) are never followed. Cookie banners, popups, chat bubbles and open menus are closed before each screenshot; a popup that was open is saved first as its own screenshot (“Home · popup”), so the patterns step still learns from it.',
       tools: ['Firecrawl', 'Playwright (headless Chrome)'],
       nums: run && capStage?.count ? [capStage.count, capStage.note || null, Object.entries(k.methods).map(([a, b]) => `${a} ${b}`).join(', ') || null] : null,
-      files: ['captures/<site>/<page>.png', 'captures/<site>/<page>.json', 'captures/<site>/<page>-<n>.png'],
+      files: ['captures/<site>/<page>.png', 'captures/<site>/<page>.json', 'captures/<site>/<page>-<n>.png', 'captures/<site>/<page>-popup.png'],
     },
     {
       key: 'patterns',
       name: 'Patterns',
-      text: 'A vision model looks at every screenshot, marks conversion patterns from a fixed list (banners, popups, social proof, offer framing and more) and ranks the ones your shop doesn’t have.',
+      text: 'A vision model looks at every screenshot, marks conversion patterns from a fixed list (banners, popups, social proof, offer framing and more) and ranks the ones your shop doesn’t have. Score = 0.40·how common + 0.25·visible + 0.20·cheap to build + 0.15, then × 0.6 when it needs facts you haven’t given, × 0.2 when you already have it, and × what earlier runs on your shop learned (lost live × 0.3, dropped × 0.75, never tried +0.05). Every idea shows that sum with its own numbers, and the approval starts with the top 3 buildable ideas ticked.',
       tools: [`Vision: ${modelName(m.vision || DEFAULT_MODELS.vision)}`],
       nums: run && pats.length ? [`${pats.length} ideas`, `${pats.filter((p) => p.needs_facts).length} need facts`, spend(cost.patterns)] : null,
       files: ['patterns.json', 'patterns/evidence/*.png'],
@@ -116,10 +116,10 @@ function stepRows(run, S) {
       key: 'lab',
       name: 'Lab',
       loop: 'revise',
-      text: 'Synthetic shoppers compare a screenshot of your current page with the variant and say where they’d rather buy. First comes a fairness check with two identical pages. A split vote sends the variant back to Build with the shoppers’ objections.',
-      tools: [`Shoppers: ${modelName(m.lab || DEFAULT_MODELS.lab)}`, `${run?.brief?.options?.persona_count || 20} personas`],
-      nums: run && (run.lab?.aa || results.length) ? [run.lab.aa ? `A/A ${prob(run.lab.aa.probability)}` : null, `${results.length} scored`, `${results.filter((r) => r.decision === 'promote').length} promoted`, `${k.revises} revise ${k.revises === 1 ? 'round' : 'rounds'}`, `${num(k.votes)} votes`, spend(cost.lab)] : null,
-      files: ['lab/aa.json', 'lab/<variant>.json', 'lab/votes/*.jsonl'],
+      text: 'A shopper panel built for your shop (groups of customers from your brief and catalog, reused while those stay the same) compares a screenshot of your current page with the variant: each shopper rates both from 1 to 10 and picks one. First comes a fairness check with two identical pages. The result is the effect, the average rating gain out of 10, plus the picks and a confidence that groups the votes by AI model family, so many answers from one model count as one opinion. Promote needs confidence 0.80 or more, an effect of +0.5 or more, more picks than your shop and at least a quarter picking it; drop at confidence 0.20 or less, or −0.5 with more picks for your shop. Anything in between is revised once with the shoppers’ objections, then it is your call; when shoppers find neither page relevant, or the panel was built for another shop, the lab asks you. Synthetic shoppers predict the direction about 7 times in 10: the live test decides.',
+      tools: [`Shoppers: ${modelName(m.lab || DEFAULT_MODELS.lab)}${(run?.lab?.results && Object.values(run.lab.results).some((r) => (r.models || []).length > 1)) ? ' and other model families' : ''}`, `${run?.brief?.options?.persona_count || 20} personas`],
+      nums: run && (run.lab?.aa || results.length) ? [run.lab.aa ? `A/A ${labScore(run.lab.aa).computed ? `confidence ${labScore(run.lab.aa).confidence.toFixed(2)}` : 'done'}` : null, `${results.length} scored`, `${results.filter((r) => r.decision === 'promote').length} promoted`, `${k.revises} revise ${k.revises === 1 ? 'round' : 'rounds'}`, `${num(k.votes)} votes`, spend(cost.lab)] : null,
+      files: ['lab/personas/pool.json', 'lab/aa.json', 'lab/<variant>.json', 'lab/votes/*.jsonl'],
     },
     { gate: 'golive', n: 3, text: 'You choose what goes live and how to split the traffic.' },
     {
@@ -200,8 +200,10 @@ const GLOSSARY = [
   ['Control', 'Your shop as it is today. Every test compares against it, so you always know what “better” means.'],
   ['Variant', 'Your shop with one change, built from one idea. It lives behind a feature flag, so control is never touched.'],
   ['Arm', 'One version in the live test, control included. Each visitor is put in one arm and stays there.'],
-  ['A/A check', 'A fairness test: shoppers compare two identical pages. A fair lab lands near 0.50.'],
-  ['P(better)', 'The lab’s estimate of the chance a variant beats control, from 0 to 1. 0.80 or more means promote, 0.20 or less means drop.'],
+  ['A/A check', 'A fairness test: shoppers compare two identical pages. A fair lab lands near 0.50 confidence.'],
+  ['Effect', 'How many points out of 10 shoppers rated the variant above control, on average. +0.5 or more is needed to promote.'],
+  ['Lab confidence', 'How sure the lab is that shoppers prefer the variant, from 0 to 1 (0.50 = no idea), with votes grouped by AI model family. Not the chance to win the live test.'],
+  ['Shopper panel', 'The synthetic shoppers built for one shop, in groups of customer types. Every variant of a run is judged by the same panel.'],
   ['Confidence interval', 'The range the true rate likely sits in (95% sure). With few visitors it is wide; it narrows as visitors arrive.'],
   ['Add-to-cart rate', 'Visitors who put at least one item in the cart, divided by all visitors of that version. The number the live test compares.'],
   ['Revise', 'When shoppers are split, the agent rebuilds the variant with their objections as the brief and tests it again, once.'],
@@ -226,7 +228,7 @@ export function renderHow(S) {
       }
     </header>
     <section class="card how-loop" aria-labelledby="how-loop-title">
-      <div class="card__head"><h2 class="h3" id="how-loop-title">The loop</h2><span class="muted small">Teal loops are the agent changing its plan from a result.</span></div>
+      <div class="card__head"><h2 class="h3" id="how-loop-title">The loop${xp('how-page')}</h2><span class="muted small">Teal loops are the agent changing its plan from a result.</span></div>
       ${diagram(run)}
     </section>
     <div class="how-cols block">

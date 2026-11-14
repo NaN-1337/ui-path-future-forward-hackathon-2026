@@ -189,6 +189,14 @@ function runHeader(run, view, ui) {
 
     </dl></div>
     <div class="runhead__actions">
+      ${
+        ['done', 'stopped'].includes(run.status)
+          ? ''
+          : `<span class="follow-wrap"><label class="switch follow-switch" title="Move this page to each new step the agent starts">
+              <input type="checkbox" id="follow-agent" data-action="toggle-agent-follow"${ui.follow ? ' checked' : ''}>
+              <span class="switch__track" aria-hidden="true"></span><span>Follow the agent</span>
+            </label>${xp('follow')}</span>`
+      }
       ${run.status === 'paused' || run.status === 'error' ? `<button type="button" class="uip-cta btn-cta" data-action="resume" data-run="${esc(run.run_id)}">${ICONS.play}Resume</button>` : ''}
       ${view !== 'log' ? `<button type="button" class="btn btn--quiet btn--sm rail-toggle" data-action="toggle-rail" aria-pressed="${!ui.railHidden}">${ICONS.activity}${ui.railHidden ? 'Show activity' : 'Hide activity'}</button>` : ''}
     </div>

@@ -1,7 +1,7 @@
 // The four approvals, each as a focused slide-over. Form state lives in S.ui.forms[gate]; it is sent to /api/runs/:id/approve/:gate.
 import { esc, attr } from '../dom.js';
-import { GATE_COPY, statusIcon, chip, host, prob, DECISION_COPY, ICONS, headline, pct } from '../ui.js';
-import { patternRow, siteKindChip, evidenceList, abroadChip, leftOutList, slotKeys, slotLabel, scoreLine } from './stages.js';
+import { GATE_COPY, statusIcon, chip, host, DECISION_COPY, ICONS, headline, labScoreHtml } from '../ui.js';
+import { patternRow, siteKindChip, evidenceList, abroadChip, leftOutList, slotKeys, slotLabel, scoreLine, preselectedIds } from './stages.js';
 import { xp } from '../explain.js';
 import { armCards, resultsNote, liveArms, noiseNote } from './live.js';
 import { evenSplit, isValidSplit, splitSentence } from '../split.js';
@@ -13,8 +13,8 @@ export function defaultForm(run, gate, results) {
     return { items: sites.filter((s) => s.kind !== 'reference').map((s) => s.id), comment: '' };
   }
   if (gate === 'patterns') {
-    const pats = [...(run.patterns?.patterns || [])].sort((a, b) => a.rank - b.rank);
-    return { items: pats.filter((p) => !p.needs_facts && !p.we_have).slice(0, 3).map((p) => p.id), comment: '', showAll: false };
+    // The top 3 ideas that can be built, by score (stages.js preselectedIds: also shown as "Pre-selected" on each card).
+    return { items: preselectedIds(run), comment: '', showAll: false };
   }
   if (gate === 'golive') {
     const items = Object.values(run.phases)
@@ -37,7 +37,8 @@ function competitorsBody(run, form, ui = {}) {
   const abroad = sites.filter((x) => x.abroad).length;
   const slots = slotKeys(run);
   const pagesText = slots.length === 4 && slots.every((k) => !k.includes('-')) ? 'home, category, product and cart pages' : `${slots.map(slotLabel).join(', ').toLowerCase()} pages`;
-  return `<p class="panel__lede">The agent found ${sites.length - insp} shops that look like yours${abroad ? ` (${abroad} from other countries${xp('abroad')})` : ''}${insp ? ` and ${insp} top ${insp === 1 ? 'shop' : 'shops'} from other niches to learn from (“Inspiration”, picked on evidence that they convert well)` : ''}. It will capture their ${pagesText} and learn from what they do. It never copies their text or images.</p>
+  const firstScored = sites.find((x) => typeof x.score === 'number' && x.kind !== 'inspiration')?.id; // the match-score note sits on the first one
+  return `<p class="panel__lede">${xp('gate-competitors')}The agent found ${sites.length - insp} shops that look like yours${abroad ? ` (${abroad} from other countries${xp('abroad')})` : ''}${insp ? ` and ${insp} top ${insp === 1 ? 'shop' : 'shops'} from other niches to learn from (“Inspiration”, picked on evidence that they convert well)` : ''}. It will capture their ${pagesText} and learn from what they do. It never copies their text or images.</p>
   <div class="pick-list">${sites
     .map((s) => {
       const on = form.items.includes(s.id);
@@ -45,9 +46,9 @@ function competitorsBody(run, form, ui = {}) {
         <input type="checkbox" name="items" value="${esc(s.id)}" data-gate-item="competitors"${attr('checked', on)}>
         <span class="pick-mark" aria-hidden="true"></span>
         <span class="pick-card__body">
-          <span class="pick-card__title"><b>${esc(s.name)}</b><span class="muted">${esc(host(s.url))}</span>${s.kind !== 'competitor' ? siteKindChip(s) : ''}${abroadChip(s)}${typeof s.score === 'number' && s.kind !== 'inspiration' ? `<span class="muted small">${Math.round(s.score * 100)}% match</span>` : ''}</span>
+          <span class="pick-card__title"><b>${esc(s.name)}</b><span class="muted">${esc(host(s.url))}</span>${s.kind !== 'competitor' ? siteKindChip(s) : ''}${abroadChip(s)}${typeof s.score === 'number' && s.kind !== 'inspiration' ? `<span class="muted small">${Math.round(s.score * 100)}% match</span>${s.id === firstScored ? xp('match-score') : ''}` : ''}</span>
           <span class="pick-card__text">${s.kind === 'inspiration' ? '<b>Why:</b> ' : ''}${esc(s.reason)}</span>
-          ${s.kind !== 'inspiration' ? scoreLine(run, s).replace(/^<p /, '<span ').replace(/<\/p>$/, '</span>') : ''}
+          ${s.kind !== 'inspiration' ? scoreLine(run, s, { tag: 'span' }) : ''}
           ${s.kind === 'inspiration' ? evidenceList(s, { open: false }) : ''}
         </span>
       </label>`;
@@ -60,8 +61,10 @@ function patternsBody(run, form) {
   const pats = [...(run.patterns?.patterns || [])].sort((a, b) => a.rank - b.rank);
   const shown = form.showAll ? pats : pats.slice(0, 8);
   const n = form.items.length;
-  return `<p class="panel__lede">Each idea you pick becomes one variant of your shop. The agent builds it, checks it and lets shoppers compare it with your current shop. Ideas that need facts you don’t have, like real reviews, can’t be picked: we won’t invent them.</p>
-  <div class="patterns patterns--pick" data-gallery="patterns-pick">${shown.map((p) => patternRow(run, p, { selectable: true, checked: form.items.includes(p.id), compact: true })).join('')}</div>
+  const pre = new Set(preselectedIds(run));
+  return `<p class="panel__lede">${xp('gate-patterns')}Each idea you pick becomes one variant of your shop. The agent builds it, checks it and lets shoppers compare it with your current shop. Ideas that need facts you don’t have, like real reviews, can’t be picked: we won’t invent them.</p>
+  <p class="panel__pre muted small" data-xp-host>${ICONS.agent}<span>Pre-selected: the top ${pre.size} ideas by score that can be built. Change any tick.</span>${xp('preselected')}</p>
+  <div class="patterns patterns--pick" data-gallery="patterns-pick">${shown.map((p, i) => patternRow(run, p, { selectable: true, checked: form.items.includes(p.id), compact: true, preselected: pre.has(p.id), explain: i === 0 })).join('')}</div>
   ${pats.length > 8 ? `<button type="button" class="btn btn--ghost block-btn" data-action="gate-show-all">${form.showAll ? 'Show top 8' : `Show all ${pats.length} ideas`}</button>` : ''}
   <p class="panel__count${n > 4 ? ' is-warn' : ''}" data-count>${n} picked. ${n > 4 ? 'More than 4 takes longer and costs more.' : n < 3 ? 'We suggest 3–4.' : 'Good choice.'}</p>`;
 }
@@ -100,15 +103,15 @@ function goliveBody(run, form) {
     if (on && d !== 'promote') overrides.push(`${p.title}: the lab said ${DECISION_COPY[d]?.label.toLowerCase() || d}, you send it live.`);
     if (!on && d === 'promote') overrides.push(`${p.title}: the lab said promote, you keep it out.`);
   }
-  return `<p class="panel__lede">These variants passed their checks and were scored by shoppers. Pick which ones real visitors see and what share of visitors each one gets. Your current shop always stays in the test as the baseline.</p>
+  return `<p class="panel__lede">${xp('golive-split')}These variants passed their checks and were scored by shoppers. Pick which ones real visitors see and what share of visitors each one gets. Your current shop always stays in the test as the baseline.</p>
   <div class="golive">
-    <div class="golive__head"><span>Version</span><span>Share of visitors</span></div>
+    <div class="golive__head"><span>Version · lab score${xp('labscore')}</span><span>Share of visitors</span></div>
     ${row('control', 'Current shop', '<span class="muted small">Baseline, always included</span>', true, true)}
     ${ph
       .map((p) => {
         const r = run.lab.results[p.variant_id];
         const d = p.decision || r?.decision;
-        return row(p.variant_id, p.title, `<span class="golive-row__lab"><span class="prob-inline">P ${prob(r?.probability)}</span>${chip(`Lab: ${DECISION_COPY[d]?.label || d}`, DECISION_COPY[d]?.tone)}</span>`, form.items.includes(p.variant_id), false);
+        return row(p.variant_id, p.title, `<span class="golive-row__lab">${r ? labScoreHtml(r) : '<span class="muted small">Not scored</span>'}${chip(`Lab: ${DECISION_COPY[d]?.label || d}`, DECISION_COPY[d]?.tone)}</span>`, form.items.includes(p.variant_id), false);
       })
       .join('')}
   </div>
@@ -122,21 +125,21 @@ function goliveBody(run, form) {
     .join('')}</div>
   <p class="split-say" id="split-say">${esc(splitSentence(live, form.pct, name))}</p>
   <p class="muted small">Change one share and the others adjust to keep the total at 100%. Lock a share to keep it fixed.${free.length <= 1 && live.length > 1 ? ' Unlock another version to change this one.' : ''}</p>
-  ${overrides.length ? `<div class="note note--people">${ICONS.person}<span><b>You’re overriding the lab.</b> ${overrides.map(esc).join(' ')}</span></div>` : ''}
+  ${overrides.length ? `<div class="note note--people">${ICONS.person}<span><b>You’re overriding the lab.</b>${xp('golive-overrides')} ${overrides.map(esc).join(' ')}</span></div>` : ''}
   ${others.length ? `<p class="muted small">Not available: ${others.map((p) => `${esc(p.title)} (${p.phase === 'blocked' ? 'needs facts' : p.phase === 'failed' ? 'failed its checks' : 'not scored'})`).join(', ')}.</p>` : ''}`;
 }
 
 function winnerBody(run, form, results) {
   const w = form.items[0];
   const isControl = !w || w === 'control';
-  return `<p class="panel__lede">Ending the test sends every visitor to the version you pick. Pick the one with the best add-to-cart rate, or keep your current shop if nothing beats it.</p>
+  return `<p class="panel__lede">${xp('winner')}Ending the test sends every visitor to the version you pick. Pick the one with the best add-to-cart rate, or keep your current shop if nothing beats it.</p>
   ${resultsNote(results)}
   ${noiseNote(run, results)}
   ${armCards(run, results, { selectable: true, selected: w })}
   <label class="check check--toggle adopt${isControl ? ' is-disabled' : ''}">
     <input type="checkbox" id="winner-adopt" data-bind="forms.winner.adopt"${attr('checked', !isControl && form.adopt !== false)}${attr('disabled', isControl)}>
     <span class="switch__track" aria-hidden="true"></span>
-    <span><b>Make it permanent</b><br><span class="muted">${
+    <span><b>Make it permanent</b>${xp('adopt')}<br><span class="muted">${
       isControl
         ? 'You are keeping your current shop, so there is nothing to add.'
         : `${esc(run.phases[w]?.title || w)} becomes part of your shop for every visitor, after the test too. Future runs know your shop has it and won’t suggest it again.`
@@ -163,7 +166,10 @@ export function renderPanel(run, S) {
         <p class="panel__step"><span class="role role--people" aria-hidden="true"></span>Your approval ${copy.n} of 4</p>
         ${headline(`${copy.title}.`, 'h2', 'h1').replace('<h2 class="h1"', '<h2 class="h1" id="panel-title"')}
       </div>
-      <button type="button" class="icon-btn" data-action="close-panel" aria-label="Close">${ICONS.close}</button>
+      <span class="panel__tools">
+        <button type="button" class="xp-toggle xp-toggle--panel${S.ui.explain ? ' is-on' : ''}" data-action="toggle-explain" aria-pressed="${S.ui.explain}" title="Explain each part of this decision (press ?)"><span>Explain</span><kbd>?</kbd></button>
+        <button type="button" class="icon-btn" data-action="close-panel" aria-label="Close">${ICONS.close}</button>
+      </span>
     </header>
     <div class="panel__body">
       ${done && !pending ? `<div class="note note--people">${ICONS.person}<span>${done.approved ? 'Approved' : 'Stopped'} by ${esc(done.by)}. This step is closed.</span></div>` : ''}

@@ -14,6 +14,7 @@ import { wantedVotes } from './views/lab.js';
 import { renderHow } from './views/how.js';
 import { setExplain, renderXpCard, xpBar, TOPICS } from './explain.js';
 import { galleryFrom, renderLightbox, afterRender as galleryAfterRender, installGallery } from './gallery.js';
+import { followDecision } from './follow.js';
 
 const store = (() => {
   try {
@@ -46,7 +47,7 @@ const S = {
   run: null,
   runRaw: '',
   runMissing: false,
-  personas: null,
+  personas: {}, // run_id -> the run's shopper panel (lab/personas/pool.json, or the old fixed pool)
   votes: {},
   results: null,
   code: {},
@@ -60,6 +61,11 @@ const S = {
   fastUntil: 0,
   ui: {
     explain: remembered('splitpath.explain', '') === 'on',
+    // Follow the agent: the run page moves to each new step (default on, remembered per browser).
+    follow: remembered('splitpath.follow', 'on') !== 'off',
+    lastManualNav: 0,
+    autoNav: false,
+    focus: null,
     xp: null,
     xpPos: null,
     variantTab: 'overview',
@@ -123,9 +129,10 @@ function parseRoute() {
   return { name: 'overview' };
 }
 
-function navigate(url, { replace = false } = {}) {
+function navigate(url, { replace = false, auto = false } = {}) {
   if (replace) history.replaceState(null, '', url);
   else history.pushState(null, '', url);
+  S.ui.autoNav = auto;
   onRoute();
 }
 
@@ -152,7 +159,11 @@ function onRoute() {
       S.lastRunId = S.route.runId;
       remember('splitpath.lastRun', S.route.runId);
     }
+    // A view picked by the owner (a click, a link, the back button, a deep link) holds auto-follow off for 15 s.
+    if (S.route.view && !S.ui.autoNav) S.ui.lastManualNav = Date.now();
     if (S.run?.run_id !== S.route.runId || prev.runId !== S.route.runId) {
+      S.ui.focus = null;
+      for (const t of toastEl.querySelectorAll('.toast--act')) t.remove(); // a "Go to …" offer belongs to the run it came from
       S.run = null;
       S.runRaw = '';
       S.runMissing = false;
@@ -189,6 +200,7 @@ function onRoute() {
     remember('splitpath.historyShop', S.route.shopId);
     loadHistory(S.route.shopId);
   }
+  S.ui.autoNav = false;
   S.ui.scrollHash = location.hash ? location.hash.slice(1) : null;
   window.scrollTo(0, 0);
   document.querySelector('.main')?.scrollTo?.(0, 0);
@@ -302,9 +314,23 @@ function ingestRun(id, text, seq) {
       S.ui.feedSeen[id] ??= feedEntries(S.run).length;
       if (!S.route.view) S.view = defaultView(S.run);
     }
-    // The route's own view wins; otherwise follow the step that needs the user.
-    if (!S.route.view && S.run.pendingGate && S.ui.lastGate !== `${id}:${S.run.pendingGate}`) S.view = defaultView(S.run);
-    S.ui.lastGate = `${id}:${S.run.pendingGate}`;
+    // Follow the agent: a new step (or an approval it waits for) moves the page there, unless the owner just picked a
+    // view themselves or switched following off; then a toast offers the jump.
+    if (S.route.name === 'run') {
+      const d = followDecision({
+        prevFocus: first ? null : S.ui.focus,
+        next: S.run,
+        follow: S.ui.follow,
+        lastManualAt: S.ui.lastManualNav,
+        currentView: S.view,
+        busy: Boolean(S.ui.panel || S.ui.lightbox || S.ui.file || S.ui.xp), // never pull the page from under an open panel or note
+      });
+      S.ui.focus = d.focus;
+      if (d.action === 'navigate') {
+        toast(`${d.text}. Following the agent.`, 'running');
+        navigate(`/runs/${encodeURIComponent(id)}/${d.view}`, { replace: true, auto: true });
+      } else if (d.action === 'toast') toast(d.text, d.text.startsWith('Your turn') ? 'waiting' : 'running', { view: d.view, cta: d.cta });
+    }
     const want = S.ui.pendingApproveParam;
     if (want && S.run.pendingGate === want) {
       S.ui.pendingApproveParam = null;
@@ -352,13 +378,19 @@ async function loadResults() {
 async function ensureLabData() {
   const run = S.run;
   if (!run || S.view !== 'lab') return;
-  if (!S.personas) {
+  // The run's own shopper panel (lab/personas/pool.json); re-read when that file changes.
+  const pf = run.files.find((x) => x.path === 'lab/personas/pool.json');
+  const psig = pf ? `${pf.size}:${pf.mtime}` : 'fallback';
+  const cur = S.personas[run.run_id];
+  if (!cur || (cur.sig !== psig && !cur.loading)) {
+    S.personas[run.run_id] = { ...(cur || { segments: [], personas: [] }), sig: psig, loading: true };
     try {
-      S.personas = await (await fetch('/api/personas')).json();
-      render();
-    } catch {
-      S.personas = { segments: [], personas: [] };
+      const res = await fetch(`/api/runs/${encodeURIComponent(run.run_id)}/personas`, { cache: 'no-store' });
+      S.personas[run.run_id] = res.ok ? { ...(await res.json()), sig: psig, loading: false } : { segments: [], personas: [], sig: psig, loading: false, error: `HTTP ${res.status}` };
+    } catch (err) {
+      S.personas[run.run_id] = { segments: [], personas: [], sig: psig, loading: false, error: err.message };
     }
+    render();
   }
   for (const p of wantedVotes(run, S)) {
     const f = run.files.find((x) => x.path === p);
@@ -429,8 +461,8 @@ const TITLES = { overview: 'Overview', runs: 'Runs', how: 'How it works', histor
 
 function draw() {
   if (S.route.name === 'run' && S.run && !S.view) S.view = defaultView(S.run);
-  // Explain markers: run pages and the New-run form (its options have noRun topics).
-  setExplain(S.ui.explain && (S.route.name === 'run' || S.route.name === 'overview'));
+  // Explain markers on every page; approval panels and the screenshot viewer carry their own.
+  setExplain(S.ui.explain);
   const sidebar = renderSidebar(S);
   const topbar = renderTopbar(S);
   const page =
@@ -444,12 +476,16 @@ function draw() {
     appEl,
     `${sidebar}<div class="frame${S.ui.navOpen ? ' nav-open' : ''}">${topbar}${S.ui.explain ? xpBar(S) : ''}${page}</div>${S.ui.navOpen ? '<div class="scrim scrim--nav" data-action="toggle-nav"></div>' : ''}`,
   );
-  // An open explain card follows its marker; if the marker is gone (other view), the card closes.
-  const markers = [...appEl.querySelectorAll('.xp[data-xp]')];
-  if (S.ui.xp && !markers.some((m) => m.dataset.xp === S.ui.xp)) S.ui.xp = null;
-  for (const m of markers) m.setAttribute('aria-expanded', String(m.dataset.xp === S.ui.xp));
-  const xpIndex = S.ui.xp ? markers.findIndex((m) => m.dataset.xp === S.ui.xp) + 1 : 0;
-  morphInto(overlayEl, overlays({ n: xpIndex, total: markers.length }));
+  // An open explain card follows its marker; if the marker is gone (other view), the card closes. While a panel or the
+  // image viewer is open, only its own markers count (numbered from 1, see .panel/.lightbox counter-reset).
+  const panelHtml = S.ui.panel && S.run ? renderPanel(S.run, S) : '';
+  const lightboxHtml = S.ui.lightbox ? renderLightbox(S.ui.lightbox) : '';
+  const modalHtml = S.ui.file ? ' ' : lightboxHtml || panelHtml;
+  const keys = modalHtml ? [...modalHtml.matchAll(/data-action="xp-open" data-xp="([^"]+)"/g)].map((m) => m[1]) : [...appEl.querySelectorAll('.xp[data-xp]')].map((m) => m.dataset.xp);
+  if (S.ui.xp && !keys.includes(S.ui.xp)) S.ui.xp = null;
+  const xpIndex = S.ui.xp ? keys.indexOf(S.ui.xp) + 1 : 0;
+  morphInto(overlayEl, overlays({ n: xpIndex, total: keys.length }, panelHtml, lightboxHtml));
+  for (const m of document.querySelectorAll('.xp[data-xp]')) m.setAttribute('aria-expanded', String(m.dataset.xp === S.ui.xp));
   placeXp();
   galleryAfterRender(S.ui.lightbox);
   document.title = S.route.name === 'run' && S.run ? `${S.run.pendingGate ? '(1) ' : ''}${S.run.run_id} | ${S.config.product}` : TITLES[S.route.name] ? `${TITLES[S.route.name]} | ${S.config.product}` : S.config.product;
@@ -474,14 +510,16 @@ function draw() {
   tickElapsed();
 }
 
-function overlays(xpInfo) {
-  let out = '';
-  if (S.ui.panel && S.run) out += renderPanel(S.run, S);
-  if (S.ui.xp && (S.run || TOPICS[S.ui.xp]?.noRun)) out += renderXpCard(S.route.name === 'run' ? S.run : TOPICS[S.ui.xp]?.noRun ? null : S.run, S, xpInfo);
+function overlays(xpInfo, panelHtml, lightboxHtml) {
+  let out = panelHtml;
   if (S.ui.file) out += fileViewer(S.ui.file);
-  if (S.ui.lightbox) out += renderLightbox(S.ui.lightbox);
+  out += lightboxHtml;
+  // The card goes last so it sits above a panel or the image viewer.
+  if (S.ui.xp && (S.run || TOPICS[S.ui.xp]?.noRun)) out += renderXpCard(['run', 'how'].includes(S.route.name) ? S.run : TOPICS[S.ui.xp]?.noRun ? null : S.run, S, xpInfo);
   return out;
 }
+/** Where the explain markers live right now: the image viewer, else an open panel, else the page. */
+const markerRoot = () => overlayEl.querySelector('.lightbox') || overlayEl.querySelector('.panel') || appEl;
 
 /**
  * Keep the open explain card next to what it explains, without covering it: below the region, else above it,
@@ -490,9 +528,10 @@ function overlays(xpInfo) {
 function placeXp() {
   const card = overlayEl.querySelector('.xp-card');
   if (!card || !S.ui.xp) return;
-  const marker = appEl.querySelector(`.xp[data-xp="${S.ui.xp}"]`);
+  const marker = markerRoot().querySelector(`.xp[data-xp="${S.ui.xp}"]`);
   if (!marker) return;
-  const host = marker.classList.contains('xp--corner') ? marker.parentElement : marker.closest('h2, h3, .card__head, .subtabs, .lab-verdict__num, .live-summary__cta') || marker;
+  // A region can name itself the anchor (data-xp-host): the note then sits below or above all of it, never on top of it.
+  const host = marker.classList.contains('xp--corner') ? marker.parentElement : marker.closest('[data-xp-host]') || marker.closest('h2, h3, .card__head, .subtabs, .lab-verdict__num, .live-summary__cta') || marker;
   const w = card.offsetWidth;
   const h = card.offsetHeight;
   const pad = 12;
@@ -513,7 +552,12 @@ function placeXp() {
   let top;
   if (hr.bottom + 8 + h <= innerHeight - pad) top = hr.bottom + 8;
   else if (hr.top - 8 - h >= top0 + pad) top = hr.top - 8 - h;
-  else top = mr.bottom + 8;
+  else {
+    // Neither below nor above fits. For a wide region (a card, a table) keep its start readable: pin the note to the
+    // right edge, over the activity rail, level with the marker. Small regions keep the note just under the marker.
+    top = mr.bottom + 8;
+    if (hr.width > w + 120 && !marker.closest('.panel, .lightbox')) left = innerWidth - w - pad;
+  }
   top = Math.max(Math.min(top, innerHeight - h - pad), top0 + pad);
   left = Math.round(left);
   top = Math.round(top);
@@ -557,13 +601,16 @@ function tickElapsed() {
 }
 
 // ---------- toasts ----------
-function toast(text, tone = 'done') {
+/** A short note at the bottom. With `cta`, it carries one button that opens `view` of the current run (non-blocking). */
+function toast(text, tone = 'done', { view = null, cta = null } = {}) {
   const el = document.createElement('div');
-  el.className = `toast toast--${tone}`;
-  el.innerHTML = `${statusIcon(tone, { size: 'sm', label: false })}<span>${esc(text)}</span>`;
+  el.className = `toast toast--${tone}${cta ? ' toast--act' : ''}`;
+  el.innerHTML = `${statusIcon(tone, { size: 'sm', label: false })}<span>${esc(text)}</span>${cta && view ? `<button type="button" class="toast__act" data-action="goto" data-view="${esc(view)}">${esc(cta)}</button>` : ''}`;
+  if (cta) for (const old of toastEl.querySelectorAll('.toast--act')) old.remove(); // one offer at a time: the newest
   toastEl.appendChild(el);
-  setTimeout(() => el.classList.add('is-leaving'), 3800);
-  setTimeout(() => el.remove(), 4300);
+  const life = cta ? 7000 : 3800;
+  setTimeout(() => el.classList.add('is-leaving'), life);
+  setTimeout(() => el.remove(), life + 500);
 }
 
 // ---------- actions ----------
@@ -776,6 +823,7 @@ function setPath(obj, pathStr, value) {
 const ACTIONS = {
   goto(el) {
     const v = el.dataset.view;
+    el.closest('.toast')?.remove();
     if (el.dataset.variant) {
       S.ui.labVariant = el.dataset.variant;
       S.ui.variantSel = el.dataset.variant;
@@ -1063,6 +1111,12 @@ function onInput(ev) {
     render();
     return;
   }
+  if (el.dataset.action === 'toggle-agent-follow') {
+    S.ui.follow = el.checked;
+    remember('splitpath.follow', el.checked ? 'on' : 'off');
+    render();
+    return;
+  }
   if (el.dataset.action === 'toggle-follow') {
     S.ui.feedFollow = el.checked;
     const f = document.getElementById('feed');
@@ -1142,8 +1196,8 @@ document.addEventListener('keydown', (ev) => {
     return;
   }
   if (ev.key === 'Escape') {
-    if (S.ui.lightbox) S.ui.lightbox = null;
-    else if (S.ui.xp) S.ui.xp = null;
+    if (S.ui.xp) S.ui.xp = null;
+    else if (S.ui.lightbox) S.ui.lightbox = null;
     else if (S.ui.file) S.ui.file = null;
     else if (S.ui.panel) S.ui.panel = null;
     else if (S.ui.navOpen) S.ui.navOpen = false;
@@ -1167,7 +1221,7 @@ function toggleExplain() {
 }
 /** Walk the markers in screen order: dir -1 / +1 from the open one, 0 = start at the first. */
 function stepXp(dir) {
-  const markers = [...appEl.querySelectorAll('.xp[data-xp]')];
+  const markers = [...markerRoot().querySelectorAll('.xp[data-xp]')];
   if (!markers.length) return;
   const i = markers.findIndex((m) => m.dataset.xp === S.ui.xp);
   const next = markers[dir === 0 || i < 0 ? 0 : Math.min(markers.length - 1, Math.max(0, i + dir))];

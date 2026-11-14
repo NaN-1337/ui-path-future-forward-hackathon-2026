@@ -3602,7 +3602,7 @@ body.is-explaining {
 /* ---------- explain card ---------- */
 .xp-card {
   position: fixed;
-  z-index: 75;
+  z-index: 85; /* above approval panels (61) and the image viewer (80) */
   width: min(400px, calc(100vw - 24px));
   max-height: calc(100vh - var(--topbar-h) - 32px);
   overflow: auto;
@@ -5600,15 +5600,20 @@ body.is-explaining {
 .score-line {
   margin: 4px 0 0;
 }
+/* the popup open on arrival: its own tile under the page, captioned "Home · popup" */
 .cap__popup {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .cap__popup .shot--popup {
-  width: 56px;
   margin: 0;
+}
+.cap__popup .shot--popup figcaption {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-muted);
 }
 .cap__note {
   display: block;
@@ -5649,4 +5654,155 @@ body.is-explaining {
 /* absolutely positioned bits (sr-only labels) must stay inside the horizontally scrolling table card */
 .table-card {
   position: relative;
+}
+
+/* ---------- explain inside panels and the image viewer: their markers count from 1 ---------- */
+body.is-explaining .panel,
+body.is-explaining .lightbox {
+  counter-reset: xp;
+}
+.panel__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.xp-toggle--panel {
+  padding: 6px 10px;
+}
+.lb__caption .xp {
+  vertical-align: 1px;
+}
+.panel__pre {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.panel__pre .ic {
+  flex: none;
+  color: var(--agent-ink);
+}
+.panel__lede > .xp:first-child {
+  margin: 0 8px 0 0;
+}
+
+/* ---------- score breakdowns (patterns, competitors): the sum with the run's own numbers ---------- */
+.score-line__words {
+  display: block;
+}
+.score-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.score-sum__t {
+  white-space: nowrap;
+}
+.score-sum__t b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.score-sum__op,
+.score-sum__p {
+  color: var(--ink-muted);
+}
+.score-sum__total {
+  font-weight: 800;
+  color: var(--ink);
+}
+.score-line--pattern {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.score-line--pattern .score-sum {
+  margin: 0;
+}
+.score-line__k {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.score-line__pre {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--agent-ink);
+}
+.pick-card .score-line {
+  display: block;
+}
+
+/* ---------- honest lab numbers: "+0.8/10 · confidence high (0.92)" and amber flag chips ---------- */
+.labscore {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.labscore--old {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.lab-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.golive-row__lab,
+.hist-score {
+  flex-wrap: wrap;
+}
+.hist-score .chip,
+.lab-cell .chip,
+.golive-row__lab .chip {
+  font-size: 11.5px;
+}
+.ev__facts .chip {
+  font-size: 11px;
+}
+.hist-gh {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ---------- follow the agent ---------- */
+.follow-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+.follow-switch {
+  white-space: nowrap;
+}
+.toasts .toast--act {
+  pointer-events: auto;
+}
+.toast__act {
+  margin-left: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--bright-white);
+  background: transparent;
+  color: var(--bright-white);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.toast__act:hover {
+  background: var(--bright-white);
+  color: var(--deep-blue);
+}
+.toast__act:focus-visible {
+  outline: 2px solid var(--agentic-teal);
+  outline-offset: 2px;
 }
