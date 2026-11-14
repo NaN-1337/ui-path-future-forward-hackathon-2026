@@ -296,6 +296,49 @@
           "type": "string"
         }
       }
+    },
+    "effect_points": {
+      "type": "number",
+      "description": "Mean rating gain of the variant on the 1\u201310 scale (= mean_diff \u00d7 10)"
+    },
+    "mean_ratings": {
+      "type": "object",
+      "properties": {
+        "control": {
+          "type": "number"
+        },
+        "variant": {
+          "type": "number"
+        }
+      },
+      "description": "Average 1\u201310 rating of each page"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Honest P(shoppers prefer the variant): ratings + picks, clustered by model family (method in agent/lab/README.md). The decision uses this, plus effect_points and picks."
+    },
+    "decision_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Plain sentences: which rules decided promote/revise/drop/ask"
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "low_relevance",
+          "small_effect",
+          "majority_no_difference",
+          "few_valid_votes",
+          "families_disagree",
+          "stale_panel"
+        ]
+      },
+      "description": "Warnings the console shows next to the score"
     }
   }
 }
