@@ -13,8 +13,8 @@
 // by "auto-rule" (run-state.js saveApproval), exactly as the owner's panel would. A failed check leaves the gate to the
 // owner and records why (runs/<id>/autopilot.json). The winner is automatic only with auto_adopt_winner.
 // Either way the next due time moves to the first one after now, so a console that was down for days runs once on
-// start-up, never a catch-up storm. Scheduled runs stop at the same four approvals as any run: the scheduler never
-// writes approvals.json and never approves anything.
+// start-up, never a catch-up storm. Starting runs never approves anything; approvals of a scheduled run come only from
+// autopilotTick (console/lib/autopilot.js rules, the owner's standing rule), written via saveApproval as by "auto-rule".
 // SCHEDULER=off: no timer. SCHEDULER=manual (tests): no timer; POST /api/scheduler/tick { now } drives it with a fake clock.
 import { listShops } from '../../lib/shops.js';
 import fs from 'node:fs';

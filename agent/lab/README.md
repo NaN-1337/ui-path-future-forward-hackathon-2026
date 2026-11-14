@@ -122,7 +122,7 @@ Candidates came from `GET /api/v1/models`, filtered on image input + `structured
 | Zhipu | z-ai/glm-5.3-flash | 6.6 s, $0.00096 | 1.9 s, $0.00030 | cheapest per token |
 | Alibaba | qwen/qwen3-vl-30b-a3b-instruct | 2.9 s, $0.00056 | 2.4 s, $0.00027 | qwen3.8-flash reasons: 12 s/vote |
 | Mistral | mistralai/mistral-small-2603 | 2.8 s, $0.00077 | 1.0 s, $0.00031 | fast |
-| Meta | meta-llama/llama-4-maverick | 2.8 s, $0.00200 | 1.7 s, $0.00080 | strongest open Llama with vision |
+| Meta | meta-llama/llama-4-scout (was maverick) | 2.8 s, $0.00200 | 1.7 s, $0.00080 | strongest open Llama with vision |
 
 Also verified, available via `PERSONA_MODELS`: llama-4-scout, gemma-4-31b-it, bytedance-seed/seed-2.0-mini, xiaomi/mimo-v2.6-flash, minimax/minimax-m3.1-flash, nvidia/nemotron-3.5-super-vl. Left out: moonshotai/kimi-k3 ($16/M output: $0.008 per browse step), x-ai/grok-4.3 ($0.006/vote, 7–8 s). Amazon Nova has no structured outputs on OpenRouter.
 

@@ -1,6 +1,6 @@
 {
   "$id": "approvals.schema.json",
-  "title": "approvals.json \u2014 written by console (or scripts/approve.js as the user), read by runner. The runner never writes it. by \"auto-rule\": the console wrote the winner approval on the owner's behalf from the owner's standing rule (brief.options.auto_adopt)",
+  "title": "approvals.json \u2014 written by console (or scripts/approve.js as the user), read by runner. The runner never writes it. by \"auto-rule\": the console wrote this approval on the owner's behalf from the owner's standing rule (brief.options.autopilot; any gate, the winner only with auto_adopt_winner)",
   "type": "object",
   "additionalProperties": false,
   "$defs": {
@@ -58,16 +58,16 @@
         },
         "rule_set_by": {
           "type": "string",
-          "description": "winner only, by \"auto-rule\": who turned on the shop's \"make a clear winner permanent\" rule"
+          "description": "by \"auto-rule\": who set the standing rule (autopilot, or for the winner the \"make a clear winner permanent\" rule)"
         },
         "rule_set_at": {
           "type": "string",
           "format": "date-time",
-          "description": "winner only, by \"auto-rule\": when the rule was turned on"
+          "description": "by \"auto-rule\": when the rule was set"
         },
         "rule_evidence": {
           "type": "object",
-          "description": "winner only, by \"auto-rule\": the live numbers that met the rule (variant, confidence, lift, visitors per version, thresholds)"
+          "description": "by \"auto-rule\": the evidence that met the gate's rule (e.g. for the winner: variant, confidence, lift, visitors per version, thresholds)"
         }
       }
     }

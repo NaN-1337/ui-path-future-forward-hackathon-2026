@@ -1036,7 +1036,7 @@ export function saveApproval(runId, gate, body, { rule = null } = {}) {
 
   const approved = body.approved === true || body.approved === 'true' || body.action === 'approve';
   const by = rule ? 'auto-rule' : String(body.by || 'owner').trim() || 'owner';
-  if (!rule && by.toLowerCase() === 'auto-rule') throw new Error('"auto-rule" is reserved for the shop’s automatic winner rule.');
+  if (!rule && by.toLowerCase() === 'auto-rule') throw new Error('"auto-rule" is reserved for the shop’s autopilot rules (the console’s scheduler).');
   if (rule) {
     // Autopilot: only scheduled runs whose brief carries it, and never after the owner took the run over.
     const b = readJson(dir, 'brief.json', {});
