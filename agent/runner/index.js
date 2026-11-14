@@ -325,4 +325,5 @@ async function adoptWinner(runDir, brief, shopId, vid, hist, once) {
   once(`adopted:${vid}`, { step: 'winner', decision: 'adopted', variant_id: vid, reason: `${p?.title ?? vid} is now a permanent part of your shop, and future runs know it.`, input: { variant: vid } });
   const m = mirrorHistory(shopId, { adoptedDir, message: `history: ${shopId} adopted ${vid} (run ${brief.run_id})` });
   if (m.ok) once(`history-mirror:${vid}`, { step: 'winner', decision: 'history_saved', reason: 'The shop history book is saved on GitHub.', data: { url: m.url } });
+  else if (!m.skipped) once(`history-mirror-failed:${vid}`, { step: 'winner', decision: 'history_save_failed', level: 'warn', reason: 'The change is permanent here, but saving the shop history book to GitHub failed; it will be retried with the next adoption.', data: { error: m.error } });
 }
