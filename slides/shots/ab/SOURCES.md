@@ -1,10 +1,9 @@
 # A/B test example on slide 2C
 
-Slide 2 draws two checkout pages in HTML; it uses no screenshots and none of the shop's design.
+`simcity-a.jpg`, `simcity-b.jpg`: the original screenshots published in the case study. Both are cut on the slide at the height of B (812x739).
 
-- **The case (real).** Doctor FootCare redesigned its checkout page and lost 90% of its revenue. Most of the changes were positive; the critical one was a new discount-code field, which made people wonder whether they were paying too much. Removing the field raised conversion 6.5% relative to the old page.
-  - Source: Kohavi, Longbotham, Sommerfield, Henne, "Controlled experiments on the web: survey and practical guide" (Microsoft, KDD 2007), sections 2.1 and 2.3: https://cdn.elezea.com/pdf/GuideControlledExperiments.pdf . The paper takes the case from Bryan Eisenberg's articles.
-  - Caveat if asked: the two real pages differed in nine ways; the authors name the coupon field as the cause.
-- **The drawing (ours).** The product, prices in RON and field labels are illustrative. A has the "Cod de reducere" field, lit in purple; B is the same page without it.
+- **The case.** EA / Maxis, SimCity pre-order page, 2013. A had a large "Pre-order and get $20 off your next purchase" banner that pushed the buy buttons down. B removed the offer. The variation with no offer drove 43.4% more purchases. The test goal was clicks on the pre-order button, with 100% of traffic in the test. A follow-up test that removed the offer from paid ads also raised conversions.
+- Source: Optimizely blog, "How EA turned a big win into a metropolis", 14 June 2013, archived copy: https://web.archive.org/web/2013/http://blog.optimizely.com/2013/06/14/ea_simcity_optimizely_casestudy/ . Images: `wp-content/uploads/2013/06/original-variation.jpg` and `winning-variation.jpg` from the same page.
+- Caveat if asked: this is a vendor case study (Optimizely), and it gives no sample size or confidence. Some write-ups say "revenue" instead of "purchases"; the original says purchases.
 
-Earlier versions (Muc-Off, Poteca screenshots, a Bing search ad) were dropped because they were hard to read or not a shop page. `mucoff-*.jpg` stay because `slides/options.html` uses them.
+Earlier versions (Muc-Off, Poteca screenshots, a Bing ad, a drawn checkout) were dropped. `mucoff-*.jpg` stay because `slides/options.html` uses them.

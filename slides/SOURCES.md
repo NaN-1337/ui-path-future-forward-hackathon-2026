@@ -16,7 +16,7 @@ The slides do not show sources. They are kept here for questions.
 
 ## Slide 02, Ce e un test A/B
 
-**−90% venituri, +6,5% fără câmp.** The Doctor FootCare checkout case (Kohavi et al., KDD 2007). The pages on the slide are our drawing. Details in `slides/shots/ab/SOURCES.md`.
+**+43% cumpărări cu B.** EA SimCity pre-order page, 2013, without the $20-off banner (Optimizely case study). Details in `slides/shots/ab/SOURCES.md`.
 
 ## For questions: what is missing on the market
 

@@ -62,65 +62,25 @@
 <section class="item" data-tag="<b>02</b> · Ce e un test A/B">
 <div class="frame"><div class="slide" style="padding-top:88px">
   <style>
-    .ab { display:grid; grid-template-columns:600px 600px 1fr; gap:32px; margin-top:40px; align-items:stretch; }
-    .ab > div:not(.ab__res) { display:flex; flex-direction:column; }
-    .ab__lab { display:block; font-family:var(--font-display); font-weight:700; font-size:30px; margin-bottom:14px; }
-    .ab__lab span { font-family:var(--font-body,inherit); font-weight:400; font-size:24px; color:var(--ink-muted); margin-left:8px; }
-    /* a drawn checkout page; the two versions differ by one field */
-    .co { flex:1; border:1px solid var(--line); background:#fff; display:flex; flex-direction:column; }
-    .co__bar { display:flex; align-items:center; gap:14px; padding:12px 32px; border-bottom:1px solid var(--line); font-size:22px; color:var(--ink-muted); }
-    .co__logo { width:28px; height:28px; background:var(--neutral-1,#eef0f2); }
-    .co__body { padding:16px 32px 28px; display:flex; flex-direction:column; flex:1; }
-    .co__line { display:flex; justify-content:space-between; font-size:22px; padding:5px 0; color:var(--ink-muted); }
-    .co__tot { border-top:1px solid var(--line); margin-top:6px; padding-top:10px; color:var(--ink); font-weight:700; font-size:24px; }
-    .co__lbl { display:block; font-size:19px; color:var(--ink-muted); margin:12px 0 6px; }
-    .co__in { display:block; height:40px; border:1px solid var(--line); background:#fff; }
-    .co__row { display:flex; gap:12px; } .co__row .co__in { flex:1; }
-    .co__apply { display:flex; align-items:center; padding:0 22px; border:1px solid var(--ink); font-size:20px; font-weight:700; }
-    .co__cpn { margin:12px -14px 24px; padding:2px 14px 14px; background:rgba(139,40,138,.16); }
-    .co__cpn .co__lbl { color:var(--ink); font-weight:700; font-size:21px; }
-    .co__pay { margin-top:auto; display:block; text-align:center; padding:12px; background:var(--ink); color:#fff; font-size:23px; font-weight:700; }
+    .ab { display:grid; grid-template-columns:640px 640px 1fr; gap:32px; margin-top:48px; align-items:start; }
+    .ab .shot { height:583px; } /* 812x739: both pages cut at the height of B */
+    /* the parts that did not change dim, so the change stays lit */
+    .ab .dim { position:absolute; left:0; right:0; background:rgba(14,46,68,.62); }
+    .ab .shot__note { font-size:22px; padding:8px 14px; }
+    .ab .shot__note b { color:var(--ink); }
     .ab__res { align-self:center; padding-left:16px; border-top:1px solid var(--line); padding-top:24px; }
     .ab__res .dp__n { font-size:96px; display:block; }
   </style>
   <h1 class="h1" style="max-width:none">Care variantă de site aduce mai multe vânzări?</h1>
   <p class="lede" style="max-width:none">Jumătate din vizitatori văd A, jumătate văd B. Rămâne varianta care vinde mai mult.</p>
   <div class="ab">
-    <div>
-      <span class="ab__lab">A<span>cu „Cod de reducere”</span></span>
-      <div class="co">
-        <div class="co__bar"><span class="co__logo"></span><span>Coș · Plată</span></div>
-        <div class="co__body">
-          <div class="co__line"><span>Cremă pentru picioare</span><span>89 RON</span></div>
-          <div class="co__line"><span>Transport</span><span>gratuit</span></div>
-          <div class="co__line co__tot"><span>Total</span><span>89 RON</span></div>
-          <span class="co__lbl">Nume pe card</span><i class="co__in"></i>
-          <span class="co__lbl">Număr card</span><i class="co__in"></i>
-          <div class="co__cpn"><span class="co__lbl">Cod de reducere</span><div class="co__row"><i class="co__in"></i><span class="co__apply">Aplică</span></div></div>
-          <span class="co__pay">Plătește</span>
-        </div>
-      </div>
-    </div>
-    <div>
-      <span class="ab__lab">B<span>fără câmp</span></span>
-      <div class="co">
-        <div class="co__bar"><span class="co__logo"></span><span>Coș · Plată</span></div>
-        <div class="co__body">
-          <div class="co__line"><span>Cremă pentru picioare</span><span>89 RON</span></div>
-          <div class="co__line"><span>Transport</span><span>gratuit</span></div>
-          <div class="co__line co__tot"><span>Total</span><span>89 RON</span></div>
-          <span class="co__lbl">Nume pe card</span><i class="co__in"></i>
-          <span class="co__lbl">Număr card</span><i class="co__in"></i>
-          <span class="co__pay">Plătește</span>
-        </div>
-      </div>
-    </div>
+    <div class="shot"><img src="shots/ab/simcity-a.jpg" alt="Pagina de precomandă SimCity, cu un banner mare: precomandă și primești 20 $ reducere"><i class="dim anim" data-k="fade" style="top:0;height:20%;--d:1700ms"></i><i class="dim anim" data-k="fade" style="top:50%;bottom:0;--d:1700ms"></i><span class="shot__note"><b>A</b> · cu banner de reducere</span></div>
+    <div class="shot shot--b"><img src="shots/ab/simcity-b.jpg" alt="Aceeași pagină fără banner; butoanele de cumpărare urcă sus"><i class="dim anim" data-k="fade" style="top:0;height:21%;--d:1700ms"></i><i class="dim anim" data-k="fade" style="top:52%;bottom:0;--d:1700ms"></i><span class="shot__note"><b>B</b> · fără banner</span></div>
     <div class="ab__res">
-      <span class="dp__n testing">−90%</span>
-      <span class="h3" style="display:block;margin-top:12px">venituri cu A</span>
-      <p class="small muted" style="margin:20px 0 0">Clienții au văzut „Cod de reducere” și s-au întrebat dacă nu plătesc prea mult. Mulți au plecat.</p>
-      <p class="small muted" style="margin:16px 0 0">Fără câmp: +6,5% comenzi.</p>
-      <p class="small muted" style="margin:16px 0 0;font-size:18px">Caz real: pagina de plată Doctor FootCare. Desenul e al nostru.</p>
+      <span class="dp__n testing">+43%</span>
+      <span class="h3" style="display:block;margin-top:12px">cumpărări cu B</span>
+      <p class="small muted" style="margin:20px 0 0">Bannerul cu 20 $ reducere împingea butonul „Buy now” mai jos. Fără el, s-a vândut mai mult.</p>
+      <p class="small muted" style="margin:16px 0 0;font-size:18px">Caz real: SimCity, Electronic Arts, 2013.</p>
     </div>
   </div>
   <div class="foot"><span class="brand"><span class="mark"><i></i><i></i></span>SplitPath</span><span>02</span></div>
