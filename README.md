@@ -42,6 +42,17 @@ Shop URL ─▶ Competitors ─▶ Captures ─▶ Patterns ─▶ Variants ─�
 
 ![The lab: who judged, the fairness check, and each variant's verdict](docs/img/lab.png)
 
+### Research basis for the lab
+
+The lab follows two recent papers that tested AI shopper panels against real A/B tests with known outcomes:
+
+| Paper | Method | How often it picked the real winner | What we use it for |
+|---|---|---|---|
+| [SimAB](https://arxiv.org/html/2603.01024v1) (Mar 2026) | Persona shoppers compare screenshots of both versions | 67% on 47 tests; 75–83% when the panel was confident | the screenshot vote |
+| [SimGym](https://arxiv.org/html/2605.19219v1) (May 2026) | AI shoppers browse the shop in a real browser | 77% on 50 shops | the browsing sessions |
+
+So the lab predicts the right direction roughly 3 times in 4: good enough to filter ideas, not to replace the live test. Two differences from the papers: SimGym grounds its shoppers in each shop's real traffic, which our test shops don't have, so we build shoppers from the catalog and shop terms; and we use about 20 shoppers per test to keep costs down, where the papers used 100 or more.
+
 ## How the agent decides its next step
 
 We tried to make the next step depend on what just happened, rather than a fixed sequence. Each of these shows up on the run's timeline with its reason:
