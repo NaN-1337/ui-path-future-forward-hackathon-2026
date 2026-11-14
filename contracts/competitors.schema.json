@@ -92,6 +92,10 @@
           "abroad": {
             "type": "boolean",
             "description": "Same niche, other country/language: feeds ideas; counts half in how-common (patterns)"
+          },
+          "score_parts": {
+            "type": "object",
+            "description": "Score components (pool, formula inputs) so the console can explain the score"
           }
         }
       }
@@ -140,6 +144,10 @@
           },
           "added_back": {
             "type": "boolean"
+          },
+          "score_parts": {
+            "type": "object",
+            "description": "Score components (pool, formula inputs) so the console can explain the score"
           }
         }
       }

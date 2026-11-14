@@ -69,3 +69,93 @@ export function writeFileIfChanged(file, buf) {
   if (fs.existsSync(file) && fs.readFileSync(file).equals(buf)) return;
   fs.writeFileSync(file, buf);
 }
+
+/**
+ * Browser-side overlay handling, scoped: it only ever clicks buttons INSIDE a detected overlay (cookie banner, newsletter /
+ * discount modal, region selector, open navigation drawer, generic modal), so it can never open a menu on the page itself.
+ * Chat widgets are hidden, not clicked. An overlay that has no usable button gets Escape, then its backdrop, then is hidden.
+ * dismissScript(false) only detects. Both return JSON: { found: [{ kind, label }], dismissed: [{ kind, how }], promo: bool }.
+ */
+export const dismissScript = (act = true) => `(() => {
+  const ACT = ${act ? 'true' : 'false'};
+  const vw = innerWidth, vh = innerHeight;
+  const vis = (e) => { if (!e || !e.isConnected) return false; const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05 && r.bottom > 0 && r.top < vh; };
+  const label = (e) => ((e.getAttribute('aria-label') || '') + ' ' + (e.innerText || e.value || '') + ' ' + (e.title || '')).replace(/\\s+/g, ' ').trim().toLowerCase();
+  const sig = (e) => ((e.id || '') + ' ' + (typeof e.className === 'string' ? e.className : '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.innerText || '').slice(0, 500)).toLowerCase();
+  const kindOf = (e) => {
+    const t = sig(e);
+    if (/cookie|consent|gdpr|onetrust|cookiebot|didomi|cmp-|privacy|confidențialitate|confidentialitate/.test(t)) return 'cookie';
+    if (/chat|messenger|intercom|tawk|zendesk|livechat|crisp|tidio|drift|hubspot|whatsapp/.test(t) || e.querySelector?.('iframe[src*="chat" i],iframe[title*="chat" i]')) return 'chat';
+    if (/newsletter|abon|subscribe|discount|reducere|cod de|voucher|cupon|coupon|sign ?up|înscrie|inscrie|% off|-\\d+ ?%|\\d+ ?% ?(off|reducere)/.test(t)) return 'newsletter';
+    if (/drawer|offcanvas|off-canvas|side-?menu|mobile-?menu|nav-?menu|menu-?open|navigation|hamburger/.test(t)) return 'drawer';
+    if (/countr|region|select your (location|language)|language|limba|țara|ţara|shipping to|deliver to|choose your/.test(t)) return 'region';
+    return 'modal';
+  };
+  const isHeaderBar = (e, r) => (/^(header|nav)$/i.test(e.tagName) || /banner|navigation/.test(e.getAttribute('role') || '') || /header|navbar|topbar|top-bar/.test(sig(e).slice(0, 120))) && r.top <= 2 && r.height < 220;
+  const found = [];
+  const seen = new Set();
+  const add = (e) => {
+    for (const f of found) if (f.el.contains(e)) return; // keep the outermost
+    for (let i = found.length - 1; i >= 0; i--) if (e.contains(found[i].el)) found.splice(i, 1);
+    found.push({ el: e, kind: kindOf(e) });
+  };
+  for (const e of document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true],dialog[open],#onetrust-banner-sdk,#CybotCookiebotDialog,#didomi-host,.cc-window,[class*=cookie i][class*=banner i],[id*=cookie i][id*=banner i]')) if (vis(e)) add(e);
+  let n = 0;
+  for (const e of document.body ? document.body.getElementsByTagName('*') : []) {
+    if (++n > 6000) break;
+    const s = getComputedStyle(e);
+    if (s.position !== 'fixed') continue;
+    if (!vis(e) || seen.has(e)) continue;
+    seen.add(e);
+    const r = e.getBoundingClientRect();
+    if (isHeaderBar(e, r)) continue;
+    const area = (Math.min(r.right, vw) - Math.max(r.left, 0)) * (Math.min(r.bottom, vh) - Math.max(r.top, 0)) / (vw * vh);
+    const k = kindOf(e);
+    if (area > 0.12 || (k === 'cookie' && r.width > vw * 0.5) || k === 'chat' || (k === 'drawer' && r.height > vh * 0.5)) add(e);
+  }
+  // An open off-canvas menu that is not position:fixed (transform-based drawers)
+  for (const e of document.querySelectorAll('[class*=drawer i],[class*=offcanvas i],[class*=off-canvas i],[class*=side-menu i],[class*=mobile-menu i]')) {
+    if (!vis(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.height > vh * 0.6 && r.width < vw * 0.6 && r.width > 150 && (r.left <= 2 || r.right >= vw - 2) && /open|active|visible|show|is-open|expanded/.test(sig(e).slice(0, 200) + ' ' + (e.getAttribute('aria-hidden') === 'false' ? 'open' : ''))) add(e);
+  }
+  const out = { found: found.map((f) => ({ kind: f.kind, label: sig(f.el).replace(/\\s+/g, ' ').slice(0, 60) })), dismissed: [], promo: found.some((f) => f.kind === 'newsletter') };
+  if (!ACT) return JSON.stringify(out);
+  const ACCEPT = /^(accept(ă|a|ati|ați)?( toate| tot(ul)?| all)?( cookie-?uri(le)?| cookies)?|accepta toate|accept all( cookies)?|allow( all)?( cookies)?|permite( toate)?|sunt de acord|de acord|i agree|agree|am înțeles|am inteles|ok|got it|înțeleg|inteleg)$/;
+  const CLOSE = /^(×|✕|✖|x|close|închide|inchide|închideți|inchideti|dismiss|nu,? mulțumesc|nu,? multumesc|no,? thanks|no thank you|mai târziu|mai tarziu|later|not now|continue|continuă|continua|stay|rămâi|rami|skip|sari peste)$/;
+  const CLOSE_ATTR = /close|închide|inchide|dismiss|închidere/;
+  const buttons = (root) => [...root.querySelectorAll('button,a[role=button],[role=button],input[type=button],input[type=submit],span[class*=close i],div[class*=close i],a[class*=close i],svg[class*=close i]')].filter(vis);
+  const click = (b) => { try { b.click(); return true; } catch { return false; } };
+  const gone = (e) => !vis(e);
+  for (const f of found) {
+    const e = f.el;
+    let how = '';
+    if (f.kind === 'chat') { e.style.setProperty('display', 'none', 'important'); how = 'hidden'; }
+    else {
+      const bs = buttons(e);
+      const pick = f.kind === 'cookie'
+        ? bs.find((b) => ACCEPT.test(label(b))) || bs.find((b) => CLOSE.test(label(b)) || CLOSE_ATTR.test((b.getAttribute('aria-label') || '') + ' ' + (typeof b.className === 'string' ? b.className : '')))
+        : bs.find((b) => CLOSE_ATTR.test(((b.getAttribute('aria-label') || '') + ' ' + (b.title || '')).toLowerCase())) || bs.find((b) => CLOSE.test(label(b))) || bs.find((b) => /close|dismiss/.test((typeof b.className === 'string' ? b.className : '').toLowerCase()));
+      if (pick && click(pick)) how = f.kind === 'cookie' && ACCEPT.test(label(pick)) ? 'accepted' : 'closed';
+    }
+    f.how = how;
+  }
+  // Escape for whatever is still open (drawers, modals), then a backdrop click, then hide as a last resort.
+  const left = () => found.filter((f) => f.kind !== 'chat' && !gone(f.el));
+  if (left().length) for (const t of [document.activeElement || document.body, document, window]) { try { t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true })); } catch {} }
+  for (const f of left()) {
+    const back = [...document.querySelectorAll('[class*=backdrop i],[class*=overlay i],[class*=mask i]')].find((b) => vis(b) && !b.contains(f.el) && !f.el.contains(b) && getComputedStyle(b).position === 'fixed');
+    if (back && click(back) && gone(f.el)) { f.how = 'backdrop'; continue; }
+    if (!gone(f.el)) { f.el.style.setProperty('display', 'none', 'important'); f.how = f.how ? f.how + '+hidden' : 'hidden'; }
+  }
+  for (const f of found) if (!f.how && gone(f.el)) f.how = 'escape';
+  if (found.length) { for (const el of [document.documentElement, document.body]) { el.style.removeProperty('overflow'); if (getComputedStyle(el).overflow === 'hidden') el.style.setProperty('overflow', 'visible', 'important'); } }
+  out.dismissed = found.map((f) => ({ kind: f.kind, how: f.how || 'hidden' }));
+  return JSON.stringify(out);
+})()`;
+export const DISMISS_JS = dismissScript(true);
+export const DETECT_OVERLAYS_JS = dismissScript(false);
+const KIND_NAME = { cookie: 'cookie banner', newsletter: 'newsletter/discount popup', chat: 'chat widget', region: 'country/language selector', drawer: 'open navigation drawer', modal: 'popup' };
+/** "cookie banner (accepted), newsletter/discount popup (closed)" from a dismiss result. */
+export const describeDismissed = (list = []) => list.filter((d, i) => list.findIndex((x) => x.kind === d.kind) === i).map((d) => `${KIND_NAME[d.kind] || d.kind} (${d.how})`).join(', ');
+export const parseOverlayResult = (v) => { try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o && Array.isArray(o.found) ? o : null; } catch { return null; } };

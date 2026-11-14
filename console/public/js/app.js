@@ -2,18 +2,17 @@ import { FEATURES } from './features.js';
 // Console client: one store, a router, polling and in-place rendering. No framework, no build step.
 import { morphInto, esc } from './dom.js';
 import { ICONS, statusIcon, duration, GATE_COPY } from './ui.js';
-import { renderNewRun, renderRunsPage } from './views/overview.js';
-import { renderShops } from './views/shops.js';
+import { renderOverview, renderRunsPage, OPTIONS_ERROR } from './views/overview.js';
 import { renderHistory } from './views/history.js';
 import { renderConnections } from './views/connections.js';
 import { rebalance, addArm, removeArm, evenSplit } from './split.js';
-import { shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX } from './estimate.js';
+import { shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX, competitorsValue, COMPETITORS_MIN, COMPETITORS_MAX } from './estimate.js';
 import { renderSidebar, renderTopbar, renderRunPage, defaultView, RUN_VIEWS } from './views/run.js';
 import { renderPanel, defaultForm } from './views/approvals.js';
 import { feedEntries } from './views/feed.js';
 import { wantedVotes } from './views/lab.js';
 import { renderHow } from './views/how.js';
-import { setExplain, renderXpCard, xpBar } from './explain.js';
+import { setExplain, renderXpCard, xpBar, TOPICS } from './explain.js';
 import { galleryFrom, renderLightbox, afterRender as galleryAfterRender, installGallery } from './gallery.js';
 
 const store = (() => {
@@ -40,7 +39,7 @@ const remember = (k, v) => {
 
 const S = {
   config: window.__CONSOLE__ || { product: 'Splitpath', publicShopUrl: '', shopUrl: '' },
-  route: { name: 'shops' },
+  route: { name: 'overview' },
   view: null,
   runs: null,
   actionRequired: [],
@@ -67,12 +66,14 @@ const S = {
     codeFile: {},
     refreshing: false,
     by: remembered('splitpath.by', 'owner'),
-    newRun: { shop_url: '', shop_id: '', category: '', country: 'RO', language: 'ro', price_positioning: 'mid', persona_count: 20, known_competitors: '', run_id: '' },
+    newRun: { shop_url: '', shop_id: '', category: '', country: 'RO', language: 'ro', price_positioning: 'mid', persona_count: 20, known_competitors: '', run_id: '', max_competitors: 5, competitors_abroad: true, capture_pages: ['home', 'category', 'product', 'cart'], capture_category: 1, capture_product: 1 },
     vercel: { token: '', team: '', busy: false, error: '' },
     historyShop: remembered('splitpath.historyShop', '') || null,
     newRunError: '',
     creating: false,
     briefOpen: false,
+    optionsOpen: false,
+    addingBack: null,
     feedFollow: true,
     feedSeen: {},
     railHidden: remembered('splitpath.rail', '') === 'hidden',
@@ -103,8 +104,12 @@ function parseRoute() {
   const p = location.pathname.replace(/\/+$/, '') || '/';
   const q = new URLSearchParams(location.search);
   if (p === '/runs') return { name: 'runs' };
-  if (p === '/new') return { name: 'new' };
-  if (p === '/connections') return FEATURES.vercel ? { name: 'connections' } : { name: 'shops' };
+  // The earlier layout is back: /new and /shops are the Overview (old links keep working, the address becomes /).
+  if (p === '/new' || p === '/shops') {
+    history.replaceState(null, '', `/${location.search}`);
+    return { name: 'overview' };
+  }
+  if (p === '/connections') return FEATURES.vercel ? { name: 'connections' } : { name: 'overview' };
   if (p === '/history') {
     const shop = q.get('shop');
     return { name: 'history', shopId: shop && SHOP_ID.test(shop) ? shop : S.ui.historyShop || 'poteca' };
@@ -115,7 +120,7 @@ function parseRoute() {
   }
   const m = p.match(/^\/runs\/([^/]+)(?:\/([a-z]+))?$/);
   if (m) return { name: 'run', runId: decodeURIComponent(m[1]), view: m[2] || null };
-  return { name: 'shops' };
+  return { name: 'overview' };
 }
 
 function navigate(url, { replace = false } = {}) {
@@ -165,8 +170,9 @@ function onRoute() {
   } else {
     S.ui.panel = null;
   }
-  if (S.route.name === 'new') {
-    // /new?shop=<id> (from a shop card) or /new?url=<address> (Vercel, an external site) prefill the form.
+  if (S.route.name === 'overview') {
+    // /?shop=<id> or /?url=<address> (old /new links, Vercel, an external site) prefill the form.
+    loadRuns();
     const shop = q.get('shop');
     const url = q.get('url');
     if (shop && SHOP_ID.test(shop)) S.ui.pendingPick = shop;
@@ -174,7 +180,6 @@ function onRoute() {
     loadDetect();
     loadConnections();
   }
-  if (S.route.name === 'shops') loadShops();
   if (S.route.name === 'connections') {
     loadConnections();
     loadDetect();
@@ -225,7 +230,6 @@ async function getJson(key, url, apply) {
     busy.delete(key);
   }
 }
-const loadShops = () => getJson('shops', '/api/shops', (d, res) => res.ok && (S.shops = d));
 const loadDetect = () =>
   getJson('detect', '/api/shops/detect', (d, res) => {
     if (!res.ok) return;
@@ -240,7 +244,7 @@ const loadConnections = () =>
   getJson('connections', '/api/connections', (d, res) => {
     if (!res.ok) return;
     S.connections = d;
-    if (d.vercel?.connected && !S.vercel && ['new', 'connections'].includes(S.route.name)) loadVercel();
+    if (d.vercel?.connected && !S.vercel && ['overview', 'connections'].includes(S.route.name)) loadVercel();
     if (!d.vercel?.connected) S.vercel = null;
   });
 async function loadVercel({ fresh = false } = {}) {
@@ -420,18 +424,19 @@ function render() {
   });
 }
 
-const PAGES = { runs: renderRunsPage, how: renderHow, new: renderNewRun, shops: renderShops, history: renderHistory, connections: renderConnections };
-const TITLES = { runs: 'Runs', how: 'How it works', new: 'New run', shops: 'Shops', history: 'History', connections: 'Connections' };
+const PAGES = { overview: renderOverview, runs: renderRunsPage, how: renderHow, history: renderHistory, connections: renderConnections };
+const TITLES = { overview: 'Overview', runs: 'Runs', how: 'How it works', history: 'History', connections: 'Connections' };
 
 function draw() {
   if (S.route.name === 'run' && S.run && !S.view) S.view = defaultView(S.run);
-  setExplain(S.ui.explain && S.route.name === 'run');
+  // Explain markers: run pages and the New-run form (its options have noRun topics).
+  setExplain(S.ui.explain && (S.route.name === 'run' || S.route.name === 'overview'));
   const sidebar = renderSidebar(S);
   const topbar = renderTopbar(S);
   const page =
     S.route.name === 'run'
       ? renderRunPage(S)
-      : `<div class="workspace"><main class="main" id="main">${PAGES[S.route.name] ? PAGES[S.route.name](S) : renderShops(S)}</main></div>`;
+      : `<div class="workspace"><main class="main" id="main">${(PAGES[S.route.name] || renderOverview)(S)}</main></div>`;
   const feed = document.getElementById('feed');
   const feedCount = feed ? feed.children.length : -1;
   document.body.classList.toggle('is-explaining', S.ui.explain);
@@ -472,7 +477,7 @@ function draw() {
 function overlays(xpInfo) {
   let out = '';
   if (S.ui.panel && S.run) out += renderPanel(S.run, S);
-  if (S.ui.xp && S.run) out += renderXpCard(S.run, S, xpInfo);
+  if (S.ui.xp && (S.run || TOPICS[S.ui.xp]?.noRun)) out += renderXpCard(S.route.name === 'run' ? S.run : TOPICS[S.ui.xp]?.noRun ? null : S.run, S, xpInfo);
   if (S.ui.file) out += fileViewer(S.ui.file);
   if (S.ui.lightbox) out += renderLightbox(S.ui.lightbox);
   return out;
@@ -619,12 +624,49 @@ const approvedText = (gate, form) =>
     winner: form.items[0] !== 'control' && form.adopt !== false ? 'Winner picked and made permanent.' : 'Winner picked.',
   })[gate] || 'Approved.';
 
+/** Add a site the agent left out back to the competitors list (only while that gate waits), then tick it in the panel. */
+async function addBack(domain) {
+  const run = S.run;
+  if (!run || !domain || S.ui.addingBack) return;
+  S.ui.addingBack = domain;
+  S.ui.panelError = '';
+  render();
+  try {
+    const seq = ++runSeq;
+    const data = await post(`/api/runs/${encodeURIComponent(run.run_id)}/competitors/add-back`, { domain, by: S.ui.by || 'owner' });
+    S.runRaw = '';
+    if (data.state) ingestRun(run.run_id, JSON.stringify(data.state), seq);
+    const f = S.ui.forms.competitors;
+    if (f && data.site && !f.items.includes(data.site.id)) f.items = [...f.items, data.site.id];
+    toast(`${domain} is back on the list${f ? ' and ticked' : ''}. Untick it if you change your mind.`, 'done');
+  } catch (err) {
+    S.ui.panelError = err.message;
+    if (!S.ui.panel) toast(err.message, 'failed');
+  } finally {
+    S.ui.addingBack = null;
+    render();
+  }
+}
+
 async function createRun({ lucky = false } = {}) {
   const f = S.ui.newRun;
   if (!f.shop_url.trim()) {
     S.ui.newRunError = 'Pick a shop or paste its URL to start.';
     render();
     document.getElementById('shop_url')?.focus();
+    return;
+  }
+  if (competitorsValue(f.max_competitors) == null) {
+    S.ui.newRunError = `Competitors to propose must be a whole number from ${COMPETITORS_MIN} to ${COMPETITORS_MAX}.`;
+    S.ui.optionsOpen = true;
+    render();
+    document.getElementById('max_competitors')?.focus();
+    return;
+  }
+  if (!(f.capture_pages || []).length) {
+    S.ui.newRunError = 'Pick at least one page type to capture.';
+    S.ui.optionsOpen = true;
+    render();
     return;
   }
   if (shoppersValue(f.persona_count) == null) {
@@ -637,7 +679,16 @@ async function createRun({ lucky = false } = {}) {
   S.ui.newRunError = '';
   render();
   try {
-    const data = await post('/api/runs', { ...f, persona_count: Number(f.persona_count), lucky });
+    const data = await post('/api/runs', {
+      ...f,
+      persona_count: Number(f.persona_count),
+      lucky,
+      max_competitors: Number(f.max_competitors),
+      competitors_abroad: f.competitors_abroad !== false,
+      capture_pages: f.capture_pages,
+      capture_category: Number(f.capture_category) || 1,
+      capture_product: Number(f.capture_product) || 1,
+    });
     S.ui.newRun = { ...S.ui.newRun, shop_url: '', shop_id: '', run_id: '', known_competitors: '' };
     toast(lucky ? 'Run started. Feeling lucky: the agent also looks beyond your niche and at published research.' : 'Run started. The agent is looking for shops like yours.', 'running');
     navigate(`/runs/${encodeURIComponent(data.run_id)}`);
@@ -807,6 +858,13 @@ const ACTIONS = {
     setShoppers(cur + Number(el.dataset.dir));
   },
   'shoppers-preset': (el) => setShoppers(Number(el.dataset.n)),
+  'competitors-step': (el) => {
+    const cur = competitorsValue(S.ui.newRun.max_competitors) ?? 5;
+    S.ui.newRun.max_competitors = Math.min(COMPETITORS_MAX, Math.max(COMPETITORS_MIN, cur + Number(el.dataset.dir)));
+    if (OPTIONS_ERROR.test(S.ui.newRunError)) S.ui.newRunError = '';
+    render();
+  },
+  'add-back': (el) => addBack(el.dataset.domain),
   'create-run-lucky': () => createRun({ lucky: true }),
   'split-lock': (el) => {
     const f = S.ui.forms.golive;
@@ -861,7 +919,6 @@ const ACTIONS = {
       S.runRaw = '';
       loadRun();
       loadRuns();
-      if (S.route.name === 'shops') loadShops();
     } catch (err) {
       toast(err.message, 'failed');
     }
@@ -894,7 +951,8 @@ document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-action]');
   if (el && ACTIONS[el.dataset.action]) {
     if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'DETAILS') return;
-    if (el.tagName === 'A') ev.preventDefault();
+    // A marker inside a <summary> or <label> must not also toggle the disclosure or the checkbox.
+    if (el.tagName === 'A' || (el.dataset.action === 'xp-open' && el.closest('summary, label'))) ev.preventDefault();
     ACTIONS[el.dataset.action](el, ev);
     return;
   }
@@ -954,6 +1012,16 @@ function onInput(ev) {
     }
     if (el.dataset.bind === 'forms.winner.adopt' && S.ui.forms.winner) S.ui.forms.winner.touched = true;
     if (el.dataset.bind.startsWith('vercel.')) S.ui.vercel.error = '';
+    render();
+    return;
+  }
+  if (el.dataset.capturePage) {
+    const all = ['home', 'category', 'product', 'cart'];
+    const cur = new Set(S.ui.newRun.capture_pages || all);
+    if (el.checked) cur.add(el.dataset.capturePage);
+    else cur.delete(el.dataset.capturePage);
+    S.ui.newRun.capture_pages = all.filter((p) => cur.has(p));
+    if (OPTIONS_ERROR.test(S.ui.newRunError)) S.ui.newRunError = '';
     render();
     return;
   }
@@ -1034,6 +1102,8 @@ document.addEventListener(
   'toggle',
   (ev) => {
     if (ev.target.matches?.('details[data-action="toggle-brief"]')) S.ui.briefOpen = ev.target.open;
+    if (ev.target.matches?.('details[data-action="toggle-options"]')) S.ui.optionsOpen = ev.target.open;
+    if (ev.target.matches?.('details[data-left-out]')) S.ui.leftOutOpen = ev.target.open;
   },
   true,
 );
@@ -1154,10 +1224,7 @@ setInterval(() => {
 }, 3000);
 setInterval(tickElapsed, 1000);
 setInterval(() => {
-  if (S.route.name === 'shops') loadShops();
-}, 10000);
-setInterval(() => {
-  if (['new', 'connections'].includes(S.route.name)) loadDetect();
+  if (['overview', 'connections'].includes(S.route.name)) loadDetect();
   if (S.route.name === 'history' && S.route.shopId) loadHistory(S.route.shopId);
 }, 15000);
 

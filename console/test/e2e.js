@@ -1,6 +1,7 @@
 // Console end-to-end test (Playwright). Starts its own console on CONSOLE_PORT (default 4741) with a temp RUNS_DIR,
 // STAGES=stub and a temp EXPERIMENT_FILE, a mock shop (results API, /healthz, a home page) and a mock Vercel API, then:
-//   0. the Shops page (registry shops with health and thumbnails); a shop's "New run" prefills the form;
+//   0. the Overview (landing): sidebar Overview / Runs / History / How it works; "Connect your shop" with the compact
+//      shop picker; "Your latest runs"; old /new and /shops links redirect to / (a /new?shop= link still prefills);
 //   1. picks Poteca from "Shops on this server", sets 12 shoppers with the stepper, starts an "I'm feeling lucky" run,
 //   2. completes all four approvals through the approval panels until the run is done,
 //   3. screenshots every view at 1440x900 into console/test/shots/,
@@ -9,7 +10,7 @@
 //      variant detail, lab and go-live approval. That copy is never approved and its runner is never started.
 //   5. explain mode (toggle, numbered callouts, a card whose run file opens), How it works, live-number wording,
 //      go-live at 50/30/20 percent, "Make it permanent" on the winner, Done within 2 s, "Reload data" (no-cache);
-//   5b. History (the run's ledger), Connections (mock Vercel: connect, projects, token never in the page), Shops again;
+//   5b. History (the run's ledger), Connections (mock Vercel: connect, projects, token never in the page), Overview again;
 //   5c. a copy of the lucky fixture run (runs/patterns-lucky-history): inspiration sites, Research view, pattern origins;
 //   6. on a copy of the deployed run prod-e2e-202611132215 (PROD_RUN_DIR) with its variant folders copied into a
 //      temp SHOP_VARIANTS_DIR: the variant Code tab and its GitHub links, and the screenshot gallery
@@ -257,24 +258,31 @@ async function main() {
       if (!u.startsWith(BASE_URL) && !u.startsWith('data:')) problems.push(`external request: ${u}`);
     });
 
-    // 0. Shops (the landing page): every registry shop with health and a live thumbnail
+    // 0. Overview (the landing page): "Connect your shop" with the compact shop picker, then "Your latest runs"
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
-    await page.waitForSelector('.shoprow[data-shop="poteca"] .health--ok', { timeout: 15000 });
-    const rows = await page.locator('.shoprow[data-shop]').count();
-    assert.ok(rows >= 6, `Shops page lists the registry shops, got ${rows}`);
-    assert.ok((await page.locator('.shoprow[data-shop="poteca"]').innerText()).includes('Full loop'));
+    await page.waitForSelector('.picker--compact .pickshop[data-shop="poteca"]', { timeout: 15000 });
+    const navItems = await page.$$eval('.sidebar .nav:not(.nav--run) .nav__item span', (els) => els.map((e) => e.textContent.trim()));
+    assert.deepEqual(navItems, ['Overview', 'Runs', 'History', 'Connections', 'How it works'], 'sidebar: Overview, Runs, History, (Connections behind CONSOLE_FEATURES=vercel), How it works');
+    assert.ok((await page.locator('.onboard').innerText()).includes('Connect your shop'));
+    assert.ok((await page.locator('#latest-runs').innerText()).includes('Your latest runs'));
+    assert.ok((await page.locator('.picker--compact .pickshop').count()) >= 6, 'the registry shops are in the compact picker');
     assert.equal(await page.locator('.topbar__refresh, [data-action="refresh"]').count(), 0, 'No "Refresh now" in the top bar');
-    await page.waitForFunction(() => [...document.querySelectorAll('.shoprow .thumb img')].some((i) => i.complete && i.naturalWidth > 0), null, { timeout: 30000 });
     const thumb = await fetch(`${BASE_URL}/api/shops/poteca/thumb`);
     assert.equal(thumb.status, 200);
     assert.match(thumb.headers.get('content-type'), /image\/(jpeg|svg)/);
-    await shot(page, '00-shops');
-    // A shop's "New run" prefills the form
-    await page.click('.shoprow[data-shop="lumina"] [data-start-shop]');
+    for (const old of ['/new', '/shops']) {
+      const r = await fetch(`${BASE_URL}${old}`, { redirect: 'manual' });
+      assert.equal(r.status, 302, `${old} redirects`);
+      assert.equal(r.headers.get('location'), '/', `${old} -> /`);
+    }
+    await shot(page, '00-overview');
+    // An old "New run" link with ?shop= still prefills the form, on /
+    await page.goto(`${BASE_URL}/new?shop=lumina`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => document.getElementById('shop_url')?.value === 'https://lumina.bdycot.com', null, { timeout: 15000 });
+    assert.equal(new URL(page.url()).pathname, '/', 'the address is / after the redirect');
 
-    // 1. New run: pick a detected shop -> the form fills in
-    await page.click('.nav a[href="/new"]');
+    // 1. New run on the Overview: pick a detected shop -> the form fills in
+    await page.click('.nav a[href="/"]');
     await page.waitForSelector('.pickshop[data-shop="poteca"]');
     assert.equal(await page.locator('input[name="offline"]').count(), 0, 'No offline replay checkbox');
     await page.click('.pickshop[data-shop="poteca"]');
@@ -309,6 +317,40 @@ async function main() {
     await page.fill('#known_competitors', 'https://a.test\nhttps://b.test\nhttps://c.test');
     await page.fill('#run_id', runId);
 
+    // 1b. More options: competitors to propose, shops from other countries, pages to capture (+ how many), live estimate
+    await page.click('details.more-options > summary');
+    await page.waitForSelector('#max_competitors');
+    assert.equal(await page.inputValue('#max_competitors'), '5', 'competitors to propose defaults to 5');
+    assert.equal(await page.isChecked('#competitors_abroad'), true, 'shops from other countries: on by default');
+    assert.match(await page.locator('#capture-est').innerText(), /4 pages per shop, ≈ 24 pages in all/);
+    await page.click('[data-action="competitors-step"][data-dir="1"]');
+    await page.waitForFunction(() => document.getElementById('max_competitors')?.value === '6');
+    await page.fill('#max_competitors', '7');
+    await page.click('.opt-switch');
+    await page.waitForFunction(() => document.getElementById('competitors_abroad')?.checked === false);
+    await page.click('label.seg__opt:has(input[data-capture-page="cart"])');
+    await page.click('label.seg__opt:has(input[name="capture_product"][value="2"])');
+    await page.waitForFunction(() => /4 pages per shop, ≈ 32 pages in all/.test(document.getElementById('capture-est')?.innerText || ''), null, { timeout: 3000 });
+    const capEst = await page.locator('#capture-est').innerText();
+    assert.match(capEst, /more than the default/, 'more pages -> more vision cost, said in the estimate');
+    assert.match(await page.locator('[data-options-summary]').innerText(), /7 competitors · this country only · 4 pages per shop/);
+    assert.equal(await page.isDisabled('fieldset.opt-count:has(input[name="capture_category"])'), false);
+    await scrollTo(page, '.more-options');
+    await shot(page, '01c-new-run-more-options');
+    // Explain mode covers the new options, even before a run exists
+    await page.click('.xp-toggle');
+    await page.waitForSelector('.xp[data-xp="new-abroad"]');
+    for (const k of ['new-competitors', 'new-abroad', 'new-pages']) assert.equal(await page.locator(`.xp[data-xp="${k}"]`).count(), 1, `explain marker ${k}`);
+    await page.click('.xp[data-xp="new-abroad"]');
+    await page.waitForSelector('.xp-card[data-xp-card="new-abroad"]');
+    const abroadCard = await page.locator('.xp-card').innerText();
+    for (const t of ['Shops from other countries', 'own pool', 'brief.json']) assert.ok(abroadCard.includes(t), `the abroad option card says "${t}"`);
+    assert.equal(await page.isChecked('#competitors_abroad'), false, 'opening the card did not flip the toggle');
+    await shot(page, '01d-explain-new-run-options');
+    await page.click('.xp-card [data-action="xp-close"]');
+    await page.click('.xp-toggle');
+    await page.waitForSelector('.xp[data-xp]', { state: 'detached' });
+
     // I'm feeling lucky starts the run with options.lucky
     await Promise.all([page.waitForURL(`**/runs/${runId}`), page.click('[data-action="create-run-lucky"]')]);
     const briefJson = JSON.parse(fs.readFileSync(path.join(runsDir, runId, 'brief.json'), 'utf8'));
@@ -317,6 +359,9 @@ async function main() {
     assert.equal(briefJson.shop_id, 'poteca');
     assert.equal(briefJson.shop_url, 'https://shop.bdycot.com');
     assert.ok(!('offline' in briefJson.options));
+    assert.equal(briefJson.options.max_competitors, 7, 'competitors to propose');
+    assert.equal(briefJson.options.competitors_abroad, false, 'shops from other countries off');
+    assert.deepEqual(briefJson.options.capture, { pages: ['home', 'category', 'product'], per_type: { product: 2 } }, 'pages to capture');
 
     // 2. Competitors gate
     await page.waitForSelector('.turn [data-gate="competitors"]', { timeout: 20000 });
@@ -325,11 +370,44 @@ async function main() {
     assert.equal(await page.locator('.pnode--waiting').count(), 1, 'One pipeline node should need the user');
     await shot(page, '02-run-pipeline-and-activity');
 
+    // 2a. Test fixture: the stub discovery writes no left_out or abroad sites, so add what the real discovery writes
+    //     (while the runner waits at this gate it does not touch competitors.json).
+    const compsPath = path.join(runsDir, runId, 'competitors.json');
+    const compsFix = JSON.parse(fs.readFileSync(compsPath, 'utf8'));
+    compsFix.sites[2] = { ...compsFix.sites[2], abroad: true, country: 'DE' };
+    compsFix.left_out = [
+      { domain: 'd.test', url: 'https://d.test', name: 'D Outdoor', score: 0.71, country: 'RO', why: 'A match (71%), but all 7 places are taken (3 you named, 4 better local matches).', stage: 'cap' },
+      { domain: 'trailshop.de', url: 'https://trailshop.de', score: 0.62, country: 'DE', why: 'Same niche abroad (DE), a match (62%), but shops from other countries take at most 3 of 7 places so local ones come first.', stage: 'cap' },
+      { domain: 'runnersblog.test', url: 'https://runnersblog.test', score: 0.12, country: 'RO', why: 'Not an online shop. A blog about running races.', stage: 'rejected' },
+      { domain: 'linkedin.com', url: 'https://linkedin.com', score: null, why: 'Not an online shop (social, media or directory site).', stage: 'filtered' },
+    ];
+    fs.writeFileSync(compsPath, JSON.stringify(compsFix, null, 2));
+
     await page.click('.turn [data-gate="competitors"]');
     await page.waitForSelector('[data-panel="competitors"]');
+    await page.waitForSelector('[data-panel="competitors"] .chip[data-abroad="DE"]', { timeout: 5000 });
     await page.fill('#appr-by', 'judge-demo');
     await page.fill('#appr-comment', 'All three look like us');
     await shot(page, '03-approval-competitors');
+    // 2b. "Left out by the agent": stages, scores, why; add one back -> it joins the list, ticked, approvals untouched
+    const lo = page.locator('[data-panel="competitors"] details.left-out');
+    assert.match(await lo.locator('summary').innerText(), /Left out by the agent \(4\)/);
+    await lo.locator('summary').click();
+    await page.waitForSelector('[data-panel="competitors"] [data-left-out-row="d.test"]');
+    const loText = await lo.innerText();
+    for (const t of ['Over the limit', 'Not a match', 'Filtered', '71% match', 'Same niche abroad (DE)', 'Add back']) assert.ok(loText.includes(t), `left-out list shows "${t}"`);
+    await scrollTo(page, '[data-panel="competitors"] details.left-out');
+    await page.click('[data-panel="competitors"] [data-action="add-back"][data-domain="d.test"]');
+    await page.waitForSelector('[data-panel="competitors"] .pick-card[data-key="d-test"] input:checked', { timeout: 5000 });
+    await page.waitForSelector('[data-panel="competitors"] [data-left-out-row="d.test"] .tag--people');
+    const compsAfter = JSON.parse(fs.readFileSync(compsPath, 'utf8'));
+    const added = compsAfter.sites.find((x) => x.id === 'd-test');
+    assert.ok(added && added.approved === null && added.kind === 'competitor' && /^Added back by judge-demo/.test(added.reason), 'added back as a competitor, approved null, "Added back by <name>"');
+    assert.equal(compsAfter.left_out.find((x) => x.domain === 'd.test').added_back, true);
+    assert.ok(!fs.existsSync(path.join(runsDir, runId, 'approvals.json')) || !JSON.parse(fs.readFileSync(path.join(runsDir, runId, 'approvals.json'), 'utf8')).competitors, 'add back never writes an approval');
+    await page.waitForSelector('.toast', { state: 'detached', timeout: 8000 }).catch(() => {});
+    await page.evaluate(() => document.querySelector('[data-panel="competitors"] [data-left-out-row="d.test"]')?.scrollIntoView({ block: 'center' }));
+    await shot(page, '03b-approval-left-out-added-back');
     await page.click('[data-panel="competitors"] [data-action="approve"]');
     await page.waitForSelector('.toast');
     await page.waitForSelector('[data-panel]', { state: 'detached' });
@@ -338,7 +416,7 @@ async function main() {
     await page.waitForSelector('.turn [data-gate="patterns"]', { timeout: 20000 });
     const n1 = await feedCount(page);
     assert.ok(n1 > n0, `Activity should grow after the competitors approval (${n0} -> ${n1})`);
-    assert.ok((await page.locator('#feed').innerText()).includes('judge-demo approved 3 shops'), 'The approval shows in the activity feed');
+    assert.ok((await page.locator('#feed').innerText()).includes('judge-demo approved 4 shops'), 'The approval (incl. the site added back) shows in the activity feed');
     await page.click('.turn [data-gate="patterns"]');
     await page.waitForSelector('[data-panel="patterns"]');
     assert.equal(await page.locator('[data-panel="patterns"] .pattern.is-blocked input[disabled]').count(), 1, 'The needs_facts idea cannot be picked');
@@ -469,6 +547,24 @@ async function main() {
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, '08-run-done');
 
+    // 6a. Competitors view: abroad badge, left-out list (the added-back site marked, no Add back after approval);
+    //     Captures: the extra product page column, gallery in reading order
+    await page.goto(`${BASE_URL}/runs/${runId}/competitors`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.site');
+    assert.ok((await page.locator('.site .chip[data-abroad="DE"]').count()) === 1, 'abroad badge with its country');
+    await page.click('details.left-out > summary');
+    await page.waitForSelector('[data-left-out-row="d.test"] .tag--people');
+    assert.equal(await page.locator('[data-action="add-back"]').count(), 0, 'no Add back once the list is approved');
+    await scrollTo(page, 'details.left-out');
+    await shot(page, '03c-competitors-left-out');
+    await page.goto(`${BASE_URL}/runs/${runId}/capture`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.capture-grid th[data-slot="product-2"]');
+    const heads = await page.$$eval('.capture-grid thead th', (els) => els.map((e) => e.innerText.trim()));
+    assert.deepEqual(heads.slice(1, 5), ['Home', 'Category', 'Product', 'Product 2'], 'capture columns in reading order');
+    await shot(page, '03d-captures-extra-pages');
+    await page.goto(`${BASE_URL}/runs/${runId}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#run-status-badge[data-status="done"]');
+
     assert.equal(await page.locator('[data-action="replay"]').count(), 0, 'No replay button');
     assert.ok(!/replay/i.test(await page.locator('.runhead').innerText()), 'No replay in the run header');
 
@@ -548,20 +644,13 @@ async function main() {
     await page.waitForSelector('.vlist__item.is-selected');
     assert.match(await page.locator('.field--hero .cap-note').innerText(), /Analysis only/);
 
-    // 8d. Shops again: the run on Poteca with its pipeline, winner and adopted idea; Vercel projects as other sites
+    // 8d. Overview again: the finished run in "Your latest runs"
     await page.click('.nav a[href="/"]');
-    await page.waitForSelector(`.shoprow[data-shop="poteca"] a[href="/runs/${runId}"]`, { timeout: 15000 });
-    const potecaRow = await page.locator('.shoprow[data-shop="poteca"]').innerText();
-    assert.ok(potecaRow.includes(runId) && potecaRow.includes('Done'), 'latest run and its status');
-    assert.equal(await page.locator('.shoprow[data-shop="poteca"] .msteps__s--done').count(), 7, 'mini stepper: all seven done');
-    assert.match(potecaRow, /Last winner\s+.+\(made permanent\)/);
-    assert.match(potecaRow, /Ideas adopted\s+1/);
-    assert.ok(potecaRow.includes('Live test ended'), 'live status');
-    await page.waitForSelector('.shoprow[data-shop="vercel-prj_shop"]');
-    assert.match(await page.locator('.shoprow[data-shop="vercel-prj_shop"]').innerText(), /Analysis only/);
-    await shot(page, '25-shops-with-runs');
-    await scrollTo(page, '#shops-ext');
-    await shot(page, '25b-shops-other-sites');
+    await page.waitForSelector(`#latest-runs tr[data-key="${runId}"]`, { timeout: 15000 });
+    const latestRow = await page.locator(`#latest-runs tr[data-key="${runId}"]`).innerText();
+    assert.ok(latestRow.includes('shop.bdycot.com') && /Done/.test(latestRow), `latest runs row: ${latestRow}`);
+    await scrollTo(page, '#latest-runs');
+    await shot(page, '25-overview-latest-runs');
     // Disconnect deletes the token file
     await page.goto(`${BASE_URL}/connections`, { waitUntil: 'networkidle' });
     page.once('dialog', (d) => d.accept());
@@ -717,11 +806,11 @@ async function main() {
     assert.ok(overflow <= 1, `Phone layout scrolls sideways by ${overflow}px`);
     await phone.screenshot({ path: path.join(SHOTS_DIR, '18-phone-live-test.png') });
     await phone.goto(BASE_URL, { waitUntil: 'networkidle' });
-    await phone.waitForSelector('.shoprow');
+    await phone.waitForSelector('.onboard');
     await settle(phone);
     const overflow2 = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    assert.ok(overflow2 <= 1, `Phone Shops page scrolls sideways by ${overflow2}px`);
-    await phone.screenshot({ path: path.join(SHOTS_DIR, '18b-phone-shops.png') });
+    assert.ok(overflow2 <= 1, `Phone Overview scrolls sideways by ${overflow2}px`);
+    await phone.screenshot({ path: path.join(SHOTS_DIR, '18b-phone-overview.png') });
     await phone.close();
 
     // 10b. Swipe through the gallery on a touch screen

@@ -46,8 +46,7 @@ export function renderSidebar(S) {
       <span class="brand__name">${esc(S.config.product)}</span>
     </a>
     <nav class="nav">
-      ${item('/', 'Shops', r.name === 'shops', ICONS.shop)}
-      ${item('/new', 'New run', r.name === 'new', ICONS.plus)}
+      ${item('/', 'Overview', r.name === 'overview', ICONS.shop)}
       ${item('/runs', 'Runs', r.name === 'runs', ICONS.activity)}
       ${item(`/history${S.ui.historyShop ? `?shop=${encodeURIComponent(S.ui.historyShop)}` : ''}`, 'History', r.name === 'history', ICONS.history)}
       ${FEATURES.vercel ? item('/connections', 'Connections', r.name === 'connections', ICONS.plug) : ''}
@@ -206,7 +205,7 @@ export function renderRunPage(S) {
   const [nowState, nowText] = nowLine(run, S);
   const body =
     view === 'competitors'
-      ? renderCompetitors(run)
+      ? renderCompetitors(run, S.ui)
       : view === 'capture'
         ? renderCapture(run)
         : view === 'patterns'

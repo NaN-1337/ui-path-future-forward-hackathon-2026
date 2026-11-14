@@ -80,19 +80,19 @@ function stepRows(run, S) {
     {
       key: 'discover',
       name: 'Discover',
-      text: 'Searches the web for shops that sell what you sell, in your country and language, and has a judge model score each one.',
+      text: `Searches the web for shops that sell what you sell, in your country and language${run?.brief?.options?.competitors_abroad === false ? '' : ' and, unless you turn it off, in other countries too'}, and has a judge model grade each one against your catalog: how much of your range it sells, its price level, what kind of shop it is and how big. Language and country are read from the page, not the domain ending. Local shops and shops abroad are ranked in two separate pools: a local shop’s match is 60% that relevance, 25% how often and how high searches found it and 15% a domain from your country; a shop abroad is 75% relevance and 25% search, never marked down for language or domain. Ties are broken by range, then searches, never at random. Local shops fill the list first; shops abroad take at most about 40% of the places. Everything it leaves out is listed with why, and you can add a site back.`,
       tools: ['Exa search', 'Exa find-similar', `Judge: ${modelName(m.judge || DEFAULT_MODELS.judge)}`],
-      nums: run && sites.length ? [k.searches + k.similar ? `${k.searches + k.similar} Exa calls` : null, `${sites.length} shops proposed`, filtered ? 'filtered list kept in the log' : null, spend(cost.discovery)] : null,
+      nums: run && sites.length ? [k.searches + k.similar ? `${k.searches + k.similar} Exa calls` : null, `${sites.length} shops proposed`, sites.some((x) => x.abroad) ? `${sites.filter((x) => x.abroad).length} abroad` : null, run.competitors?.left_out ? `${run.competitors.left_out.length} left out, with why` : filtered ? 'filtered list kept in the log' : null, spend(cost.discovery)] : null,
       files: ['competitors.json'],
     },
     { gate: 'competitors', n: 1, text: 'You pick which shops it learns from.' },
     {
       key: 'capture',
       name: 'Capture',
-      text: 'Opens the home, category, product and cart pages of your shop and each approved competitor, and saves a full-page screenshot plus the page structure. Blocked sites are skipped.',
+      text: 'Opens the pages you picked when the run started (by default home, category, product and cart, one each; up to three category or product pages per shop) on your shop and each approved competitor, and saves a full-page screenshot plus the page structure. Product candidates are checked to be real product pages first, and links that would change something on the site (add to cart, wishlist) are never followed. Cookie banners, popups, chat bubbles and open menus are closed before each screenshot (a newsletter popup is kept as its own screenshot, since it is an idea in itself). Blocked or slow sites are skipped with a short reason.',
       tools: ['Firecrawl', 'Playwright (headless Chrome)'],
       nums: run && capStage?.count ? [capStage.count, capStage.note || null, Object.entries(k.methods).map(([a, b]) => `${a} ${b}`).join(', ') || null] : null,
-      files: ['captures/<site>/<page>.png', 'captures/<site>/<page>.json'],
+      files: ['captures/<site>/<page>.png', 'captures/<site>/<page>.json', 'captures/<site>/<page>-<n>.png'],
     },
     {
       key: 'patterns',

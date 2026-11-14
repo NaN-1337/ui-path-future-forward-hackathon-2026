@@ -892,3 +892,157 @@ test('run state carries research.json and whether the shop is on this server', (
   assert.equal(getRunState(ext, { fresh: true }).shop.capability, 'analysis');
   assert.equal(getRunSummary(id).lucky, true);
 });
+
+// ---------- wider discovery: brief options, left_out, add back, extra capture pages ----------
+const leftOutRun = (id, { approved = false, waiting = true } = {}) => {
+  const dir = ensureDir(runDir(id));
+  writeJson(dir, 'brief.json', brief(id, { options: { persona_count: 20, max_revise_rounds: 1, max_competitors: 2, competitors_abroad: true, capture: { pages: ['home', 'product'], per_type: { product: 2 } } } }));
+  writeJson(dir, 'competitors.json', {
+    generated_at: now(),
+    source: 'exa',
+    sites: [
+      { id: 'a-ro', url: 'https://a.ro', name: 'A', reason: 'r', kind: 'competitor', approved: null, score: 0.8, abroad: false },
+      { id: 'b-de', url: 'https://b.de', name: 'B', reason: 'r', kind: 'competitor', approved: null, score: 0.7, abroad: true, country: 'DE' },
+    ],
+    left_out: [
+      { domain: 'c.ro', url: 'https://www.c.ro', name: 'C Shop', score: 0.66, country: 'RO', why: 'A match (66%), but all 2 places are taken (1 better local match, 1 from abroad).', stage: 'cap' },
+      { domain: 'd.fr', url: 'https://d.fr', score: 0.3, country: 'FR', why: 'Category mismatch (0.3).', stage: 'rejected' },
+      { domain: 'linkedin.com', url: 'https://linkedin.com', score: null, why: 'Not an online shop.', stage: 'filtered' },
+    ],
+  });
+  if (waiting) log(dir, [{ step: 'discovery', decision: 'candidates_ready', reason: 'ready' }, { step: 'approval', decision: 'wait_approval', reason: 'Waiting.', data: { gate: 'competitors' } }]);
+  else log(dir, [{ step: 'discovery', decision: 'candidates_ready', reason: 'ready' }]);
+  if (approved) writeJson(dir, 'approvals.json', { competitors: { approved: true, by: 'owner', at: now(), items: ['a-ro'] } });
+  return dir;
+};
+
+test('buildBrief: competitors to propose, shops abroad and pages to capture', async () => {
+  const { buildBrief: bb, parseCaptureOptions, parseMaxCompetitors, captureSlotKeys } = await import('../lib/run-state.js');
+  const d = bb({ shop_url: 'https://x.ro' });
+  assert.equal(d.options.max_competitors, 5);
+  assert.equal(d.options.competitors_abroad, true, 'abroad defaults on');
+  assert.equal('capture' in d.options, false, 'the default capture (4 types x 1) is not written');
+  const b = bb({ shop_url: 'https://x.ro', max_competitors: '7', competitors_abroad: false, capture_pages: ['product', 'home'], capture_product: '2', capture_category: '3' });
+  assert.deepEqual(b.options.capture, { pages: ['home', 'product'], per_type: { product: 2 } }, 'category count ignored when category is not captured');
+  assert.equal(b.options.max_competitors, 7);
+  assert.equal(b.options.competitors_abroad, false);
+  // no-JS form: hidden "off" then checkbox "on"; comma list of pages
+  assert.equal(bb({ shop_url: 'https://x.ro', competitors_abroad: ['off', 'on'] }).options.competitors_abroad, true);
+  assert.equal(bb({ shop_url: 'https://x.ro', competitors_abroad: 'off' }).options.competitors_abroad, false);
+  assert.deepEqual(bb({ shop_url: 'https://x.ro', capture_pages: 'cart,home' }).options.capture, { pages: ['home', 'cart'] });
+  assert.throws(() => bb({ shop_url: 'https://x.ro', max_competitors: 0 }), /from 1 to 10/);
+  assert.throws(() => bb({ shop_url: 'https://x.ro', max_competitors: '11' }), /from 1 to 10/);
+  assert.throws(() => bb({ shop_url: 'https://x.ro', max_competitors: 2.5 }), /whole number/);
+  assert.throws(() => bb({ shop_url: 'https://x.ro', capture_pages: [] }), /at least one page type/);
+  assert.throws(() => bb({ shop_url: 'https://x.ro', capture_pages: ['checkout'] }), /not a page type/);
+  assert.throws(() => bb({ shop_url: 'https://x.ro', capture_product: 4 }), /1, 2 or 3/);
+  assert.equal(parseMaxCompetitors(''), 5);
+  assert.equal(parseCaptureOptions({}), null);
+  assert.deepEqual(captureSlotKeys(b), ['home', 'product', 'product-2']);
+  assert.deepEqual(captureSlotKeys(d), ['home', 'category', 'product', 'cart']);
+});
+
+test('add back: only while the competitors gate waits, schema-valid, idempotent, never touches approvals', async () => {
+  const { addBackCompetitor } = await import('../lib/run-state.js');
+  const id = 'addback-pending';
+  const dir = leftOutRun(id);
+  const r = addBackCompetitor(id, { domain: 'c.ro', by: 'Ana' });
+  assert.equal(r.added, true);
+  assert.deepEqual(
+    { id: r.site.id, url: r.site.url, kind: r.site.kind, approved: r.site.approved, name: r.site.name },
+    { id: 'c-ro', url: 'https://www.c.ro', kind: 'competitor', approved: null, name: 'C Shop' },
+  );
+  assert.match(r.site.reason, /^Added back by Ana\. /);
+  const c = readJson(dir, 'competitors.json'); // readJson validates against competitors.schema.json
+  assert.equal(c.sites.length, 3);
+  assert.equal(c.left_out.find((x) => x.domain === 'c.ro').added_back, true);
+  assert.equal(c.left_out.find((x) => x.domain === 'd.fr').added_back, undefined);
+  // a foreign one is tagged abroad with its country
+  const fr = addBackCompetitor(id, { domain: 'd.fr', by: 'Ana' });
+  assert.deepEqual([fr.site.abroad, fr.site.country], [true, 'FR']);
+  // idempotent: same file, no duplicate
+  const before = fs.readFileSync(path.join(dir, 'competitors.json'), 'utf8');
+  const again = addBackCompetitor(id, { domain: 'c.ro', by: 'Ana' });
+  assert.equal(again.added, false);
+  assert.equal(fs.readFileSync(path.join(dir, 'competitors.json'), 'utf8'), before);
+  assert.equal(readJson(dir, 'competitors.json').sites.filter((s) => s.url === 'https://www.c.ro').length, 1);
+  assert.equal(fs.existsSync(path.join(dir, 'approvals.json')), false, 'stages and this route never write approvals.json');
+  assert.throws(() => addBackCompetitor(id, { domain: 'nope.ro' }), /not in the list/);
+  // the owner can then tick it like any other
+  saveApproval(id, 'competitors', { approved: true, items: ['a-ro', 'c-ro'] });
+  assert.deepEqual(readJson(dir, 'competitors.json').sites.filter((s) => s.approved).map((s) => s.id), ['a-ro', 'c-ro']);
+  // after approval: refused
+  assert.throws(() => addBackCompetitor(id, { domain: 'linkedin.com' }), /only be added back while/);
+  // not waiting (runner still discovering): refused
+  leftOutRun('addback-notyet', { waiting: false });
+  assert.throws(() => addBackCompetitor('addback-notyet', { domain: 'c.ro' }), /only be added back while/);
+  assert.throws(() => addBackCompetitor('../etc', { domain: 'c.ro' }), /Unknown run/);
+});
+
+test('add back over HTTP: JSON only, 409 when not pending, fresh state in the answer; run state lists extra capture pages', async () => {
+  const id = 'addback-http';
+  const dir = leftOutRun(id);
+  ensureDir(path.join(dir, 'captures/self'));
+  for (const k of ['home', 'product', 'product-2']) writeJson(dir, `captures/self/${k}.json`, { site: 'self', page: k.split('-')[0], url: 'http://x/' + k, captured_at: now(), method: 'stub', status: 'ok', screenshot: null, ...(k === 'product-2' ? { index: 2 } : {}) });
+  const app = createApp();
+  const srv = await new Promise((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const post = (body, type = 'application/json') => fetch(`${base}/api/runs/${id}/competitors/add-back`, { method: 'POST', headers: { 'Content-Type': type }, body: type === 'application/json' ? JSON.stringify(body) : new URLSearchParams(body).toString() });
+  try {
+    assert.equal((await post({ domain: 'c.ro' }, 'application/x-www-form-urlencoded')).status, 415);
+    const ok = await post({ domain: 'c.ro', by: 'Ana' });
+    assert.equal(ok.status, 200);
+    const j = await ok.json();
+    assert.equal(j.site.id, 'c-ro');
+    assert.ok(j.state.competitors.sites.some((s) => s.id === 'c-ro'), 'fresh state in the answer');
+    assert.deepEqual(Object.keys(j.state.captures.self), ['home', 'product', 'product-2']);
+    assert.equal(j.state.captures.self['product-2'].index, 2);
+    assert.equal((await (await post({ domain: 'c.ro' })).json()).added, false, 'idempotent');
+    saveApproval(id, 'competitors', { approved: true, items: ['a-ro'] });
+    const late = await post({ domain: 'd.fr' });
+    assert.equal(late.status, 409);
+    assert.match((await late.json()).error, /only be added back while/);
+    assert.equal((await fetch(`${base}/api/runs/nope-run/competitors/add-back`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 404);
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
+});
+
+test('capture estimate: more pages, more vision cost and time', async () => {
+  const { captureEstimate, pagesPerShop, competitorsValue } = await import('../public/js/estimate.js');
+  const d = captureEstimate();
+  assert.deepEqual([d.shops, d.perShop, d.pages], [6, 4, 24]);
+  const more = captureEstimate({ competitors: 7, product: 2, category: 2 });
+  assert.deepEqual([more.shops, more.perShop, more.pages], [8, 6, 48]);
+  assert.ok(more.vision[0] > d.vision[0] && more.seconds > d.seconds);
+  assert.equal(pagesPerShop(['home']), 1);
+  assert.equal(captureEstimate({ pages: [] }), null);
+  assert.equal(competitorsValue('11'), null);
+});
+
+test('navigation: /new and /shops redirect to the Overview (/), keeping ?shop= / ?url=; sidebar Overview, Runs, History, How it works', async () => {
+  const app = createApp();
+  const srv = await new Promise((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    for (const [from, to] of [['/new', '/'], ['/shops', '/'], ['/new?shop=lumina', '/?shop=lumina'], ['/new?url=https%3A%2F%2Fx.ro', '/?url=https%3A%2F%2Fx.ro']]) {
+      const r = await fetch(base + from, { redirect: 'manual' });
+      assert.equal(r.status, 302, from);
+      assert.equal(r.headers.get('location'), to, from);
+    }
+    assert.equal((await fetch(`${base}/`)).status, 200);
+  } finally {
+    await new Promise((r) => srv.close(r));
+  }
+  const run = await import('../public/js/views/run.js').catch(() => null);
+  if (run?.renderSidebar) {
+    const html = run.renderSidebar({ route: { name: 'overview' }, ui: { by: 'owner', navOpen: false }, config: { product: 'Splitpath' }, run: null });
+    const labels = [...html.matchAll(/<span>([^<]+)<\/span><\/a>/g)].map((m) => m[1]);
+    assert.deepEqual(labels.filter((l) => l !== 'Connections'), ['Overview', 'Runs', 'History', 'How it works']);
+    assert.ok(!/href="\/new"|>Shops</.test(html), 'no New run / Shops items');
+  }
+});

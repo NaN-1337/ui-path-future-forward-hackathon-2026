@@ -5,13 +5,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import '../../lib/env.js';
 import { cached, cacheDir, hashKey } from '../../lib/cache.js';
-import { VIEWPORT, MAX_SHOT_HEIGHT, MAX_MARKDOWN, CONSENT_JS, countNet, politely, hostOf, detectBlock, clip } from './util.js';
+import { VIEWPORT, MAX_SHOT_HEIGHT, MAX_MARKDOWN, DISMISS_JS, countNet, politely, hostOf, detectBlock, clip, parseOverlayResult } from './util.js';
 import { cropPng, pngInfo, isPng } from './png.js';
 
 const BASE = 'https://api.firecrawl.dev/v2';
 export const hasFirecrawl = () => Boolean(process.env.FIRECRAWL_API_KEY);
 const headers = () => ({ Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, 'content-type': 'application/json' });
-const VERSION = 1;
+const VERSION = 2; // 2: scoped overlay dismissal (cookie, newsletter, chat, region, drawer) + popup screenshot
 
 const scrollActions = Array.from({ length: 4 }, () => [{ type: 'scroll', direction: 'down' }, { type: 'wait', milliseconds: 500 }]).flat();
 
@@ -31,7 +31,19 @@ export async function scrape(url, opts = {}) {
       formats: ['markdown', 'links', { type: 'screenshot', fullPage: true, quality: 85, viewport: VIEWPORT }],
       onlyMainContent: false, blockAds: true, waitFor: 1500, timeout: 60000,
       ...(opts.intl && { location: { country: 'US', languages: ['en-US'] } }),
-      actions: [{ type: 'wait', milliseconds: 800 }, { type: 'executeJavascript', script: CONSENT_JS }, { type: 'wait', milliseconds: 700 }, ...scrollActions],
+      // 1. a viewport screenshot while popups are still up (kept only if a newsletter/discount modal was there),
+      // 2. dismiss overlays (clicks only inside them), real Escape, 3. scroll for lazy images, 4. dismiss late popups.
+      actions: [
+        { type: 'wait', milliseconds: 1500 },
+        { type: 'screenshot', fullPage: false, quality: 80 },
+        { type: 'executeJavascript', script: DISMISS_JS },
+        { type: 'wait', milliseconds: 500 },
+        { type: 'press', key: 'Escape' },
+        { type: 'wait', milliseconds: 300 },
+        ...scrollActions,
+        { type: 'executeJavascript', script: DISMISS_JS },
+        { type: 'wait', milliseconds: 400 },
+      ],
     };
     const res = await fetch(`${BASE}/scrape`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
     const data = await res.json().catch(() => ({}));
@@ -59,10 +71,22 @@ export async function scrape(url, opts = {}) {
         fs.writeFileSync(path.join(cacheDir('screenshots'), screenshot), out);
       }
     }
-    if (block.blocked) return { status: 'blocked', error: block.reason, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl };
-    if (statusCode >= 400) return { status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}`, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl };
-    if (!screenshot) return { status: 'failed', error: 'Firecrawl returned no screenshot', statusCode, captured_at, title, markdown, links: d.links || [], screenshot: null, finalUrl };
-    return { status: 'ok', statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl };
+    // What the overlay script found and dismissed (two passes), and the popup screenshot when a promo modal was up.
+    const passes = (d.actions?.javascriptReturns || []).map((x) => parseOverlayResult(x?.value ?? x)).filter(Boolean);
+    const overlays = { dismissed: passes.flatMap((p) => p.dismissed || []), popup: null, popup_kind: null };
+    const promo = passes[0]?.promo ? 'newsletter' : null;
+    const shot0 = d.actions?.screenshots?.[0];
+    if (promo && shot0) {
+      try {
+        const img = await fetch(shot0, { signal: AbortSignal.timeout(30000) });
+        const buf = Buffer.from(await img.arrayBuffer());
+        if (img.ok && isPng(buf)) { overlays.popup = `fc-${cache_key}-popup.png`; overlays.popup_kind = promo; fs.writeFileSync(path.join(cacheDir('screenshots'), overlays.popup), buf); }
+      } catch { /* the popup screenshot is a bonus */ }
+    }
+    if (block.blocked) return { status: 'blocked', error: block.reason, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl, overlays };
+    if (statusCode >= 400) return { status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}`, statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl, overlays };
+    if (!screenshot) return { status: 'failed', error: 'Firecrawl returned no screenshot', statusCode, captured_at, title, markdown, links: d.links || [], screenshot: null, finalUrl, overlays };
+    return { status: 'ok', statusCode, captured_at, title, markdown, links: d.links || [], screenshot, finalUrl, overlays };
   }, opts);
   return { ...value, cache_key, size: value.screenshot ? pngInfo(fs.readFileSync(path.join(cacheDir('screenshots'), value.screenshot))) : null };
 }

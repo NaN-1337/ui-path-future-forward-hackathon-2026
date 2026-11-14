@@ -87,6 +87,14 @@
       "minimum": 1,
       "maximum": 3,
       "description": "Nth page of this type (1 = <page>.png/.json, n>1 = <page>-<n>.png/.json)"
+    },
+    "popup": {
+      "type": "object",
+      "description": "A popup captured before it was dismissed: { screenshot: '<page>-popup.png', kind, text }"
+    },
+    "debug": {
+      "type": "string",
+      "description": "Raw provider/browser error text for debugging; the owner sees `error`"
     }
   }
 }

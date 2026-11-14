@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import '../../lib/env.js';
 import { cached, cacheDir, hashKey } from '../../lib/cache.js';
-import { VIEWPORT, MAX_SHOT_HEIGHT, MAX_MARKDOWN, CONSENT_JS, countNet, politely, hostOf, detectBlock, clip } from './util.js';
+import { VIEWPORT, MAX_SHOT_HEIGHT, MAX_MARKDOWN, DISMISS_JS, DETECT_OVERLAYS_JS, countNet, politely, hostOf, detectBlock, clip, parseOverlayResult } from './util.js';
 import { pngInfo } from './png.js';
 
-const VERSION = 1;
+const VERSION = 2; // scoped overlay dismissal + popup screenshot
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ab-research-bot';
 
 let browserPromise = null;
@@ -41,7 +41,7 @@ export async function capture(url, opts = {}) {
       let statusCode = null;
       let added = null;
       if (opts.addToCartFrom) {
-        try { await page.goto(opts.addToCartFrom, { waitUntil: 'domcontentloaded', timeout: 30000 }); await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {}); await page.evaluate(CONSENT_JS).catch(() => {}); added = await tryAddToCart(page); } catch { added = false; }
+        try { await page.goto(opts.addToCartFrom, { waitUntil: 'domcontentloaded', timeout: 30000 }); await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {}); await dismissOverlays(page); added = await tryAddToCart(page); } catch { added = false; }
       }
       try {
         const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -50,7 +50,14 @@ export async function capture(url, opts = {}) {
         return { status: 'failed', error: `navigation failed: ${e.message.split('\n')[0].slice(0, 160)}`, statusCode, captured_at, title: '', markdown: '', links: [], screenshot: null };
       }
       await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-      let consent = await page.evaluate(CONSENT_JS).catch(() => 'none');
+      // Overlays: detect; screenshot a newsletter/discount modal before closing it (patterns can still learn it); dismiss.
+      const overlays = { dismissed: [], popup: null, popup_kind: null };
+      const seen = parseOverlayResult(await page.evaluate(DETECT_OVERLAYS_JS).catch(() => null));
+      if (seen?.promo) {
+        const pbuf = await page.screenshot({ fullPage: false, timeout: 15000 }).catch(() => null);
+        if (pbuf) { overlays.popup = `pw-${cache_key}-popup.png`; overlays.popup_kind = 'newsletter'; fs.writeFileSync(path.join(cacheDir('screenshots'), overlays.popup), pbuf); }
+      }
+      overlays.dismissed.push(...(await dismissOverlays(page)));
       await page.waitForTimeout(400);
       // Scroll through the page so lazy-loaded images render, then return to the top.
       await page.evaluate(async (max) => {
@@ -58,7 +65,8 @@ export async function capture(url, opts = {}) {
         for (let y = 0; y < h; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 150)); }
         window.scrollTo(0, 0);
       }, MAX_SHOT_HEIGHT).catch(() => {});
-      if (consent === 'none') consent = await page.evaluate(CONSENT_JS).catch(() => 'none'); // banners that appear after scroll
+      overlays.dismissed.push(...(await dismissOverlays(page))); // popups that appear after a scroll
+      const consent = overlays.dismissed.find((x) => x.kind === 'cookie')?.how || 'none';
       await page.waitForTimeout(500);
       const title = await page.title().catch(() => '');
       const text = await page.evaluate(() => document.body?.innerText || '').catch(() => '');
@@ -69,7 +77,7 @@ export async function capture(url, opts = {}) {
       const buf = await page.screenshot({ fullPage: true, clip: { x: 0, y: 0, width: VIEWPORT.width, height: Math.max(200, Math.min(height, MAX_SHOT_HEIGHT)) }, timeout: 30000 }).catch(() => null);
       let screenshot = null;
       if (buf) { screenshot = `pw-${cache_key}.png`; fs.writeFileSync(path.join(cacheDir('screenshots'), screenshot), buf); }
-      const base = { statusCode, captured_at, title, markdown: clip(text), links, screenshot, structure: clip(structure), consent, added_to_cart: added, finalUrl: page.url() };
+      const base = { statusCode, captured_at, title, markdown: clip(text), links, screenshot, structure: clip(structure), consent, added_to_cart: added, finalUrl: page.url(), overlays };
       if (block.blocked) return { ...base, status: 'blocked', error: block.reason };
       if (statusCode >= 400) return { ...base, status: 'failed', error: `HTTP ${statusCode}${statusCode === 404 ? ' (page not found)' : ''}` };
       if (!buf) return { ...base, status: 'failed', error: 'screenshot failed' };
@@ -79,6 +87,13 @@ export async function capture(url, opts = {}) {
     }
   }, opts);
   return { ...value, cache_key, size: value.screenshot ? pngInfo(fs.readFileSync(path.join(cacheDir('screenshots'), value.screenshot))) : null };
+}
+
+/** Run the scoped overlay script, then a real Escape key when something modal was there. -> [{ kind, how }] */
+async function dismissOverlays(page) {
+  const r = parseOverlayResult(await page.evaluate(DISMISS_JS).catch(() => null));
+  if (r?.dismissed?.some((d) => d.kind !== 'chat' && d.kind !== 'cookie')) await page.keyboard.press('Escape').catch(() => {});
+  return r?.dismissed || [];
 }
 
 async function tryAddToCart(page) {

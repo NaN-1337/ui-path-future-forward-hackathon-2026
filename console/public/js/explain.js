@@ -82,7 +82,16 @@ const sel = (run, S) => {
   return S.ui.variantSel && run.phases[S.ui.variantSel] ? S.ui.variantSel : S.ui.labVariant && run.phases[S.ui.labVariant] ? S.ui.labVariant : ph[0]?.variant_id;
 };
 
-// Each topic: label (for the marker) and card(run, S) -> { title, what, how: [[step, tool]], read: [], files: [], where: '' }
+const PAGE_WORD = { home: 'home', category: 'category', product: 'product', cart: 'cart' };
+/** "home, category, product and cart" or the pages the run asked for ("home, product ×2 and cart"). */
+function captureText(run) {
+  const c = run?.brief?.options?.capture || {};
+  const pages = Array.isArray(c.pages) && c.pages.length ? Object.keys(PAGE_WORD).filter((p) => c.pages.includes(p)) : Object.keys(PAGE_WORD);
+  const parts = pages.map((p) => `${PAGE_WORD[p]}${c.per_type?.[p] > 1 ? ` ×${c.per_type[p]}` : ''}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+}
+
+// Each topic: label (for the marker) and card(run, S); `noRun` topics (the New-run form) also open without a run -> { title, what, how: [[step, tool]], read: [], files: [], where: '' }
 export const TOPICS = {
   pipeline: {
     label: 'the pipeline',
@@ -162,8 +171,9 @@ export const TOPICS = {
           ['Judge', `${named(m.judge, DEFAULT_MODELS.judge)} scores each candidate on shop type, category and language`],
         ],
         read: [
-          'Match %: the judge’s score. Same products, same country and language, similar price level.',
-          'Reference only: a big retailer kept for inspiration, not a direct competitor.',
+          'Match %: what it sells vs your catalog, its price level, shop type and size, plus how often and how high searches found it. The line under each shop spells it out.',
+          'Abroad: a shop in your niche from another country, scored in its own pool on what it sells, never on language or domain.',
+          `Up to ${run.brief?.options?.max_competitors || 5} competitors; shops you named are always in. Reference only: a big retailer kept for ideas, on top of the limit.`,
           'You pick which shops the agent learns from. That is approval 1 of 4.',
         ],
         files: filesThat(run, ['competitors.json', 'log.jsonl']),
@@ -179,7 +189,7 @@ export const TOPICS = {
       read: [
         'Filtered: dropped by a rule before scoring, for example a foreign domain or a job board.',
         'Rejected: the judge said it is not a shop like yours.',
-        'Left out: a decent match, but outside the top 5.',
+        `Left out: a decent match, but over the limit of ${run.brief?.options?.max_competitors || 5} competitors.`,
         'Reference: a marketplace or big-box retailer, kept for ideas only.',
       ],
       files: filesThat(run, ['log.jsonl']),
@@ -204,11 +214,12 @@ export const TOPICS = {
         .join(', ');
       return {
         title: 'Captures',
-        what: 'Full-page screenshots of the same four pages on your shop and on each competitor you approved: home, category, product and cart. Click one to browse them all.',
+        what: `Full-page screenshots of the same pages on your shop and on each competitor you approved: ${captureText(run)}. Click one to browse them all.`,
         how: [['Capture', `Firecrawl, with Playwright (headless Chrome) as a fallback${methods ? `. This run: ${methods} pages` : ''}`]],
         read: [
-          '4/4: all four pages came through.',
-          'Red cross: the site blocked us or the page did not load. The agent skips a blocked site and carries on with the rest.',
+          '4/4: every page asked for came through (the count follows the pages picked when the run started).',
+          'Red cross: the site blocked us or the page did not load; the message says why in a few words. The agent skips a blocked site and carries on with the rest.',
+          'Popups, cookie banners and open menus are closed before each screenshot; a newsletter popup is kept as its own “Popup” screenshot.',
           'Captures are only for learning patterns. We never copy competitor text, images or brand.',
         ],
         files: filesThat(run, [/^captures\/self\/home\.png$/, /^captures\/self\/home\.json$/, /^captures\/(?!self\/)[^/]+\/home\.png$/]),
@@ -425,6 +436,157 @@ export const TOPICS = {
       files: filesThat(run, ['approvals.json', 'log.jsonl']),
     }),
   },
+  'connect-shop': {
+    label: 'connect your shop',
+    noRun: true,
+    card: () => ({
+      title: 'Connect your shop',
+      what: 'Where a run starts. Pick one of the shops on this server (one click fills in the form) or paste any address, choose how many shoppers test each idea, and press Start run or “I’m feeling lucky”.',
+      how: [['Console', 'writes brief.json for the new run and starts the agent'], ['Agent', 'finds competitors first; you approve them before anything else happens']],
+      read: [
+        'Shops on this server get the whole loop: building, the shopper lab and live tests. Any other address gets the analysis only.',
+        'The estimate updates with the number of shoppers and the pages to capture.',
+        'More options: how many competitors, shops from other countries, which pages to capture.',
+      ],
+      files: ['brief.json'],
+    }),
+  },
+  'latest-runs': {
+    label: 'your latest runs',
+    noRun: true,
+    card: () => ({
+      title: 'Your latest runs',
+      what: 'The six most recent runs: which shop, when it started, where it is now and what it needs from you.',
+      how: [['Console', 'reads runs/<run>/ for each run (log.jsonl, approvals.json)']],
+      read: ['Review: the run waits for one of your four approvals.', 'Resume: the run stopped (failed or paused); it picks up where it left off.', 'All runs are under Runs in the sidebar.'],
+      files: ['log.jsonl'],
+    }),
+  },
+  'new-competitors': {
+    label: 'competitors to propose',
+    noRun: true,
+    card: () => ({
+      title: 'Competitors to propose',
+      what: 'How many competitor shops the agent puts on the list for you to approve, from 1 to 10. More shops give more evidence for each idea but take longer to capture and cost more to read.',
+      how: [
+        ['Discover', 'Exa search + a judge model score every candidate; the list is filled best first'],
+        ['Rules', 'Shops you named are always in. One big marketplace may be added on top, as a reference only'],
+      ],
+      read: ['5 is a good default. Use 3 for a quick look, 7–10 when your niche is crowded.', 'Every candidate that does not make the list is still shown, with why, under “Left out by the agent”. You can add one back.'],
+      files: ['brief.json'],
+    }),
+  },
+  'new-abroad': {
+    label: 'shops from other countries',
+    noRun: true,
+    card: (run, S) => ({
+      title: 'Shops from other countries',
+      what: 'Lets the agent also propose shops in your niche from other countries and languages. They often show ideas your local rivals do not have yet.',
+      how: [
+        ['Discover', 'two extra searches beyond your country, and “find similar” without a country filter'],
+        ['Score', 'foreign shops are ranked in their own pool, on what they sell and how often searches found them: never marked down for language or domain'],
+      ],
+      read: [`They take at most about 40% of the places (${Math.round(0.4 * (Number(S?.ui?.newRun?.max_competitors) || 5))} of ${Number(S?.ui?.newRun?.max_competitors) || 5}), unless there are not enough local shops.`, 'In the patterns step an idea seen abroad counts half as much as one seen at a local competitor.', 'Off: only shops in your country and language, as before.'],
+      files: ['brief.json'],
+    }),
+  },
+  'new-pages': {
+    label: 'pages to capture',
+    noRun: true,
+    card: () => ({
+      title: 'Pages to capture',
+      what: 'Which pages the agent screenshots on your shop and on every competitor you approve, and how many category and product pages per shop.',
+      how: [
+        ['Capture', 'Firecrawl, with a local headless browser as fallback; extra pages are other categories or products linked from the home page or the first category'],
+        ['Patterns', 'a vision model reads every page, so each extra page adds vision cost'],
+      ],
+      read: ['Default: home, category, product and cart, one each.', 'Two or three product pages help when products differ a lot; an idea seen on several pages of one shop still counts once for that shop.', 'The estimate under the options updates as you change them.'],
+      files: ['brief.json'],
+    }),
+  },
+  abroad: {
+    label: 'shops abroad',
+    card: (run) => {
+      const sites = (run.competitors?.sites || []).filter((s) => s.abroad);
+      const max = run.brief?.options?.max_competitors || 5;
+      return {
+        title: 'Shops from other countries',
+        what: `Same niche, another market${sites.length ? `: ${sites.map((s) => `${s.name}${s.country ? ` (${s.country})` : ''}`).join(', ')}` : ''}. They are here for ideas your local rivals may not have yet.`,
+        how: [
+          ['Local pool', 'match = 0.6 × relevance (what it sells 60%, your language 40%) + 0.25 × how often searches found it + 0.15 × your country’s domain'],
+          ['Abroad pool', 'match = 0.75 × how well what it sells matches yours + 0.25 × how often searches found it. No language or domain term'],
+        ],
+        read: [
+          'The two pools are ranked separately, so a strong foreign shop is never ranked below a weak local one just for being foreign.',
+          `Local shops fill first; shops abroad take at most ${Math.round(0.4 * max)} of the ${max} places unless local ones run short.`,
+          'Patterns count an idea seen abroad as half a site in “how common”.',
+        ],
+        files: filesThat(run, ['competitors.json', 'log.jsonl']),
+      };
+    },
+  },
+  'match-score': {
+    label: 'match score',
+    card: (run) => ({
+      title: 'Match score',
+      what: 'How closely a shop matches yours, from 0 to 100%. The line under each shop says what went into it.',
+      how: [
+        ['Judge', `${named(runModels(run).judge, DEFAULT_MODELS.judge)} compares each shop with your catalog: how much of your range it sells, its price level, what kind of shop it is and how big`],
+        ['Local shops', 'match = 60% relevance + 25% search + 15% a domain from your country'],
+        ['Shops abroad', 'match = 75% relevance + 25% search: no language or domain term'],
+      ],
+      read: [
+        'Relevance = half “how much of your range it sells”, a fifth price level, a fifth shop type (specialist first), a tenth size.',
+        'Search = how many different searches found it and how high it ranked.',
+        'Equal scores are broken by range, then searches, then search rank: never at random. Shops you named are always in.',
+        'Language and country come from the page itself, so a Romanian shop on a .com counts as local.',
+      ],
+      files: filesThat(run, ['competitors.json', 'log.jsonl']),
+    }),
+  },
+  popups: {
+    label: 'popups in captures',
+    card: (run) => ({
+      title: 'Popups and banners',
+      what: 'Before each screenshot the agent closes what covers the page: cookie banners, newsletter or discount popups, chat bubbles, country selectors and open menus. It only clicks buttons inside those overlays, so it never opens a menu by accident.',
+      how: [['Capture', 'a small script in the page (Firecrawl actions or the local browser), then the Escape key']],
+      read: [
+        'A newsletter or discount popup is itself a conversion idea, so it is saved as its own screenshot (“Popup”) before it is closed. The page screenshot stays clean.',
+        'Hover a capture to see what was closed on it.',
+        'When a page cannot be read, the short message says why (slow, blocked, server error); the raw details stay in the capture file for debugging.',
+      ],
+      files: filesThat(run, [/^captures\/[^/]+\/[^/]+-popup\.png$/]),
+    }),
+  },
+  'left-out': {
+    label: 'left out by the agent',
+    card: (run) => {
+      const lo = run.competitors?.left_out || [];
+      const n = (st) => lo.filter((x) => x.stage === st).length;
+      return {
+        title: 'Left out by the agent',
+        what: `Every site the agent looked at and did not propose (${lo.length}), with why. Nothing is thrown away silently.`,
+        how: [['Discover', 'rules first, then the judge model, then the limit of competitors']],
+        read: [
+          `Filtered (${n('filtered')}): set aside by a rule before scoring: not a shop, a marketplace abroad, another country’s copy of a listed shop, or found by too few searches.`,
+          `Not a match (${n('rejected')}): the judge said it does not sell what you sell, or is not an online shop.`,
+          `Over the limit (${n('cap')}): a match, with its score, but the places went to the shops you named and better matches.`,
+          'Add back puts the site on the list, unticked by the agent and ticked for you; it is captured like any other once you approve. Only while the list waits for you.',
+        ],
+        files: filesThat(run, ['competitors.json']),
+      };
+    },
+  },
+  'capture-extra': {
+    label: 'extra pages',
+    card: (run) => ({
+      title: 'Extra pages per shop',
+      what: `This run asked for more than one page of some types: ${captureText(run)}. Extra pages are other categories or products linked from the home page or the first category.`,
+      how: [['Capture', 'each extra page is checked to be a real product page first (product markers in the page), then captured like the first']],
+      read: ['Product 2 is captured as product-2.png next to product.png.', 'A shop with fewer distinct pages shows the extra ones as not found; that is fine.', 'An idea seen on several pages of one shop counts once for that shop.'],
+      files: filesThat(run, [/^captures\/self\/product-2\.png$/, /^captures\/self\/category-2\.png$/, 'brief.json']),
+    }),
+  },
   log: {
     label: 'the agent log',
     card: (run) => ({
@@ -452,7 +614,7 @@ export const TOPICS = {
 export function renderXpCard(run, S, { n = 0, total = 0 } = {}) {
   const key = S.ui.xp;
   const topic = TOPICS[key];
-  if (!topic || !run) return '';
+  if (!topic || (!run && !topic.noRun)) return '';
   let c;
   try {
     c = topic.card(run, S);
@@ -460,8 +622,8 @@ export function renderXpCard(run, S, { n = 0, total = 0 } = {}) {
     return '';
   }
   const pos = S.ui.xpPos || { left: -9999, top: -9999 };
-  const have = new Set((run.files || []).map((f) => f.path));
-  const files = (c.files || []).filter((p) => p && have.has(p));
+  const have = new Set((run?.files || []).map((f) => f.path));
+  const files = topic.noRun && !run ? [] : (c.files || []).filter((p) => p && have.has(p));
   return `<section class="xp-card" role="dialog" aria-labelledby="xp-title" data-xp-card="${esc(key)}" style="left:${pos.left}px;top:${pos.top}px">
     <header class="xp-card__head">
       <span class="xp-card__n" aria-hidden="true">${n || ''}</span>
@@ -482,11 +644,13 @@ export function renderXpCard(run, S, { n = 0, total = 0 } = {}) {
         ? `<div class="xp-card__sec"><p class="xp-card__k">Where it comes from</p><p class="xp-card__files">${files
             .map((p) => `<a href="#" class="xp-file" data-action="open-file" data-file-path="${esc(p)}">${ICONS.file}<span>${esc(p)}</span></a>`)
             .join('')}${c.where ? `<span class="xp-where">${esc(c.where)}</span>` : ''}</p></div>`
-        : '<div class="xp-card__sec"><p class="xp-card__k">Where it comes from</p><p class="muted small">Its file is written when this step runs.</p></div>'
+        : topic.noRun
+          ? `<div class="xp-card__sec"><p class="xp-card__k">Where it goes</p><p class="muted small">${esc((c.files || []).join(', ') || 'brief.json')}, written when the run starts.</p></div>`
+          : '<div class="xp-card__sec"><p class="xp-card__k">Where it comes from</p><p class="muted small">Its file is written when this step runs.</p></div>'
     }
     <footer class="xp-card__foot">
       <span class="muted small">${n && total ? `${n} of ${total}` : ''}</span>
-      <a class="link link--quiet small" href="/how?run=${encodeURIComponent(run.run_id)}" data-nav>How it all fits</a>
+      <a class="link link--quiet small" href="/how${run ? `?run=${encodeURIComponent(run.run_id)}` : ''}" data-nav>How it all fits</a>
       <span class="xp-card__steps">
         <button type="button" class="btn btn--ghost btn--sm" data-action="xp-step" data-dir="-1"${n <= 1 ? ' disabled' : ''}>Back</button>
         <button type="button" class="btn btn--sm" data-action="xp-step" data-dir="1"${n >= total ? ' disabled' : ''}>Next</button>
@@ -497,7 +661,7 @@ export function renderXpCard(run, S, { n = 0, total = 0 } = {}) {
 
 /** The thin strip under the top bar while explain mode is on. */
 export function xpBar(S) {
-  const onRun = S.route.name === 'run' && S.run;
+  const onRun = (S.route.name === 'run' && S.run) || S.route.name === 'overview';
   return `<div class="xp-bar" role="note" data-key="xp-bar">
     <span class="xp xp--static" aria-hidden="true"></span>
     <p><b>Explain mode is on.</b> ${onRun ? 'Each numbered square opens a short note: what it is, how the agent made it and which run file it comes from.' : 'Open a run to see numbered notes on every part of it.'}</p>

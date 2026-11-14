@@ -319,6 +319,42 @@ export function parsePersonaCount(raw) {
   return n;
 }
 
+export const COMPETITORS_MIN = 1;
+export const COMPETITORS_MAX = 10;
+export const COMPETITORS_DEFAULT = 5;
+const lastOf = (v) => (Array.isArray(v) ? v.at(-1) : v); // a no-JS form sends hidden "off" + checkbox "on"
+const truthy = (v) => [true, 'true', 'on', '1', 1].includes(lastOf(v));
+/** "Competitors to propose": a whole number from 1 to 10; empty means 5 (brief.options.max_competitors). */
+export function parseMaxCompetitors(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return COMPETITORS_DEFAULT;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < COMPETITORS_MIN || n > COMPETITORS_MAX) throw new Error(`Competitors to propose must be a whole number from ${COMPETITORS_MIN} to ${COMPETITORS_MAX}.`);
+  return n;
+}
+/**
+ * "Pages to capture" -> brief.options.capture, or null for the default (all four types, one page each).
+ * capture_pages: array (or comma list) of page types; capture_category / capture_product: 1–3.
+ */
+export function parseCaptureOptions(input) {
+  const raw = input.capture_pages;
+  const given = raw !== undefined && raw !== null;
+  const list = (Array.isArray(raw) ? raw : String(raw ?? '').split(',')).map((x) => String(x).trim()).filter(Boolean);
+  const bad = list.find((p) => !PAGES.includes(p));
+  if (bad) throw new Error(`"${bad}" is not a page type. Pick from home, category, product and cart.`);
+  const pages = given ? PAGES.filter((p) => list.includes(p)) : [...PAGES];
+  if (!pages.length) throw new Error('Pick at least one page type to capture.');
+  const per = {};
+  for (const [key, field, label] of [['category', 'capture_category', 'category'], ['product', 'capture_product', 'product']]) {
+    const v = input[field];
+    if (v === undefined || v === null || String(v).trim() === '') continue;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 3) throw new Error(`How many ${label} pages must be 1, 2 or 3.`);
+    if (n > 1 && pages.includes(key)) per[key] = n;
+  }
+  if (pages.length === PAGES.length && !Object.keys(per).length) return null;
+  return { pages, ...(Object.keys(per).length ? { per_type: per } : {}) };
+}
+
 /** Validate the onboarding form and turn it into a brief.json object (no side effects). */
 export function buildBrief(input) {
   const shopUrl = normalizeUrl(input.shop_url);
@@ -345,6 +381,10 @@ export function buildBrief(input) {
   }
   const personaCount = parsePersonaCount(input.persona_count);
   const lucky = input.lucky === true || input.lucky === 'true' || input.lucky === 'on' || input.lucky === '1';
+  const maxCompetitors = parseMaxCompetitors(input.max_competitors);
+  // Shops from other countries: on unless the form says otherwise (absent = default on).
+  const abroad = input.competitors_abroad === undefined || input.competitors_abroad === null || input.competitors_abroad === '' ? true : truthy(input.competitors_abroad);
+  const capture = parseCaptureOptions(input);
   // A shop picked from "Shops on this server": its registry id travels with the brief (lib/shops.js reads it first).
   const shopId = String(input.shop_id || '').trim();
   if (shopId && !listShops().some((s) => s.id === shopId)) throw new Error(`"${shopId}" is not a shop on this server.`);
@@ -357,7 +397,7 @@ export function buildBrief(input) {
     price_positioning: ['budget', 'mid', 'premium'].includes(input.price_positioning) ? input.price_positioning : 'mid',
     known_competitors: knownCompetitors,
     ...(String(input.notes || '').trim() ? { notes: String(input.notes).trim() } : {}),
-    options: { persona_count: personaCount, max_revise_rounds: 1, ...(lucky ? { lucky: true } : {}) },
+    options: { persona_count: personaCount, max_revise_rounds: 1, ...(lucky ? { lucky: true } : {}), max_competitors: maxCompetitors, competitors_abroad: abroad, ...(capture ? { capture } : {}) },
     created_at: now(),
     ...(shopId ? { shop_id: shopId } : {}),
   };
@@ -548,9 +588,27 @@ const slimCapture = (c) => ({
   title: c.title,
   error: c.error,
   screenshot: c.screenshot ?? null,
+  ...(c.index > 1 ? { index: c.index } : {}),
+  ...(c.note ? { note: c.note } : {}),
+  ...(c.structure?.popup?.screenshot ? { popup: c.structure.popup.screenshot } : {}),
+  ...(Array.isArray(c.structure?.overlays) && c.structure.overlays.length ? { dismissed: `Closed before the screenshot: ${c.structure.overlays.map((o) => ({ cookie: 'cookie banner', newsletter: 'newsletter popup', chat: 'chat widget', region: 'country selector', drawer: 'open menu', modal: 'popup' })[o.kind] || o.kind).filter((x, i, a) => a.indexOf(x) === i).join(', ')}` } : {}),
 });
+/** The capture slots a brief asks for: ['home', 'category', 'product', 'product-2', 'cart'] (default: the four types once). */
+export function captureSlotKeys(brief) {
+  const c = brief?.options?.capture || {};
+  const pages = Array.isArray(c.pages) && c.pages.length ? PAGES.filter((p) => c.pages.includes(p)) : PAGES;
+  return pages.flatMap((p) => Array.from({ length: (p === 'category' || p === 'product') && Number.isInteger(c.per_type?.[p]) ? Math.min(3, Math.max(1, c.per_type[p])) : 1 }, (_, i) => (i ? `${p}-${i + 1}` : p)));
+}
+export const captureSlotCount = (brief) => captureSlotKeys(brief).length;
+/** home, category, category-2, … in reading order: page type first, then index. */
+export const CAPTURE_KEY = /^(home|category|product|cart)(?:-([2-9]))?$/;
+export const captureKeyOrder = (a, b) => {
+  const [, pa, na] = a.match(CAPTURE_KEY) || [, a, 1];
+  const [, pb, nb] = b.match(CAPTURE_KEY) || [, b, 1];
+  return PAGES.indexOf(pa) - PAGES.indexOf(pb) || Number(na || 1) - Number(nb || 1);
+};
 
-/** captures/<site>/<page>.json -> { site: { page: slim capture } } without the (untrusted, large) page text. */
+/** captures/<site>/<page>[-<n>].json -> { site: { home, category, product, product-2, …: slim capture } } without the (untrusted, large) page text. */
 export function readCaptures(dir) {
   const root = path.join(dir, 'captures');
   const out = {};
@@ -558,9 +616,10 @@ export function readCaptures(dir) {
   for (const site of fs.readdirSync(root)) {
     const siteDir = path.join(root, site);
     if (!fs.statSync(siteDir).isDirectory()) continue;
-    for (const page of PAGES) {
-      const c = readJsonCached(path.join(siteDir, `${page}.json`), null, slimCapture);
-      if (c) (out[site] ||= {})[page] = c;
+    const keys = fs.readdirSync(siteDir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((k) => CAPTURE_KEY.test(k)).sort(captureKeyOrder);
+    for (const key of keys) {
+      const c = readJsonCached(path.join(siteDir, `${key}.json`), null, slimCapture);
+      if (c) (out[site] ||= {})[key] = c;
     }
   }
   return out;
@@ -705,15 +764,16 @@ export function computeStages(ctx) {
   const capEntry = [...log].reverse().find((e) => e.decision === 'captured');
   let okPages = 0;
   let blockedSites = 0;
+  const slotKeys = captureSlotKeys(ctx.brief);
   for (const id of picked) {
     const pages = Object.values(captures[id] || {});
-    okPages += pages.filter((c) => c.status === 'ok').length;
+    okPages += Object.entries(captures[id] || {}).filter(([k, c]) => slotKeys.includes(k) && c.status === 'ok').length;
     if (pages.length && pages.every((c) => c.status !== 'ok')) blockedSites++;
   }
   if (!approved('competitors')) st.capture = 'pending';
   else if (capEntry) st.capture = (capEntry.input?.usable || []).length === 0 ? 'failed' : 'done';
   else st.capture = busy;
-  count.capture = picked.length ? `${okPages}/${picked.length * PAGES.length} pages` : '';
+  count.capture = picked.length ? `${okPages}/${picked.length * captureSlotCount(ctx.brief)} pages` : '';
   if (blockedSites) count.captureNote = `${blockedSites} blocked`;
 
   // Patterns
@@ -807,7 +867,7 @@ export function getRunState(runId, { withFiles = true, fresh = false } = {}) {
   const captures = readCaptures(dir);
   const phases = variantPhases({ log, approvals, patterns, variants, labResults });
   const experiment = readExperiment(runId);
-  const stages = computeStages({ runId, log, approvals, competitors, captures, patterns, aa, phases, pendingGate, runner, status, experiment });
+  const stages = computeStages({ runId, brief, log, approvals, competitors, captures, patterns, aa, phases, pendingGate, runner, status, experiment });
   const cost = computeCost({ log, variants, labResults, aa });
 
   const last = log.at(-1) || null;
@@ -1003,6 +1063,67 @@ export function saveApproval(runId, gate, body) {
   approvals[gate] = entry;
   writeJson(dir, 'approvals.json', approvals);
   return approvals;
+}
+
+// ---------- competitors: add a left-out candidate back ----------
+const slugify = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '') || 'site';
+const hostOf = (u) => {
+  try {
+    return new URL(u).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+};
+/**
+ * The owner adds a site the agent left out (competitors.json left_out[]) back to the list, while the competitors gate
+ * waits for them. It joins `sites` as a competitor with approved null; the owner then ticks it like any other.
+ * Idempotent: adding the same site twice changes nothing. Never touches approvals.json.
+ */
+export function addBackCompetitor(runId, body = {}) {
+  const dir = runDir(runId);
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(runId) || !exists(dir, 'brief.json')) throw new Error(`Unknown run ${runId}`);
+  const approvals = readJson(dir, 'approvals.json', {}) || {};
+  const pending = getPendingGate(safeReadLog(dir), approvals, { runnerRunning: getRunnerStatus(dir).running });
+  if (approvals.competitors || pending !== 'competitors') throw new Error('Sites can only be added back while the list of shops waits for your approval.');
+  const comps = readJson(dir, 'competitors.json', null);
+  if (!comps) throw new Error('There is no list of shops yet.');
+  const domain = String(body.domain || '').trim().toLowerCase();
+  const entry = (comps.left_out || []).find((x) => x.domain === domain);
+  if (!entry) throw new Error(`${domain || 'That site'} is not in the list of sites the agent left out.`);
+  const by = String(body.by || 'owner').trim().slice(0, 60) || 'owner';
+  const url = /^https?:\/\//i.test(entry.url || '') ? entry.url : `https://${entry.domain}`;
+  const host = hostOf(url);
+  if (!host) throw new Error(`${domain} has no usable address.`);
+  const existing = comps.sites.find((s) => hostOf(s.url) === host);
+  let sites = comps.sites;
+  let site = existing;
+  if (!existing) {
+    if (sites.length >= 12) throw new Error('The list already has 12 shops, the most a run can study. Untick or remove one first.');
+    const taken = new Set(sites.map((s) => s.id));
+    let id = slugify(host);
+    if (id === 'self') id = 'self-site';
+    for (let n = 2, base = id; taken.has(id); n++) id = `${base.slice(0, 36)}-${n}`;
+    const country = entry.country ? String(entry.country).toUpperCase() : null;
+    const ours = String(readJson(dir, 'brief.json').country || '').toUpperCase();
+    site = {
+      id,
+      url,
+      name: entry.name || host,
+      reason: `Added back by ${by}. ${entry.why}`.slice(0, 400),
+      kind: 'competitor',
+      approved: null,
+      ...(typeof entry.score === 'number' ? { score: entry.score } : {}),
+      capture_status: 'pending',
+      ...(country ? { country } : {}),
+      ...(country && ours && country !== ours ? { abroad: true } : {}),
+    };
+    sites = [...sites, site];
+  }
+  const left_out = comps.left_out.map((x) => (x.domain === domain ? { ...x, added_back: true } : x));
+  const changed = !existing || !entry.added_back;
+  if (changed) writeJson(dir, 'competitors.json', { ...comps, sites, left_out });
+  dropCache(dir);
+  return { site, added: !existing };
 }
 
 // ---------- live results ----------

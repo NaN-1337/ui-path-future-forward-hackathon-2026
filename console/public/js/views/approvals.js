@@ -1,7 +1,8 @@
 // The four approvals, each as a focused slide-over. Form state lives in S.ui.forms[gate]; it is sent to /api/runs/:id/approve/:gate.
 import { esc, attr } from '../dom.js';
 import { GATE_COPY, statusIcon, chip, host, prob, DECISION_COPY, ICONS, headline, pct } from '../ui.js';
-import { patternRow, siteKindChip, evidenceList } from './stages.js';
+import { patternRow, siteKindChip, evidenceList, abroadChip, leftOutList, slotKeys, slotLabel, scoreLine } from './stages.js';
+import { xp } from '../explain.js';
 import { armCards, resultsNote, liveArms, noiseNote } from './live.js';
 import { evenSplit, isValidSplit, splitSentence } from '../split.js';
 
@@ -30,10 +31,13 @@ export function defaultForm(run, gate, results) {
   return { items: [], comment: '' };
 }
 
-function competitorsBody(run, form) {
+function competitorsBody(run, form, ui = {}) {
   const sites = run.competitors?.sites || [];
   const insp = sites.filter((x) => x.kind === 'inspiration').length;
-  return `<p class="panel__lede">The agent found ${sites.length - insp} shops that look like yours${insp ? ` and ${insp} top ${insp === 1 ? 'shop' : 'shops'} from other niches to learn from (“Inspiration”, picked on evidence that they convert well)` : ''}. It will capture their home, category, product and cart pages and learn from what they do. It never copies their text or images.</p>
+  const abroad = sites.filter((x) => x.abroad).length;
+  const slots = slotKeys(run);
+  const pagesText = slots.length === 4 && slots.every((k) => !k.includes('-')) ? 'home, category, product and cart pages' : `${slots.map(slotLabel).join(', ').toLowerCase()} pages`;
+  return `<p class="panel__lede">The agent found ${sites.length - insp} shops that look like yours${abroad ? ` (${abroad} from other countries${xp('abroad')})` : ''}${insp ? ` and ${insp} top ${insp === 1 ? 'shop' : 'shops'} from other niches to learn from (“Inspiration”, picked on evidence that they convert well)` : ''}. It will capture their ${pagesText} and learn from what they do. It never copies their text or images.</p>
   <div class="pick-list">${sites
     .map((s) => {
       const on = form.items.includes(s.id);
@@ -41,13 +45,15 @@ function competitorsBody(run, form) {
         <input type="checkbox" name="items" value="${esc(s.id)}" data-gate-item="competitors"${attr('checked', on)}>
         <span class="pick-mark" aria-hidden="true"></span>
         <span class="pick-card__body">
-          <span class="pick-card__title"><b>${esc(s.name)}</b><span class="muted">${esc(host(s.url))}</span>${s.kind !== 'competitor' ? siteKindChip(s) : ''}${typeof s.score === 'number' && s.kind !== 'inspiration' ? `<span class="muted small">${Math.round(s.score * 100)}% match</span>` : ''}</span>
+          <span class="pick-card__title"><b>${esc(s.name)}</b><span class="muted">${esc(host(s.url))}</span>${s.kind !== 'competitor' ? siteKindChip(s) : ''}${abroadChip(s)}${typeof s.score === 'number' && s.kind !== 'inspiration' ? `<span class="muted small">${Math.round(s.score * 100)}% match</span>` : ''}</span>
           <span class="pick-card__text">${s.kind === 'inspiration' ? '<b>Why:</b> ' : ''}${esc(s.reason)}</span>
+          ${s.kind !== 'inspiration' ? scoreLine(run, s).replace(/^<p /, '<span ').replace(/<\/p>$/, '</span>') : ''}
           ${s.kind === 'inspiration' ? evidenceList(s, { open: false }) : ''}
         </span>
       </label>`;
     })
-    .join('')}</div>`;
+    .join('')}</div>
+  ${leftOutList(run, { canAdd: true, addingBack: ui.addingBack, open: Boolean(ui.leftOutOpen) })}`;
 }
 
 function patternsBody(run, form) {
@@ -146,7 +152,7 @@ export function renderPanel(run, S) {
   const pending = run.pendingGate === gate;
   const done = run.approvals[gate];
   const body =
-    gate === 'competitors' ? competitorsBody(run, form) : gate === 'patterns' ? patternsBody(run, form) : gate === 'golive' ? goliveBody(run, form) : winnerBody(run, form, S.results);
+    gate === 'competitors' ? competitorsBody(run, form, S.ui) : gate === 'patterns' ? patternsBody(run, form) : gate === 'golive' ? goliveBody(run, form) : winnerBody(run, form, S.results);
   const n = gate === 'winner' ? 1 : form.items.length;
   const blocked = gate === 'golive' && !isValidSplit(['control', ...form.items], form.pct);
   const cta = gate === 'competitors' ? `Approve ${n} ${n === 1 ? 'shop' : 'shops'}` : gate === 'patterns' ? `Build ${n} ${n === 1 ? 'idea' : 'ideas'}` : copy.cta;

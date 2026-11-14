@@ -5537,3 +5537,116 @@ body.is-explaining {
     transition: none;
   }
 }
+
+/* ---------- new run: more options (competitor limit, abroad, pages to capture) ---------- */
+.field .field__label {
+  font-weight: 700;
+  font-size: 13px;
+}
+.more-options .opt-switch {
+  min-height: 38px;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.seg--multi .seg__opt input:checked + span::before {
+  content: '✓ ';
+}
+.opt-count.is-off {
+  opacity: 0.45;
+}
+.left-out {
+  margin-top: 16px;
+}
+.left-out > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 8px 0;
+}
+.left-out__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.left-out__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--line, var(--field));
+}
+.left-out__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.left-out__why {
+  grid-column: 1;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.left-out__act {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.flag {
+  font-size: 13px;
+  line-height: 1;
+}
+.score-line {
+  margin: 4px 0 0;
+}
+.cap__popup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cap__popup .shot--popup {
+  width: 56px;
+  margin: 0;
+}
+.cap__note {
+  display: block;
+  margin-top: 4px;
+  max-width: 180px;
+}
+
+/* ---------- Overview: compact shop picker (a row of small cards above the URL field) ---------- */
+.picker--compact {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+}
+.picker--compact .pickshop {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+.picker--compact .pickshop__thumb {
+  min-height: 52px;
+}
+.picker--compact .pickshop__body {
+  padding: 6px 8px;
+  gap: 1px;
+}
+.picker--compact .pickshop__has,
+.picker--compact .health {
+  display: none;
+}
+.page--overview > .block,
+.page--overview .table-card {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .runs-table th:nth-child(2),
+  .runs-table td:nth-child(2) {
+    display: none;
+  }
+}
+/* absolutely positioned bits (sr-only labels) must stay inside the horizontally scrolling table card */
+.table-card {
+  position: relative;
+}

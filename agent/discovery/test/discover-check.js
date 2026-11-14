@@ -59,7 +59,7 @@ const logs = [];
 const mkLog = (tag) => (e) => logs.push({ tag, ...e });
 const tree = (dir) => { const out = {}; const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else out[path.relative(dir, f)] = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'); }); walk(dir); return out; };
 const validate = (runId) => spawnSync('node', ['scripts/validate-run.js', runId], { cwd: ROOT, env: { ...process.env, RUNS_DIR: TMP }, encoding: 'utf8' });
-const printCompetitors = (c) => { console.log(`source=${c.source} generated_at=${c.generated_at}`); for (const s of c.sites) console.log(`  ${s.id.padEnd(22)} ${s.kind.padEnd(10)} score=${s.score}  ${s.url}\n    reason: ${s.reason}`); };
+const printCompetitors = (c) => { console.log(`source=${c.source} generated_at=${c.generated_at}`); for (const s of c.sites) console.log(`  ${s.id.padEnd(22)} ${s.kind.padEnd(10)} ${s.abroad ? `abroad ${String(s.country || '?').padEnd(3)}` : 'domestic  '} score=${s.score}  ${s.url}\n    reason: ${s.reason}`); console.log(`left_out (${(c.left_out || []).length}):`); for (const x of c.left_out || []) console.log(`  ${x.stage.padEnd(9)} ${x.domain.padEnd(30)} ${x.score ?? '-'}  ${x.country || ''}  ${x.why}`); };
 const printLogs = (tag) => logs.filter((l) => l.tag === tag).forEach((l) => console.log(`  [${l.level || 'info'}] ${l.step}/${l.decision}: ${l.reason}`));
 
 const failures = [];
@@ -83,7 +83,10 @@ try {
   printCompetitors(comps);
   console.log('decisions:'); printLogs('discover-A');
   console.log('network during discover:', JSON.stringify(netSnapshot()));
-  check(comps.sites.length >= 3 && comps.sites.length <= 5, `3-5 candidate sites (got ${comps.sites.length})`);
+  const nComp = comps.sites.filter((s) => s.kind === 'competitor').length;
+  check(comps.sites.length >= 3 && nComp <= 5 && comps.sites.length <= 6, `3-5 competitors + at most one reference (got ${nComp} + ${comps.sites.length - nComp})`);
+  check(Array.isArray(comps.left_out) && comps.left_out.every((x) => x.domain && x.why && ['filtered', 'rejected', 'cap'].includes(x.stage)), `left_out recorded (${comps.left_out?.length ?? 0} candidates)`);
+  check(comps.sites.filter((s) => s.abroad).length <= 2 || comps.sites.filter((s) => s.abroad === false).length < 3, 'abroad sites take at most 2 of 5 places (unless domestic ran short)');
   check(comps.sites.every((s) => s.reason && s.approved === null), 'every site has a reason and approved=null');
   check(known.every((u) => comps.sites.some((s) => new URL(s.url).host === new URL(u).host)), 'all known_competitors are included');
   check(comps.sites.filter((s) => s.kind === 'reference').length <= 2, 'references capped at 2');

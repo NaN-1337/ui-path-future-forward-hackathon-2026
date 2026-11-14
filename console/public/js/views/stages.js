@@ -6,6 +6,18 @@ import { codeBlock, LANG_NAMES } from '../code.js';
 import { sourceItem, strengthChip } from './research.js';
 
 const PAGES = ['home', 'category', 'product', 'cart'];
+/** The capture slots the run asked for (brief.options.capture), plus any extra captured: home, category, product, product-2, … */
+export function slotKeys(run) {
+  const c = run.brief?.options?.capture || {};
+  const types = Array.isArray(c.pages) && c.pages.length ? PAGES.filter((p) => c.pages.includes(p)) : PAGES;
+  const want = types.flatMap((p) => Array.from({ length: (p === 'category' || p === 'product') && c.per_type?.[p] > 1 ? Math.min(3, c.per_type[p]) : 1 }, (_, i) => (i ? `${p}-${i + 1}` : p)));
+  const seen = new Set(want);
+  for (const pages of Object.values(run.captures || {})) for (const k of Object.keys(pages)) if (!seen.has(k)) (seen.add(k), want.push(k));
+  const rank = (k) => { const [p, n] = k.split('-'); return PAGES.indexOf(p) * 10 + Number(n || 1); };
+  return want.sort((a, b) => rank(a) - rank(b));
+}
+/** "Product 2" for product-2, "Home" for home. */
+export const slotLabel = (k) => { const [p, n] = k.split('-'); return `${PAGE_NAMES[p] || p}${n ? ` ${n}` : ''}`; };
 export const hasFile = (run, p) => run.files.some((f) => f.path === p) || run.lab?.shots?.includes(p);
 
 /**
@@ -42,6 +54,73 @@ export function siteKindChip(s) {
   if (s.kind === 'inspiration') return chip('Inspiration', 'research', ` title="A top-performing shop outside your niche${s.country ? ` (${esc(s.country)})` : ''}, chosen on evidence of strong conversion"`);
   return chip('Competitor', 'agent');
 }
+/** Same niche, another country: scored in its own pool, takes at most ~40% of the places. */
+export function abroadChip(s) {
+  if (!s?.abroad) return '';
+  const cc = String(s.country || '').toUpperCase();
+  return chip(`Abroad${cc ? ` · ${cc}` : ''}`, 'research', ` title="A shop in your niche from another country${cc ? ` (${esc(cc)})` : ''}. Scored on its own: what it sells and how often searches found it, never on language or domain." data-abroad="${esc(cc)}"`);
+}
+
+/** Score components for a site or left-out domain: competitors.json score_parts, else the candidates_ready log entry. */
+export function scorePartsFor(run, siteOrDomain) {
+  if (siteOrDomain && typeof siteOrDomain === 'object' && siteOrDomain.score_parts) return siteOrDomain.score_parts;
+  const h = typeof siteOrDomain === 'string' ? siteOrDomain : host(siteOrDomain?.url || '');
+  const e = [...(run.log || [])].reverse().find((x) => x.decision === 'candidates_ready' && x.data?.score_parts);
+  return e?.data?.score_parts?.[h] || null;
+}
+const OVERLAP_WORD = { none: 'none of your range', little: 'a little of your range', some: 'some of your range', most: 'most of your range', all: 'all of your range' };
+const PRICE_WORD = { same: 'same price level', adjacent: 'a nearby price level', different: 'a different price level', unknown: 'price level unclear' };
+const TYPE_WORD = { specialist: 'specialist shop', generalist: 'general retailer', marketplace: 'marketplace', brand_store: 'brand store', not_a_shop: 'not a shop' };
+const SIZE_WORD = { large: 'large', medium: 'medium-sized', small: 'small', unknown: 'size unclear' };
+/** "Sells most of your range · same price level · specialist shop · large · found by 2 searches (best #1) · .ro domain" */
+export function scoreLine(run, siteOrDomain) {
+  const p = scorePartsFor(run, siteOrDomain);
+  if (!p || !p.assortment_overlap) return '';
+  const bits = [`Sells ${OVERLAP_WORD[p.assortment_overlap] || p.assortment_overlap}`, PRICE_WORD[p.price_match], TYPE_WORD[p.shop_type], SIZE_WORD[p.size], `found by ${p.search_hits} ${p.search_hits === 1 ? 'search' : 'searches'}${p.best_rank ? ` (best #${p.best_rank})` : ''}`];
+  if (p.pool !== 'abroad') bits.push(p.tld_match ? `.${String(run.brief?.country || '').toLowerCase()} domain` : 'not a local domain');
+  return `<p class="score-line small muted" data-score-line title="${esc(`Match = ${p.formula}. Relevance ${Math.round(p.relevance * 100)}%, search ${Math.round(p.search * 100)}%.`)}">${esc(bits.filter(Boolean).join(' · '))}</p>`;
+}
+
+const LEFT_OUT_STAGE = {
+  filtered: ['Filtered', 'neutral', 'Set aside by a rule before scoring (not a shop, a marketplace abroad, another country’s copy of a shop, or found by too few searches)'],
+  rejected: ['Not a match', 'fail', 'The judge model said it does not sell what you sell, or is not an online shop'],
+  cap: ['Over the limit', 'wait', 'A match, but the places were taken by the shops you named and better matches'],
+};
+/**
+ * Candidates the agent did not propose (competitors.json left_out[]), collapsible. With `canAdd` each row gets "Add back",
+ * which appends the site to the list (approved null) so the owner can tick it like any other.
+ */
+export function leftOutList(run, { canAdd = false, addingBack = null, open = false } = {}) {
+  const rows = run.competitors?.left_out || [];
+  if (!rows.length) return '';
+  const order = { cap: 0, rejected: 1, filtered: 2 };
+  const sorted = [...rows].sort((a, b) => order[a.stage] - order[b.stage] || (b.score ?? -1) - (a.score ?? -1));
+  const max = run.brief?.options?.max_competitors || 5;
+  return `<details class="left-out" data-left-out${attr('open', open)}>
+    <summary>Left out by the agent (${rows.length})${xp('left-out')}</summary>
+    <p class="muted small">Every site the agent looked at and did not propose, with why. The limit was ${max} competitors.${canAdd ? ' Add one back and tick it like any other.' : ''}</p>
+    <ul class="left-out__list">${sorted
+      .map((x) => {
+        const [label, tone, title] = LEFT_OUT_STAGE[x.stage] || [x.stage, 'neutral', ''];
+        const cc = String(x.country || '').toUpperCase();
+        const ours = String(run.brief?.country || '').toUpperCase();
+        const back = x.added_back || (run.competitors?.sites || []).some((s) => host(s.url) === x.domain);
+        return `<li class="left-out__row" data-key="lo-${esc(x.domain)}" data-left-out-row="${esc(x.domain)}">
+          <div class="left-out__head"><b>${esc(x.domain)}</b>${chip(label, tone, ` title="${esc(title)}" data-stage="${esc(x.stage)}"`)}${cc && cc !== ours ? `<span class="tag" title="Country">${esc(cc)}</span>` : ''}${typeof x.score === 'number' ? `<span class="muted small">${Math.round(x.score * 100)}% match</span>` : ''}</div>
+          <p class="left-out__why">${esc(x.why)}</p>${x.stage === 'cap' ? scoreLine(run, x.score_parts ? x : x.domain) : ''}
+          <div class="left-out__act">${
+            back
+              ? `<span class="tag tag--people">${ICONS.person}Added back</span>`
+              : canAdd
+                ? `<button type="button" class="btn btn--sm btn--ghost" data-action="add-back" data-domain="${esc(x.domain)}"${attr('disabled', Boolean(addingBack))}>${addingBack === x.domain ? 'Adding…' : 'Add back'}</button>`
+                : ''
+          }</div>
+        </li>`;
+      })
+      .join('')}</ul>
+  </details>`;
+}
+
 /** The studies, case studies or awards that make an inspiration site worth learning from. */
 export function evidenceList(s, { open = true } = {}) {
   const ev = Array.isArray(s.evidence) ? s.evidence : [];
@@ -57,27 +136,30 @@ function filteredOut(run) {
     const d = e.data || {};
     if (e.decision === 'filter_candidates') for (const x of d.dropped || []) rows.push([x.domain, x.why, 'Filtered']);
     if (e.decision === 'reject_candidates') for (const x of d.rejected || []) rows.push([x.domain, x.why, 'Rejected']);
-    if (e.decision === 'cap_candidates') for (const x of d.left_out || []) rows.push([x.domain, `Lower match score (${Math.round((x.score ?? 0) * 100)}%), over the cap of 5`, 'Left out']);
+    if (e.decision === 'cap_candidates') for (const x of d.left_out || []) rows.push([x.domain, x.why || `Lower match score (${Math.round((x.score ?? 0) * 100)}%), over the cap of ${run.brief?.options?.max_competitors || 5}`, 'Left out']);
   }
   const seen = new Set();
   return rows.filter(([d]) => (seen.has(d) ? false : seen.add(d)));
 }
 
-export function renderCompetitors(run) {
+export function renderCompetitors(run, ui = {}) {
   const sites = run.competitors?.sites || [];
   const a = run.approvals.competitors;
   const searches = run.log.filter((e) => e.decision === 'exa_search' || e.decision === 'exa_find_similar');
   const refs = run.log.filter((e) => e.decision === 'tag_reference');
   const out = filteredOut(run);
+  const hasLeftOut = Array.isArray(run.competitors?.left_out);
+  const canAdd = run.pendingGate === 'competitors' && !a;
   if (!sites.length) return viewHead('Competitors', 'Shops like yours, found by the agent.') + emptyStage(run, 'discover', { running: 'Looking for shops like yours…', idle: 'No competitors yet.' });
   const capStatus = (s) => {
     const pages = Object.values(run.captures[s.id] || {});
     if (!pages.length) return a?.approved && a.items.includes(s.id) ? (run.stages.find((x) => x.key === 'capture')?.state === 'running' ? ['running', 'Capturing pages…'] : ['pending', 'Not captured yet']) : null;
     const ok = pages.filter((p) => p.status === 'ok').length;
-    return ok === PAGES.length ? ['done', `${ok}/4 pages captured`] : ok ? ['warn', `${ok}/4 pages captured`] : ['failed', `Blocked: ${pages.find((p) => p.error)?.error || 'could not read the pages'}`];
+    const want = slotKeys(run).length;
+    return ok >= want ? ['done', `${ok}/${want} pages captured`] : ok ? ['warn', `${ok}/${want} pages captured`] : ['failed', `Blocked: ${pages.find((p) => p.error)?.error || 'could not read the pages'}`];
   };
   return `<section class="view">
-    ${viewHead('Competitors', `The agent searched for shops like yours and kept the ${sites.length} closest matches.${sites.some((x) => x.kind === 'inspiration') ? ` ${sites.filter((x) => x.kind === 'inspiration').length} are inspiration: top shops outside your niche, picked on evidence that they convert well.` : ''}${a ? '' : ' You pick which ones it learns from.'}`, '', 'competitors')}
+    ${viewHead('Competitors', `The agent searched for shops like yours and kept the ${sites.length} closest matches.${sites.some((x) => x.abroad) ? ` ${sites.filter((x) => x.abroad).length} ${sites.filter((x) => x.abroad).length === 1 ? 'is' : 'are'} from another country: same niche, other market, scored on ${sites.filter((x) => x.abroad).length === 1 ? 'its' : 'their'} own.${xp('abroad')}` : ''}${sites.some((x) => x.kind === 'inspiration') ? ` ${sites.filter((x) => x.kind === 'inspiration').length} are inspiration: top shops outside your niche, picked on evidence that they convert well.` : ''}${a ? '' : ' You pick which ones it learns from.'}`, '', 'competitors')}
     <div class="cards cards--3">
       ${sites
         .map((s) => {
@@ -86,13 +168,14 @@ export function renderCompetitors(run) {
           return `<article class="card site${picked === false ? ' is-muted' : ''}" data-key="${esc(s.id)}">
             <div class="site__top">
               <h3 class="h3">${esc(s.name)}</h3>
-              ${siteKindChip(s)}
+              ${siteKindChip(s)}${abroadChip(s)}
             </div>
             <a class="site__url" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(host(s.url))}${ICONS.external}</a>
             <p class="site__reason">${s.kind === 'inspiration' ? '<b>Why:</b> ' : ''}${esc(s.reason)}</p>
+            ${s.kind !== 'inspiration' ? scoreLine(run, s) : ''}
             ${evidenceList(s)}
             <div class="site__foot">
-              ${typeof s.score === 'number' ? `<span class="meter" title="How closely it matches your shop"><span class="meter__bar"><i style="width:${Math.round(s.score * 100)}%"></i></span><span>${Math.round(s.score * 100)}% match</span></span>` : '<span></span>'}
+              ${typeof s.score === 'number' ? `<span class="meter" title="How closely it matches your shop">${xp('match-score')}<span class="meter__bar"><i style="width:${Math.round(s.score * 100)}%"></i></span><span>${Math.round(s.score * 100)}% match</span></span>` : '<span></span>'}
               ${picked === true ? `<span class="tag tag--people">${ICONS.person}Picked by you</span>` : picked === false ? '<span class="tag">Not picked</span>' : ''}
             </div>
             ${cap ? `<div class="site__cap">${statusIcon(cap[0], { size: 'sm' })}<span>${esc(cap[1])}</span></div>` : ''}
@@ -100,8 +183,9 @@ export function renderCompetitors(run) {
         })
         .join('')}
     </div>
+    ${hasLeftOut ? `<div class="card block">${leftOutList(run, { canAdd, addingBack: ui.addingBack, open: Boolean(ui.leftOutOpen) })}</div>` : ''}
     <div class="grid-2 block">
-      <div class="card">
+      ${hasLeftOut ? '' : `<div class="card">
         <div class="card__head"><h3 class="h3">Filtered out by the agent${xp('filtered')}</h3><span class="muted">${out.length + refs.length}</span></div>
         ${
           out.length || refs.length
@@ -110,7 +194,7 @@ export function renderCompetitors(run) {
                 .join('')}</ul>`
             : '<p class="muted">Nothing was filtered out.</p>'
         }
-      </div>
+      </div>`}
       <div class="card">
         <div class="card__head"><h3 class="h3">How the agent searched${xp('searches')}</h3><span class="muted">${searches.length}</span></div>
         ${searches.length ? `<ul class="list">${searches.map((e) => `<li><span class="tag tag--agent">${e.decision === 'exa_search' ? 'Search' : 'Similar to'}</span><span>${esc(e.input?.query ? `“${e.input.query}”` : host(e.input?.url || ''))} <span class="muted">${esc(e.reason.replace(/^.*returned/, 'returned'))}</span></span></li>`).join('')}</ul>` : `<p class="muted">${run.competitors?.source === 'user' || run.competitors?.source === 'stub' ? 'The list came from the competitors you gave us.' : 'No search details in the log.'}</p>`}
@@ -128,12 +212,15 @@ export function renderCapture(run) {
   const stage = run.stages.find((s) => s.key === 'capture')?.state;
   if (!a) return viewHead('Captures', 'Full-page screenshots of each shop.') + `<div class="card empty-card"><p class="muted">Captures start after you pick the shops to learn from.</p></div>`;
   const skipped = run.log.filter((e) => e.decision === 'skip_blocked_site');
+  const slots = slotKeys(run);
+  const extra = slots.filter((k) => k.includes('-')).length;
   return `<section class="view">
-    ${viewHead('Captures', 'Full-page screenshots of your shop and each competitor: home, category, product and cart. The agent learns from these, never copies them. Click one to browse them all.', '', 'captures')}
+    ${viewHead('Captures', `Full-page screenshots of your shop and each competitor: ${slots.length === 4 && !extra ? 'home, category, product and cart' : slots.map(slotLabel).join(', ').toLowerCase()}. The agent learns from these, never copies them. Click one to browse them all.`, '', 'captures')}
+    ${extra ? `<p class="muted small cap-extra">${xp('capture-extra')}This run asked for more than one page of some types: ${esc(slots.filter((k) => k.includes('-')).map(slotLabel).join(', '))}. An idea seen on two product pages of one shop still counts once for that shop.</p>` : ''}
     ${skipped.length ? `<div class="note note--warn">${statusIcon('warn', { size: 'sm' })}<span>${skipped.map((e) => esc(e.reason)).join(' ')}</span></div>` : ''}
     <div class="card table-card capture-grid" data-gallery="captures">
       <table class="table">
-        <thead><tr><th>Shop</th>${PAGES.map((p) => `<th>${PAGE_NAMES[p]}</th>`).join('')}</tr></thead>
+        <thead><tr><th>Shop</th>${slots.map((p) => `<th data-slot="${esc(p)}">${esc(slotLabel(p))}</th>`).join('')}</tr></thead>
         <tbody>
         ${rows
           .map(([id, name]) => {
@@ -142,13 +229,14 @@ export function renderCapture(run) {
             const blocked = Object.keys(pages).length && !okN;
             return `<tr data-key="${esc(id)}" class="${blocked ? 'is-blocked' : ''}">
               <th scope="row"><div class="cell-title">${esc(name)}</div><div class="muted small">${id === 'self' ? esc(host(run.brief.shop_url)) : esc(host(byId[id]?.url || ''))}</div>
-                <div class="cap-sum">${statusIcon(blocked ? 'failed' : okN === 4 ? 'done' : okN ? 'warn' : stage === 'running' ? 'running' : 'pending', { size: 'sm' })}<span>${okN}/4</span></div></th>
-              ${PAGES.map((p) => {
+                <div class="cap-sum">${statusIcon(blocked ? 'failed' : okN >= slots.length ? 'done' : okN ? 'warn' : stage === 'running' ? 'running' : 'pending', { size: 'sm' })}<span>${okN}/${slots.length}</span></div></th>
+              ${slots.map((p) => {
                 const c = pages[p];
                 if (!c) return `<td><div class="cap cap--pending">${stage === 'running' ? statusIcon('running', { size: 'sm' }) : ''}<span class="muted small">${stage === 'running' ? 'Capturing…' : 'Not captured'}</span></div></td>`;
                 if (c.status !== 'ok' || !c.screenshot) return `<td><div class="cap cap--bad">${statusIcon('failed', { size: 'sm' })}<span class="small">${esc(c.error || c.status)}</span></div></td>`;
                 const where = id === 'self' ? `Your shop (${host(run.brief.shop_url)})` : `${name} (${host(byId[id]?.url || c.url || '')})`;
-                return `<td><div class="cap">${shot(run, c.screenshot, '', 'shot--cell', { title: `${where} · ${PAGE_NAMES[p] || p} page` })}<span class="cap__ok">${statusIcon('done', { size: 'xs', label: false })}</span></div></td>`;
+                const popup = c.popup ? shot(run, c.popup, '', 'shot--popup', { title: `${where} · ${slotLabel(p)} page · the popup that was open (saved before closing it)` }) : '';
+                return `<td><div class="cap"${c.note ? ` title="${esc(c.note)}"` : ''}>${shot(run, c.screenshot, '', 'shot--cell', { title: `${where} · ${slotLabel(p)} page` })}${popup ? `<span class="cap__popup" data-popup>${popup}<span class="small muted">Popup${xp('popups')}</span></span>` : ''}${c.dismissed ? `<span class="small muted cap__note">${esc(c.dismissed)}</span>` : ''}<span class="cap__ok">${statusIcon('done', { size: 'xs', label: false })}</span></div></td>`;
               }).join('')}
             </tr>`;
           })

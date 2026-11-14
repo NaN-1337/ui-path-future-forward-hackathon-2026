@@ -13,6 +13,7 @@ import {
   createNewRun,
   startRunner,
   saveApproval,
+  addBackCompetitor,
   resolveRunFile,
   fetchShopResults,
   runShop,
@@ -84,7 +85,8 @@ export function createApp() {
     res.status(notFound ? 404 : 200).send(renderShell({ shopUrl: SHOP_URL, publicShopUrl: PUBLIC_SHOP_URL }));
   };
   app.get('/', page);
-  app.get('/new', page);
+  // The earlier layout is back: the Overview (/) holds the new-run form; old /new and /shops links redirect there.
+  app.get(['/new', '/shops'], (req, res) => res.redirect(302, `/${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`));
   app.get('/runs', page);
   app.get('/how', page);
   app.get('/history', page);
@@ -131,6 +133,19 @@ export function createApp() {
       res.json({ ok: true, approvals, state: getRunState(id, { fresh: true }) });
     } catch (err) {
       res.status(400).json({ error: err.message });
+    }
+  });
+
+  // The owner adds a site the agent left out back to the competitors list (only while that gate waits). JSON only.
+  app.post('/api/runs/:id/competitors/add-back', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!req.is('application/json')) return res.status(415).json({ error: 'Send JSON.' });
+    if (!runExists(req.params.id)) return res.status(404).json({ error: 'Run not found' });
+    try {
+      const r = addBackCompetitor(req.params.id, req.body || {});
+      res.json({ ok: true, ...r, state: getRunState(req.params.id, { fresh: true }) });
+    } catch (err) {
+      res.status(409).json({ error: err.message });
     }
   });
 

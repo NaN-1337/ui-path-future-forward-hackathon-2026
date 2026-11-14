@@ -2,7 +2,8 @@ import { FEATURES } from '../features.js';
 // "Start a run" (the onboarding card with the shop picker) and the runs table.
 import { esc, attr } from '../dom.js';
 import { statusPill, statusIcon, dateTime, host, money, headline, ICONS, pixels, GATE_COPY, chip, TYPE_NAMES } from '../ui.js';
-import { estimate, dollars, seconds, shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX } from '../estimate.js';
+import { estimate, dollars, seconds, shoppersValue, SHOPPERS_MIN, SHOPPERS_MAX, captureEstimate, competitorsValue, COMPETITORS_MIN, COMPETITORS_MAX, CAPTURE_PAGES } from '../estimate.js';
+import { xp } from '../explain.js';
 import { healthLine, thumb, capabilityChip, ANALYSIS_NOTE } from './shops.js';
 
 const STEPS = [
@@ -34,7 +35,7 @@ function picker(S) {
   const f = S.ui.newRun;
   const shops = S.detect?.shops;
   if (!shops) return `<div class="loader-row">${statusIcon('running')}<span>Looking for shops on this server…</span></div>`;
-  return `<div class="picker" role="group" aria-label="Shops on this server">${shops
+  return `<div class="picker picker--compact" role="group" aria-label="Shops on this server">${shops
     .map((s) => {
       const on = f.shop_id === s.id;
       return `<button type="button" class="pickshop${on ? ' is-selected' : ''}" aria-pressed="${on}" data-action="pick-shop" data-shop="${esc(s.id)}" data-key="${esc(s.id)}">
@@ -99,6 +100,68 @@ function shoppers(f) {
   </fieldset>`;
 }
 
+/** Errors that belong to the "More options" fields, not to the shop URL. */
+export const OPTIONS_ERROR = /Competitors to propose|page type|pages must be/;
+const PAGE_LABEL = { home: 'Home', category: 'Category', product: 'Product', cart: 'Cart' };
+
+/** "More options": how many competitors, shops from other countries, which pages to capture and how many. */
+function moreOptions(S) {
+  const ui = S.ui;
+  const f = ui.newRun;
+  const n = competitorsValue(f.max_competitors);
+  const pages = CAPTURE_PAGES.filter((p) => (f.capture_pages || CAPTURE_PAGES).includes(p));
+  const e = captureEstimate({ competitors: n ?? 5, pages, category: Number(f.capture_category) || 1, product: Number(f.capture_product) || 1 });
+  const abroadMax = Math.round(0.4 * (n ?? 5));
+  const count = (key, label) => {
+    const on = pages.includes(key);
+    return `<fieldset class="field opt-count${on ? '' : ' is-off'}"${attr('disabled', !on)}><legend>How many ${label} pages</legend><div class="seg">${[1, 2, 3]
+      .map((k) => `<label class="seg__opt"><input type="radio" name="capture_${key}" value="${k}" data-bind="newRun.capture_${key}"${attr('checked', Number(f[`capture_${key}`] || 1) === k)}><span>${k}</span></label>`)
+      .join('')}</div></fieldset>`;
+  };
+  const summary = `${n ?? '?'} competitors · ${f.competitors_abroad === false ? 'this country only' : 'abroad too'} · ${e ? `${e.perShop} ${e.perShop === 1 ? 'page' : 'pages'} per shop` : 'no pages picked'}`;
+  const err = ui.newRunError && OPTIONS_ERROR.test(ui.newRunError) ? ui.newRunError : '';
+  return `<details class="disclosure more-options"${attr('open', ui.optionsOpen || Boolean(err))} data-action="toggle-options">
+    <summary>${ICONS.chevron}<span>More options</span><span class="muted" data-options-summary>${esc(summary)}</span></summary>
+    <div class="grid-2">
+      <div class="field">
+        <label for="max_competitors">Competitors to propose${xp('new-competitors')}</label>
+        <div class="stepper">
+          <button type="button" class="stepper__btn" data-action="competitors-step" data-dir="-1" aria-label="One competitor fewer"${attr('disabled', n != null && n <= COMPETITORS_MIN)}>${ICONS.minus}</button>
+          <input id="max_competitors" name="max_competitors" type="number" inputmode="numeric" min="${COMPETITORS_MIN}" max="${COMPETITORS_MAX}" step="1" data-bind="newRun.max_competitors"${attr('value', f.max_competitors)}${attr('aria-invalid', n == null ? 'true' : false)} aria-describedby="competitors-hint">
+          <button type="button" class="stepper__btn" data-action="competitors-step" data-dir="1" aria-label="One competitor more"${attr('disabled', n != null && n >= COMPETITORS_MAX)}>${ICONS.plus}</button>
+        </div>
+        <p class="field__hint" id="competitors-hint">${n == null ? `<span class="field__error">A whole number from ${COMPETITORS_MIN} to ${COMPETITORS_MAX}.</span>` : 'Shops you named are always in. A big marketplace may be added on top, as a reference.'}</p>
+      </div>
+      <div class="field">
+        <span class="field__label">Shops from other countries${xp('new-abroad')}</span>
+        <label class="switch opt-switch"><input type="checkbox" id="competitors_abroad" name="competitors_abroad" data-bind="newRun.competitors_abroad"${attr('checked', f.competitors_abroad !== false)}><span class="switch__track" aria-hidden="true"></span><span>Include shops from other countries</span></label>
+        <p class="field__hint">Same-niche shops abroad often show ideas your local rivals don’t have yet. They take at most ${abroadMax} of the ${n ?? 5} places; local shops come first.</p>
+      </div>
+      <fieldset class="field field--wide">
+        <legend>Pages to capture${xp('new-pages')}</legend>
+        <div class="seg seg--multi" role="group" aria-label="Page types">${CAPTURE_PAGES.map(
+          (p) => `<label class="seg__opt"><input type="checkbox" name="capture_pages" value="${p}" data-capture-page="${p}"${attr('checked', pages.includes(p))}><span>${PAGE_LABEL[p]}</span></label>`,
+        ).join('')}</div>
+        <p class="field__hint">The same pages are captured on your shop and on every competitor you approve.</p>
+      </fieldset>
+      ${count('category', 'category')}
+      ${count('product', 'product')}
+      <div class="field field--wide">
+        ${
+          e
+            ? `<div class="estimate" id="capture-est">
+                <p><b>${e.perShop} ${e.perShop === 1 ? 'page' : 'pages'} per shop, ≈ ${e.pages} pages in all</b> <span class="muted">(${e.shops - 1} competitors and your shop)</span></p>
+                <p>Reading them costs ≈ ${dollars(e.vision[0])}–${dollars(e.vision[1])} of vision calls in the patterns step${e.pages > e.baseline ? `, ${dollars(e.vision[0] - e.baseline * 0.003)}–${dollars(e.vision[1] - e.baseline * 0.009)} more than the default` : ''}. Capturing takes about ${seconds(e.seconds)}.</p>
+                <p class="muted small">An estimate. Each page also uses one Firecrawl credit; blocked sites cost less.</p>
+              </div>`
+            : '<p class="field__error" role="alert">Pick at least one page type to capture.</p>'
+        }
+        ${err ? `<p class="field__error" role="alert">${esc(err)}</p>` : ''}
+      </div>
+    </div>
+  </details>`;
+}
+
 function onboarding(S) {
   const ui = S.ui;
   const f = ui.newRun;
@@ -108,11 +171,11 @@ function onboarding(S) {
     `<label class="seg__opt"><input type="radio" name="${name}" value="${value}" data-bind="newRun.${name}"${attr('checked', String(f[name]) === String(value))}><span>${label}</span></label>`;
   return `<section class="card onboard" aria-labelledby="onboard-title">
     <div class="onboard__main">
-      ${headline('Start a run.', 'h2', 'h1')}
-      <p class="lede" id="onboard-title">Pick your shop. The agent does the research, the building and the testing. You approve the four steps that matter.</p>
+      ${headline('Connect your shop.', 'h2', 'h1')}${xp('connect-shop')}
+      <p class="lede" id="onboard-title">Pick a shop or paste its address. The agent does the research, the building and the testing. You approve the four steps that matter.</p>
       <form class="form" data-form="new-run" novalidate>
-        <fieldset class="field">
-          <legend>Shops on this server <span class="legend-note">Found automatically. Click one to fill in the form.</span></legend>
+        <fieldset class="field picker-field">
+          <legend>Shops on this server <span class="legend-note">Click one to fill in the form.</span></legend>
           ${picker(S)}
           ${vercelPicker(S)}
         </fieldset>
@@ -120,7 +183,7 @@ function onboarding(S) {
           <label for="shop_url">Or paste any URL</label>
           <input id="shop_url" name="shop_url" type="url" inputmode="url" autocomplete="url" placeholder="https://myshop.ro" required data-bind="newRun.shop_url"${attr('value', f.shop_url)}>
           ${
-            ui.newRunError && !/Shoppers/.test(ui.newRunError)
+            ui.newRunError && !/Shoppers/.test(ui.newRunError) && !OPTIONS_ERROR.test(ui.newRunError)
               ? `<p class="field__error" role="alert">${esc(ui.newRunError)}</p>`
               : picked
                 ? `<p class="field__hint">${capabilityChip('full')} ${esc(picked.name)} runs on this server, so the whole loop works: building, the lab and live tests.</p>`
@@ -149,6 +212,7 @@ function onboarding(S) {
             <div class="field field--wide"><label for="known_competitors">Competitors you know</label><textarea id="known_competitors" name="known_competitors" rows="3" placeholder="4camping.ro, trisport.ro" data-bind="newRun.known_competitors">${esc(f.known_competitors)}</textarea><p class="field__hint">One per line or comma separated. The agent adds more on its own.</p></div>
           </div>
         </details>
+        ${moreOptions(S)}
       </form>
     </div>
     <aside class="onboard__steps" aria-label="How a run works">
@@ -167,20 +231,38 @@ function onboarding(S) {
   </section>`;
 }
 
-export function renderNewRun(S) {
-  return `<section class="page">
+/** The landing page (/): "Connect your shop" (picker, URL, shoppers, options, lucky), then the latest runs. */
+export function renderOverview(S) {
+  const waiting = (S.runs || []).filter((r) => r.pendingGate && r.status !== 'error');
+  return `<section class="page page--overview">
     <header class="page__head">
-      ${headline('New run.')}
+      ${headline('Overview.')}
       <p class="lede">An agent that learns from competitor shops, builds what works into yours and tests it with shoppers before real visitors see it.</p>
     </header>
     ${onboarding(S)}
+    ${
+      waiting.length
+        ? `<section class="block"><h2 class="h2">Waiting for you</h2><div class="todo">${waiting
+            .map(
+              (r) => `<a class="todo__item" data-key="${esc(r.run_id)}" href="/runs/${encodeURIComponent(r.run_id)}?approve=${r.pendingGate}" data-nav>
+                ${statusIcon('waiting')}<span><b>${esc(GATE_COPY[r.pendingGate].title)}</b><span class="muted">${esc(host(r.brief.shop_url))}, run ${esc(r.run_id)}</span></span>${ICONS.chevron}</a>`,
+            )
+            .join('')}</div></section>`
+        : ''
+    }
+    <section class="block" id="latest-runs">
+      <div class="block__head"><h2 class="h2">Your latest runs${xp('latest-runs')}</h2>${S.runs?.length > 6 ? '<a href="/runs" data-nav class="link">See all runs</a>' : ''}</div>
+      ${runsTable(S.runs ? S.runs.slice(0, 6) : null, { compact: true })}
+    </section>
   </section>`;
 }
+/** Older name: /new now shows the Overview. */
+export const renderNewRun = renderOverview;
 
 export function runsTable(runs, { compact = false } = {}) {
   if (!runs) return '<div class="card"><p class="muted pad">Loading runs…</p></div>';
   if (!runs.length) {
-    return `<div class="card empty-card"><p class="h3">No runs yet</p><p class="muted"><a class="link" href="/new" data-nav>Start a run</a> and it shows up here.</p></div>`;
+    return `<div class="card empty-card"><p class="h3">No runs yet</p><p class="muted"><a class="link" href="/" data-nav>Start a run</a> and it shows up here.</p></div>`;
   }
   return `<div class="card table-card">
     <table class="table runs-table">
@@ -213,7 +295,7 @@ export function renderRunsPage(S) {
   return `<section class="page">
     <header class="page__head page__head--row">
       <div>${headline('Runs.')}<p class="lede">Every run keeps its files in runs/&lt;run name&gt;/, so you can inspect every decision later.</p></div>
-      <a class="uip-cta btn-cta" href="/new" data-nav>New run</a>
+      <a class="uip-cta btn-cta" href="/" data-nav>New run</a>
     </header>
     ${runsTable(S.runs)}
   </section>`;
