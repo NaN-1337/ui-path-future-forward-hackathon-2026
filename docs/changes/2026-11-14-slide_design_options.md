@@ -23,6 +23,7 @@
 - The architecture slide now shows the five stages in a row: on each stage, what the agent decides alone, and below them the four points where you approve, plus the revise loop from the lab back to the builder. The console/agent split, the `runs/` box and the separate "agent vs you" slide are gone, so the deck has 8 slides.
 - On the architecture slide, each stage shows the logos of the tools and AI models it uses (`slides/logos/`, Simple Icons and LobeHub Icons, sources in `slides/SOURCES.md`) instead of their names, and the legend is gone. The "pick the winner" box is gone from that slide, so it shows three approvals.
 - Slide 5, discovery: the agent line no longer mentions blocked sites; it now says the agent picks the right rivals itself.
+- Slide 5, patterns: the agent line now says it finds what rivals have and you do not, then ranks it.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
