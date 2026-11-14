@@ -18,7 +18,7 @@
 - Shorter headlines and plainer Romanian: "A sau B? Decid clienții.", "Merge, dar durează cât o renovare.", "Tu dai OK. Agenții fac restul." The descriptions say one thing each, in everyday words.
 - Slide 2 now uses a generated example on our Poteca demo shop instead of Muc-Off: B shows shipping, delivery and returns under the add-to-cart button, using only facts from `shop/data/facts.json`. The +12% add-to-cart figure is illustrative and the slide says so. Everything except that box dims, and the A/B labels sit at the top so they cover nothing. The Muc-Off screenshots stay for `slides/options.html`.
 - Slide 2 now shows a real test with its original screenshots: the EA SimCity pre-order page (2013). A had a large "$20 off" banner; B removed it and drove 43% more purchases. The rest of each page dims, so the banner in A and the raised buy buttons in B stay lit. Earlier drawn and generated versions were dropped because they were hard to follow.
-- Later copy edits: "1337 Team"; slide 2 asks "Care variantă de site aduce mai multe vânzări?"; slide 3 asks "Cum se fac în prezent testele?", keeps "1 din 3" as the success rate, says the cost also includes paid ads for traffic, and centres the market value without the "Ce lipsește" note; "Agenții" is orange on the closing slide.
+- Later copy edits: "1337 Team"; slide 2 asks "Care variantă de site aduce mai multe vânzări?"; slide 3 asks "Cum se fac în prezent testele?", keeps "1 din 3" as the success rate, says the cost also includes paid ads for traffic, and centres the market value without the "Ce lipsește" note, larger and in the middle of the free space under the cards; "Agenții" is orange on the closing slide.
 
 ## Why
 The team needs to pick a slide look before writing the final story.
