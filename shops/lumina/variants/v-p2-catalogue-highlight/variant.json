@@ -1,0 +1,1 @@
+{"id": "v-p2-catalogue-highlight", "pattern_id": "p2", "title": "Repere de livrare lângă produs", "slots": {"product.price_after": "highlight.html"}, "css": "style.css", "js": "script.js"}
