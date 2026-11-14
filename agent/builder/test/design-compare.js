@@ -15,6 +15,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from '../../../lib/env.js';
+import { designScore } from '../messages.js';
 
 const SELF = fileURLToPath(import.meta.url);
 const OUT = path.join(ROOT, 'agent/builder/test/shots/design');
@@ -110,7 +111,7 @@ if (mode === 'build') {
       const pref = last?.checks?.design?.artifact?.replace(/-closeup\.png$/, '');
       if (pref) for (const k of ['desktop', 'closeup', 'mobile']) { const f = path.join(runDir, `${pref}-${k}.png`); if (fs.existsSync(f)) fs.copyFileSync(f, path.join(dir, `${v.variant_id}-${k}.png`)); }
       if (fs.existsSync(path.join(install, v.variant_id))) fs.cpSync(path.join(install, v.variant_id), path.join(dir, 'files', v.variant_id), { recursive: true });
-      const atts = v.attempts.map((a) => ({ n: a.n, model: a.model, cost_usd: a.cost_usd, failed: Object.entries(a.checks).filter(([, c]) => c && !c.pass).map(([k]) => k), design: a.checks.design ? Number(a.checks.design.detail.match(/^score (\d+)/)?.[1]) : null, design_detail: a.checks.design?.detail, error: a.error }));
+      const atts = v.attempts.map((a) => ({ n: a.n, model: a.model, cost_usd: a.cost_usd, failed: Object.entries(a.checks).filter(([, c]) => c && !c.pass).map(([k]) => k), design: a.checks.design ? designScore(a.checks.design.detail) : null, design_detail: a.checks.design?.detail, error: a.error }));
       summary.push({ model, variant: v.variant_id, status: v.status, secs: r.secs, cost_usd: v.cost_usd, attempts: atts });
     }
   }

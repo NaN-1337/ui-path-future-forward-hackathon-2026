@@ -54,14 +54,15 @@ export function factNumbers(facts) {
 }
 
 // Claim families: [label, regex on folded text, facts keys that would back it (any one present)]
-const CLAIMS = [
+export const CLAIMS = [
   ['reviews or ratings', /recenzi|review|rating|\bstele\b|\bstea\b|★|⭐|evaluar|\bnota\b|testimon|clienti multumiti|satisfied customers/, ['reviews', 'review_count', 'rating']],
   ['stock or scarcity', /\bstoc\b|in stock|ultimele|bucati ramase|ramas(e)? doar|\bramase?\b|left in stock|only \d+ left|epuizat|sold out|aproape terminat/, ['stock']],
   ['live activity of other shoppers', /persoane (vad|se uita|au cumparat|privesc)|people (are )?(viewing|looking|bought)|cumparat recent|vandut(e)? recent|in cos acum/, ['activity']],
   ['bestseller or popularity', /best ?seller|cel mai vandut|cele mai vandute|top vanzari|cel mai popular|cele mai populare|preferat(ul|ele) clientilor/, ['bestsellers']],
   ['discount or promo', /reducer|discount|% off|\bpromo|cod de|cupon|voucher|\bsale\b|lichidare|pret redus|\d+\s*%/, ['discounts', 'promo']],
   ['urgency or countdown', /doar azi|azi doar|expira|timp limitat|limited time|countdown|ultima sansa|se termina|grabeste|hurry|ends (in|today)/, ['deadline']],
-  ['guarantee, award or superlative', /garant|certificat|premiat|award|cel mai bun|cea mai buna|best price|cel mai mic pret|pret minim|nr\.? ?1|#1|numarul 1/, ['guarantee', 'awards']],
+  ['guarantee or warranty', /garant/, ['guarantee', 'warranty_months', 'warranty']],
+  ['award or superlative', /certificat|premiat|award|cel mai bun|cea mai buna|best price|cel mai mic pret|pret minim|nr\.? ?1|#1|numarul 1/, ['awards']],
   ['free shipping', /transport gratuit|livrare gratuita|free shipping|livrare gratis|transport gratis/, ['free_shipping_threshold']],
   ['free returns', /retur(ul|nare|nari)? (este |e )?gratuit|retur gratis|returnare gratuita|free returns?/, ['free_returns']],
   ['returns', /\bretur|\breturn/, ['return_days']],

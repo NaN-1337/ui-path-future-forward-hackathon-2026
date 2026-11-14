@@ -21,6 +21,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from '../../../lib/env.js';
+import { designScore, DESIGN_WARNING_PREFIX } from '../messages.js';
 
 const SELF = fileURLToPath(import.meta.url);
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
@@ -99,7 +100,7 @@ function phase(name, env) {
   const out = execFileSync(process.execPath, [SELF, '--phase', runDir, installDir], { env: { ...process.env, RUNS_DIR: RUNS, SHOP_VARIANTS_DIR: installDir, TMPDIR: SCRATCH_TMP, ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 1_500_000 });
   return { runDir, installDir, results: JSON.parse(out.trim().split('\n').at(-1)) };
 }
-const score = (c) => c?.detail?.match(/^score (\d+)/)?.[1];
+const score = (c) => designScore(c?.detail);
 const brief = (v) => `${v.variant_id}: ${v.status}; attempts: ${v.attempts.map((a) => `#${a.n}[${['build', 'smoke', 'visibility', 'mobile', 'design'].map((k) => `${k}=${a.checks[k] ? (a.checks[k].pass ? 'pass' : 'FAIL') : '-'}${k === 'design' && score(a.checks[k]) ? `(${score(a.checks[k])})` : ''}`).join(' ')}]`).join(' ') || 'none'}`;
 
 const repoShopBefore = treeHash(path.join(ROOT, 'shop'), repoShopSkip);
@@ -136,7 +137,9 @@ check(/TEST HOOK: .*forced mobile failure/.test(v5.attempts[0].agent_log) && /^m
 console.log('      attempt 1 mobile detail:\n' + (m1.mobile?.detail || '').split('\n').map((l) => `      | ${l}`).join('\n'));
 const mp2 = path.join(on.runDir, 'variants/logs/v-p1-mobile-r0-a2.prompt.md');
 const mp2txt = fs.existsSync(mp2) ? fs.readFileSync(mp2, 'utf8') : '';
-check(/Attempt 2: fix the previous attempt/.test(mp2txt) && mp2txt.includes(`[mobile] FAIL\n${m1.mobile?.detail}`) && /\[smoke\] PASS/.test(mp2txt), 'attempt 2 prompt of v-p1-mobile contains attempt 1\'s full mobile failure output');
+const mAfter = mp2txt.split(`[mobile] FAIL: ${m1.mobile?.detail}\n`)[1] || '';
+check(/Attempt 2: fix the previous attempt/.test(mp2txt) && mAfter.startsWith('- ') && /390px/.test(mAfter.split('\n[')[0]) && /\[smoke\] PASS/.test(mp2txt), 'attempt 2 prompt of v-p1-mobile contains attempt 1\'s mobile failure: the owner sentence and the raw technical output');
+check(!/<\w|data-pattern|\d+px\b/.test(m1.mobile?.detail || '<') && /check output \(technical\):\n\[mobile\] - /.test(v5.attempts[0].agent_log), `attempt 1 mobile detail is a plain sentence ("${m1.mobile?.detail}"); the raw output is in its agent_log`);
 const mp1 = path.join(on.runDir, 'variants/logs/v-p1-mobile-r0-a1.prompt.md');
 check(fs.existsSync(mp1) && /work on a phone \(390x844/.test(fs.readFileSync(mp1, 'utf8')), 'attempt 1 prompt states the phone (390x844) requirements');
 const m5shot = v5.screenshots?.['home-mobile'] && path.join(on.runDir, v5.screenshots['home-mobile']);
@@ -146,19 +149,22 @@ check(isPng(m5shot) && m5shot.endsWith(`v-p1-mobile-r0-a${v5.attempts.length}-ho
 for (const v of [v1, v3, v5, v4]) {
   const d = v.checks.design;
   const art = d?.artifact && path.join(on.runDir, d.artifact);
-  check(v.status === 'verified' && d?.pass === true && Number(score(d)) >= 7 && isPng(art) && v.screenshots?.[`home-design`] === d.artifact, `${v.variant_id} r${v.revision} design check passed: ${(d?.detail || 'missing').split('\n')[0]}; close-up ${d?.artifact}`);
+  // Verified = design passed (>= 7), or every functional check passed and the design stayed below the bar (warning).
+  const warned = d && !d.pass && d.detail.startsWith(DESIGN_WARNING_PREFIX) && ['build', 'smoke', 'visibility', 'mobile'].every((k) => v.checks[k]?.pass) && v.failure_reason === null;
+  check(v.status === 'verified' && ((d?.pass === true && Number(score(d)) >= 7) || warned) && isPng(art) && v.screenshots?.[`home-design`] === d.artifact, `${v.variant_id} r${v.revision} design ${warned ? 'below the bar (verified with a design warning)' : 'check passed'}: ${(d?.detail || 'missing').split('\n')[0]}; close-up ${d?.artifact}`);
 }
 const allAttempts = [v1, v3, v5, v4].flatMap((v) => v.attempts.map((a, i) => ({ v, a, next: v.attempts[i + 1] })));
 check(allAttempts.every(({ a }) => (['build', 'smoke', 'visibility', 'mobile'].every((k) => a.checks[k]?.pass) ? a.checks.design != null : a.checks.design == null)), 'design review ran exactly on the attempts whose four core checks passed');
 check(allAttempts.filter(({ a }) => a.checks.design).every(({ a }) => /design review .* score \d+\/10/.test(a.agent_log)), 'agent_log records the design reviewer model, score and cost on every reviewed attempt');
 const p1a1 = fs.readFileSync(path.join(on.runDir, 'variants/logs/v-p1-benefits-r0-a1.prompt.md'), 'utf8');
 check(/## Design brief/.test(p1a1) && /var\(--forest\)|--forest: /.test(p1a1) && /control-desktop\.png/.test(p1a1) && /stroke-width 1\.75/.test(p1a1), 'attempt 1 prompt carries the design brief with the shop\'s real tokens, icon rules and the control screenshots');
+check(/## Recipe for a benefits/.test(p1a1) && /Slot to use: global\.header_after/.test(p1a1) && /Do not overlay the page/.test(p1a1) && !/own built-in elements/.test(p1a1), 'attempt 1 prompt carries the benefits recipe with its slot (Poteca has no builtins, so no builtin section)');
 const natural = allAttempts.filter(({ a, next }) => a.checks.design && !a.checks.design.pass && next);
 if (!natural.length) console.log('INFO  no natural design failure happened in this run (every reviewed attempt scored >= 7 first time); the feedback path is covered by agent/builder/test/design-compare.js runs');
 for (const { v, a, next } of natural) {
   const pf = path.join(on.runDir, `variants/logs/${v.variant_id}-r${v.revision}-a${next.n}.prompt.md`);
   const txt = fs.existsSync(pf) ? fs.readFileSync(pf, 'utf8') : '';
-  check(txt.includes(`[design] FAIL\n${a.checks.design.detail}`) && /context\/previous-\*\.png/.test(txt), `natural design failure: ${v.variant_id} attempt ${a.n} scored ${score(a.checks.design)}/10 -> attempt ${next.n} prompt carries the reviewer's fixes and the previous render (next: design ${next.checks.design ? `${next.checks.design.pass ? 'pass' : 'FAIL'} ${score(next.checks.design)}` : 'not run'})`);
+  check(txt.includes(`[design] FAIL: ${a.checks.design.detail}`) && /fixes to apply:|design lint/.test(txt) && /context\/previous-\*\.png/.test(txt), `natural design failure: ${v.variant_id} attempt ${a.n} scored ${score(a.checks.design)}/10 -> attempt ${next.n} prompt carries the reviewer's fixes and the previous render (next: design ${next.checks.design ? `${next.checks.design.pass ? 'pass' : 'FAIL'} ${score(next.checks.design)}` : 'not run'})`);
   console.log('      fed back:\n' + a.checks.design.detail.split('\n').slice(0, 10).map((l) => `      | ${l}`).join('\n'));
 }
 

@@ -1,6 +1,12 @@
 // Builder stage: one pattern -> one flagged variant folder that passes build, smoke, visibility, mobile and
 // design, or a failure record. Each attempt's failing check output (including the design reviewer's
 // concrete fixes and screenshots of the previous render) is fed into the next attempt's prompt.
+// The prompt carries a per-type recipe (slot, overlay or inline) and the shop's builtins measured on the
+// control page (placement.js). Retries (retry.js): fix while attempts improve; when a retry does not improve,
+// the next attempt must change approach and switches model (BUILDER_ESCALATE_MODEL); a 4th attempt only while
+// the design score rises. If only the design review stays below the bar, the best functionally passing attempt
+// is installed as verified with checks.design.detail "Below the design bar: …" (the lab and owner decide).
+// Owner-facing details are plain sentences (messages.js); the raw check output goes to agent_log and the prompt.
 //
 // Isolation: OpenCode runs in a scratch dir under os.tmpdir(); checks run against a private shop
 // (own port, variants dir, DB, experiment file); only after all five checks pass is the candidate
@@ -19,9 +25,12 @@ import { startShop } from './shop-server.js';
 import { runOpencode, BUILDER_MODEL } from './opencode.js';
 import { buildPrompt, failureText } from './prompt.js';
 import { prepareDesignContext, designBrief, designReview, DESIGN_ENABLED, DESIGN_MODEL } from './design.js';
-// Retries after a failed check run on BUILDER_ESCALATE_MODEL when set; otherwise on the same (top) model with the
-// failure output and the design reviewer's fixes, which measured better than switching to the runner-up.
-export const ESCALATE_MODEL = process.env.BUILDER_ESCALATE_MODEL || null;
+import { measureLayout, placementBrief, patternMode } from './placement.js';
+import { decideNext, allowExtra, pickDesignOnly, changeApproachText, describeApproach, DEFAULT_ESCALATE_MODEL } from './retry.js';
+import { humanDetail, passDetail, attemptError, failureReason, technical, DESIGN_WARNING_PREFIX } from './messages.js';
+// A retry that improves stays on the same model; when a retry does not improve, the next attempt changes
+// approach on BUILDER_ESCALATE_MODEL (set it to the builder model to never switch).
+export const ESCALATE_MODEL = process.env.BUILDER_ESCALATE_MODEL || DEFAULT_ESCALATE_MODEL;
 
 export const MAX_ATTEMPTS = Number(process.env.BUILDER_MAX_ATTEMPTS || 3);
 export const CACHE_VERSION = 'builder-v1';
@@ -120,8 +129,10 @@ export async function build(runDir, { patternId, variantId, revision = 0, feedba
   let files = revision > 0 && fs.existsSync(existing) ? readFolder(existing) : {};
   const hasBase = Object.keys(files).length > 0;
   const competitors = competitorTokens(patternsDoc);
-  let shop = null, browser = null, final = null, dctx = null;
-  let previousFailure = null, previousShots = false;
+  let shop = null, browser = null, final = null, dctx = null, layout = null;
+  let previousFailure = null, previousShots = false, retry = null;
+  const history = [], filesByN = {};
+  const shopName = facts.name || '';
   let vertical = 'outdoor and running gear';
   if (process.env.SHOP_PACK) { try { vertical = JSON.parse(fs.readFileSync(path.resolve(ROOT, process.env.SHOP_PACK, 'shop.json'), 'utf8')).vertical || vertical; } catch {} }
   try {
@@ -131,17 +142,26 @@ export async function build(runDir, { patternId, variantId, revision = 0, feedba
       browser = await launchBrowser();
       // The shop's real design language: served stylesheet + theme tokens, slot positions, control screenshots.
       dctx = await prepareDesignContext({ browser, origin: shop.url, page: pattern.page, ctxDir });
+      // Where the shop's own builtins are (boxes, z-index) and which slot the recipe recommends.
+      layout = await measureLayout({ browser, origin: shop.url, page: pattern.page });
     } catch (e) {
-      final = { status: 'failed', failure_reason: `Could not start the private shop/browser for checks: ${e.message.slice(0, 300)}` };
+      final = { status: 'failed', failure_reason: `The builder could not start its private test shop, so nothing was built. (${e.message.split('\n')[0].slice(0, 200)})` };
     }
-    for (let n = 1; !final && n <= maxAttempts; n++) {
+    const placement = final ? null : placementBrief({ pattern, variantId, layout, shopName });
+    let limit = maxAttempts;
+    for (let n = 1; !final && n <= limit; n++) {
       const started_at = now();
       const checks = nullChecks();
+      const raw = {};
       const design = designBrief({ pattern, ctx: dctx, attempt: n, previousShots });
-      const prompt = buildPrompt({ variantId, pattern, facts, attempt: n, revision, feedback, previousFailure, hasBase, design, vertical, previousShots });
+      const prev = history.at(-1);
+      const retryPlan = retry && retry.approach === 'change'
+        ? { ...retry, text: changeApproachText({ prevApproach: describeApproach({ files: filesByN[prev.n] || files, box: prev.box }), why: prev.why, recipe: placement?.rec?.slot ? `${pattern.type} in ${placement.rec.slot}` : '' }) }
+        : retry;
+      const prompt = buildPrompt({ variantId, pattern, facts, attempt: n, revision, feedback, previousFailure, hasBase, design, vertical, previousShots, placement: placement?.text, retry: retryPlan });
       const attach = ['context/control-desktop.png', 'context/control-mobile.png', ...(previousShots ? ['context/previous-closeup.png', 'context/previous-mobile.png'] : [])];
-      // Escalation: after a failed check, retry with the failure fed back (on BUILDER_ESCALATE_MODEL if set; the timeline shows attempts[].model).
-      const attemptModel = n > 1 && previousFailure ? ESCALATE_MODEL || model : model;
+      // Retry model: the same model while attempts improve; the other model when the last retry did not improve.
+      const attemptModel = n > 1 && retry ? retry.model : model;
       const key = { v: CACHE_VERSION, model: attemptModel, prompt, base: files };
       // Trace for the console/judges: the exact task the coding agent got (failure output included).
       const promptRel = `variants/logs/${variantId}-r${revision}-a${n}.prompt.md`;
@@ -160,10 +180,13 @@ export async function build(runDir, { patternId, variantId, revision = 0, feedba
         }, { offline });
       } catch (e) {
         const msg = e instanceof OfflineMiss ? `offline and no cached build for this input (${e.message})` : `coding agent failed: ${e.message}`;
-        attempts.push({ n, started_at, checks, error: msg, agent_log: `opencode openrouter/${attemptModel}: ${msg}\nprompt: ${promptRel}`, cost_usd: round6(spent), model: attemptModel });
+        const human = e instanceof OfflineMiss ? 'Offline replay: this build is not in the cache, so it could not be replayed.' : 'The coding agent did not finish this attempt.';
+        attempts.push({ n, started_at, checks, error: human, agent_log: `opencode openrouter/${attemptModel}: ${msg}\nprompt: ${promptRel}`, cost_usd: round6(spent), model: attemptModel });
         save({ status: 'building', attempts, checks, failure_reason: null });
-        if (e instanceof OfflineMiss) { final = { status: 'failed', failure_reason: msg }; break; }
+        if (e instanceof OfflineMiss) { final = { status: 'failed', failure_reason: human }; break; }
         previousFailure = failureText(checks, msg);
+        history.push({ n, model: attemptModel, failed: ['build'], score: null, problems: [msg], core: false, why: human });
+        retry = decideNext(history, { model, escalateModel: ESCALATE_MODEL });
         continue;
       }
       let produced = gen.files;
@@ -171,63 +194,98 @@ export async function build(runDir, { patternId, variantId, revision = 0, feedba
       if (hook && hook.breakAttempt === n) ({ files: produced, note: hookNote } = sabotage(produced, hook.kind || 'overlay'));
       writeFolder(candDir, produced);
       files = produced; // the next attempt starts from this attempt's output
+      filesByN[n] = produced;
+      const mode = patternMode(pattern, produced);
+      const crashed = (k) => (e) => ({ pass: false, raw: `- ${k} check crashed: ${e.message.split('\n')[0]}`, detail: humanDetail(k, `${k} check crashed`, { page: pattern.page }) });
 
       const b = runBuildCheck({ files: produced, oddEntries: gen.odd || [], variantId, pattern, facts, competitorNames: competitors });
-      checks.build = { pass: b.pass, detail: b.detail };
+      let slotsUsed = [];
+      try { slotsUsed = Object.keys(JSON.parse(produced['variant.json']).slots || {}); } catch {}
+      checks.build = { pass: b.pass, detail: b.pass ? passDetail('build', { files: Object.keys(produced).length, slots: slotsUsed }) : humanDetail('build', b.problems, { page: pattern.page }) };
+      raw.build = b.detail;
+      let v = null;
       if (b.pass) {
         writeFolder(path.join(servedDir, variantId), produced);
-        checks.smoke = await smoke({ browser, origin: shop.url, variantId }).catch((e) => ({ pass: false, detail: `smoke check crashed: ${e.message.split('\n')[0]}` }));
+        const s = await smoke({ browser, origin: shop.url, variantId }).catch(crashed('smoke'));
+        checks.smoke = { pass: s.pass, detail: s.detail };
+        raw.smoke = s.raw;
         const shotRel = `variants/shots/${variantId}-r${revision}-a${n}-${pattern.page}.png`;
-        const v = await visibility({ browser, origin: shop.url, variantId, pattern, shotAbs: path.join(runDir, shotRel) }).catch((e) => ({ pass: false, detail: `visibility check crashed: ${e.message.split('\n')[0]}` }));
+        v = await visibility({ browser, origin: shop.url, variantId, pattern, shotAbs: path.join(runDir, shotRel), shopName, mode }).catch(crashed('visibility'));
         checks.visibility = { pass: v.pass, detail: v.detail, ...(fs.existsSync(path.join(runDir, shotRel)) && { artifact: shotRel }) };
+        raw.visibility = v.raw;
         const mShotRel = `variants/shots/${variantId}-r${revision}-a${n}-${pattern.page}-mobile.png`;
-        const m = await mobile({ browser, origin: shop.url, variantId, pattern, shotAbs: path.join(runDir, mShotRel) }).catch((e) => ({ pass: false, detail: `mobile check crashed: ${e.message.split('\n')[0]}` }));
+        const m = await mobile({ browser, origin: shop.url, variantId, pattern, shotAbs: path.join(runDir, mShotRel), shopName, mode }).catch(crashed('mobile'));
         checks.mobile = { pass: m.pass, detail: m.detail, ...(fs.existsSync(path.join(runDir, mShotRel)) && { artifact: mShotRel }) };
+        raw.mobile = m.raw;
       }
       // Fifth check: design review (lint + vision model), only once the variant works, so money is spent on
       // reviewing working variants. Its fixes and the rendered screenshots feed the next attempt.
       let review = null;
       previousShots = false;
-      if (DESIGN_ENABLED && CORE_CHECKS.every((k) => checks[k]?.pass)) {
+      const core = CORE_CHECKS.every((k) => checks[k]?.pass);
+      if (DESIGN_ENABLED && core) {
         const prefixRel = `variants/shots/${variantId}-r${revision}-a${n}-${pattern.page}-design`;
         try {
-          review = await designReview({ browser, origin: shop.url, variantId, pattern, files: produced, ctx: dctx, outPrefix: path.join(runDir, prefixRel), offline });
+          review = await designReview({ browser, origin: shop.url, variantId, pattern, files: produced, ctx: dctx, outPrefix: path.join(runDir, prefixRel), offline, layout, probe: v?.probe || null });
           checks.design = { pass: review.pass, detail: review.detail, artifact: `${prefixRel}-closeup.png` };
+          raw.design = review.raw;
           for (const k of ['desktop', 'closeup', 'mobile']) fs.copyFileSync(review.shots[k], path.join(ctxDir, `previous-${k}.png`));
           previousShots = true;
         } catch (e) {
           const why = e instanceof OfflineMiss ? `offline and no cached design review for this variant (${e.message})` : `design review could not run: ${e.message.split('\n')[0].slice(0, 300)}`;
-          checks.design = { pass: false, detail: why };
+          checks.design = { pass: false, detail: `${DESIGN_WARNING_PREFIX} the design review could not run, so the design is not confirmed.` };
+          raw.design = why;
         }
       }
-      const ok = CORE_CHECKS.every((k) => checks[k]?.pass) && (!DESIGN_ENABLED || checks.design?.pass);
+      const ok = core && (!DESIGN_ENABLED || checks.design?.pass);
       const failed = CHECK_KEYS.filter((k) => checks[k] && !checks[k].pass);
       const wrote = (gen.tools || []).filter((t) => ['write', 'edit', 'patch', 'multiedit'].includes(t.tool) && t.file).map((t) => t.file.replace(/^variant\//, ''));
+      const techLines = failed.map((k) => `[${k}] ${technical(raw[k] || '').replace(/\n/g, '\n  ')}`);
       const agent_log = [
         `opencode openrouter/${gen.model} · ${fresh ? 'fresh run' : 'replayed from cache'} · ${gen.steps} steps · ${gen.tokens} tokens · ${fmtCost(gen.cost_usd)}${fresh ? '' : ' (original cost; $0 now)'}`,
-        review ? `design review ${review.model || DESIGN_MODEL} · score ${review.score}/10${review.lint.length ? ` · ${review.lint.length} lint finding(s)` : ''} · ${fmtCost(review.cost_usd)}` : '',
-        `edits: ${[...new Set(wrote)].join(', ') || 'none'} · files: ${Object.keys(produced).sort().join(', ')}`,
+        review ? `design review ${review.model || DESIGN_MODEL} · score ${review.score}/10 · judged as ${review.mode}${review.lint.length ? ` · ${review.lint.length} lint finding(s)` : ''} · ${fmtCost(review.cost_usd)}` : '',
+        n > 1 && retry ? `retry plan: ${retry.approach === 'change' ? 'change approach' : 'fix'} on ${attemptModel} (${retry.reason})` : '',
+        `edits: ${[...new Set(wrote)].join(', ') || 'none'} · files: ${Object.keys(produced).sort().join(', ')} · built as ${mode}`,
+        techLines.length ? `check output (technical):\n${techLines.join('\n')}` : '',
+        hookNote,
         gen.text ? `agent said: ${gen.text.replace(/\s+/g, ' ').slice(0, 300)}` : '',
         gen.error ? `agent error: ${gen.error}` : '',
-        hookNote,
         `prompt: ${promptRel}`,
       ].filter(Boolean).join('\n');
       // cost_usd is what this generation cost when it ran (a cache replay costs $0 now; see agent_log).
       const attempt = { n, started_at, checks, agent_log, cost_usd: round6(Number(gen.cost_usd || 0) + Number(review?.cost_usd || 0)), model: gen.model || attemptModel };
-      if (!ok) attempt.error = failed.length ? `${failed.join(' + ')} check failed: ${checks[failed[0]].detail.split('\n')[0].replace(/^- /, '').slice(0, 200)}` : 'checks did not run';
+      if (!ok) attempt.error = attemptError(checks);
       attempts.push(attempt);
       if (ok) {
         install(variantId, produced);
-        final = { status: 'verified', failure_reason: null, preview_url: `${(process.env.PUBLIC_SHOP_URL || SHOP_URL).replace(/\/+$/, '')}${pagePaths()[pattern.page] || '/'}?variant=${variantId}`, screenshots: { [pattern.page]: checks.visibility.artifact, ...(checks.mobile.artifact && { [`${pattern.page}-mobile`]: checks.mobile.artifact }), ...(checks.design?.artifact && { [`${pattern.page}-design`]: checks.design.artifact }) } };
+        final = verifiedRecord(checks);
         break;
       }
+      const firstFailed = failed[0];
+      history.push({
+        n, model: attempt.model, failed, core, score: review?.score ?? null, box: v?.box || null,
+        problems: firstFailed === 'design' ? (review?.lint || []).map((l) => l.msg) : String(raw[firstFailed] || '').split('\n').map((l) => l.replace(/^\s*-\s*/, '').split(' ⟂ ')[0]).filter(Boolean),
+        why: firstFailed ? checks[firstFailed].detail : 'the checks did not run',
+      });
       save({ status: 'building', attempts, checks, failure_reason: null });
-      previousFailure = failureText(checks);
+      previousFailure = failureText(checks, null, Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, technical(x)])));
+      retry = decideNext(history, { model, escalateModel: ESCALATE_MODEL });
+      if (n === limit && allowExtra(history, maxAttempts)) limit = maxAttempts + 1; // one more while the design score rises
       if (!previousShots) for (const k of ['desktop', 'closeup', 'mobile']) fs.rmSync(path.join(ctxDir, `previous-${k}.png`), { force: true });
     }
     if (!final) {
-      const last = attempts.at(-1);
-      final = { status: 'failed', failure_reason: `Still failing after ${attempts.length} attempt(s): ${last?.error || 'unknown error'}` };
+      // Design-only rule: every functional check passed on some attempt and only the design review stayed below
+      // the bar -> install the best such attempt as verified with a design warning; the lab and the owner decide.
+      const best = pickDesignOnly(history);
+      if (best && filesByN[best.n]) {
+        const a = attempts.find((x) => x.n === best.n);
+        delete a.error;
+        a.agent_log = `design warning: no attempt reached the design bar; attempt ${best.n} (design ${best.score ?? '–'}/10) passed every functional check and is installed as verified with a design warning (the lab and the owner decide)\n${a.agent_log}`;
+        install(variantId, filesByN[best.n]);
+        final = { ...verifiedRecord(a.checks), checks: a.checks };
+      } else if (attempts.length) {
+        final = { status: 'failed', failure_reason: failureReason(attempts.at(-1).checks, attempts.length, attempts.at(-1).error) };
+      } else final = { status: 'failed', failure_reason: 'No attempt ran.' };
     }
   } finally {
     await browser?.close().catch(() => {});
@@ -236,6 +294,10 @@ export async function build(runDir, { patternId, variantId, revision = 0, feedba
   }
   const lastChecks = attempts.at(-1)?.checks || nullChecks();
   return save({ attempts, checks: lastChecks, ...final });
+
+  function verifiedRecord(c) {
+    return { status: 'verified', failure_reason: null, preview_url: `${(process.env.PUBLIC_SHOP_URL || SHOP_URL).replace(/\/+$/, '')}${pagePaths()[pattern.page] || '/'}?variant=${variantId}`, screenshots: { [pattern.page]: c.visibility.artifact, ...(c.mobile?.artifact && { [`${pattern.page}-mobile`]: c.mobile.artifact }), ...(c.design?.artifact && { [`${pattern.page}-design`]: c.design.artifact }) } };
+  }
 }
 
 /** Total OpenRouter spend recorded in a variant's attempts (fresh runs and replays alike). */
