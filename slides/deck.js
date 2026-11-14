@@ -192,6 +192,15 @@ async function transition(a, b) {
   clearWipe(anims);
 }
 
+/* ---------- video slides: play while on screen in present mode, pause everywhere else ---------- */
+const videos = items.map((it) => [...it.querySelectorAll('video')]);
+function media(active) {
+  videos.forEach((vs, k) => vs.forEach((v) => {
+    if (k === active) v.play?.().catch(() => {});
+    else v.pause();
+  }));
+}
+
 async function go(n) {
   n = Math.max(0, Math.min(items.length - 1, n));
   if (n === cur) return;
@@ -199,6 +208,7 @@ async function go(n) {
   busy = true;
   const from = cur;
   cur = n;
+  media(n);
   progress.firstChild.style.transform = `scaleX(${(cur + 1) / items.length})`;
   history.replaceState(null, '', `#${cur + 1}`);
   await transition(from, n);
@@ -214,9 +224,11 @@ function present(i) {
   progress.firstChild.style.transform = `scaleX(${(cur + 1) / items.length})`;
   history.replaceState(null, '', `#${cur + 1}`);
   requestAnimationFrame(() => build(i, 120));
+  media(i);
 }
 
 function leave() {
+  media(-1);
   document.body.classList.remove('present');
   items.forEach((it) => it.classList.remove('is-on', 'is-out'));
   history.replaceState(null, '', location.pathname);
@@ -239,12 +251,14 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(items.length - 1);
   else if (e.key === 'Escape') leave();
+  else if (e.key === 'k' || e.key === 'K') videos[cur].forEach((v) => (v.paused ? v.play() : v.pause()));
   else if (e.key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
 });
 
 // touch and mouse: swipe or tap the left/right half
 let down = null;
-addEventListener('pointerdown', (e) => { if (presenting()) down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+// clicks on a video (its controls, scrubbing) belong to the video, not to slide navigation
+addEventListener('pointerdown', (e) => { if (presenting() && !e.target.closest('video')) down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
 addEventListener('pointerup', (e) => {
   if (!presenting() || !down) return;
   const dx = e.clientX - down.x, dy = e.clientY - down.y;
