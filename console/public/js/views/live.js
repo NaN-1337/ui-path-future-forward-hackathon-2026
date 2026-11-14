@@ -112,7 +112,9 @@ export function resultsNote(results, ended = false) {
 
 export function renderLive(run, S) {
   const go = run.approvals.golive;
-  const pub = S.config.publicShopUrl;
+  // The run's own shop: its public brief URL (a localhost brief, e.g. an old Poteca run, falls back to the console's public shop).
+  const own = String(run.brief?.shop_url || '');
+  const pub = own && !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(own) ? own : S.config.publicShopUrl;
   const head = viewHead('Live test', 'Real visitors are split across the versions you approved. Each one sees a single version, and every add to cart is counted.');
   if (!go?.approved) {
     return `<section class="view">${head}<div class="card empty-card">${
