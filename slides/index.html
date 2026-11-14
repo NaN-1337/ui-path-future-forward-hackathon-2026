@@ -64,7 +64,8 @@
   <style>
     .ab { display:grid; grid-template-columns:640px 640px 1fr; gap:32px; margin-top:52px; align-items:start; }
     .ab .shot { height:582px; }
-    .ab .shot--b { outline:3px solid var(--testing-purple); outline-offset:-3px; }
+    /* the unchanged top of each page dims, so the part that changed stays lit */
+    .ab .dim { position:absolute; left:0; right:0; top:0; background:rgba(14,46,68,.66); }
     .ab .shot__note { font-size:22px; padding:8px 14px; }
     .ab .shot__note b { color:var(--ink); }
     .ab__res { padding-left:16px; border-top:1px solid var(--line); padding-top:24px; }
@@ -73,8 +74,8 @@
   <h1 class="h1">Jumătate văd A, jumătate văd B. Câștigă ce vinde<span class="uip-stop">.</span></h1>
   <p class="lede" style="max-width:none">Asta e un test A/B. Muc-Off, un magazin englezesc de produse pentru biciclete, a încercat unul:</p>
   <div class="ab">
-    <div class="shot"><img src="shots/ab/mucoff-a.jpg" alt="Pagina originală Muc-Off, cu un meniu de categorii sub banner"><span class="shot__note"><b>A</b> · meniu de categorii</span></div>
-    <div class="shot shot--b"><img src="shots/ab/mucoff-b.jpg" alt="Varianta cu produsele direct sub banner"><span class="shot__note"><b>B</b> · produsele întâi</span></div>
+    <div class="shot"><img src="shots/ab/mucoff-a.jpg" alt="Pagina originală Muc-Off, cu un meniu de categorii sub banner"><i class="dim anim" data-k="fade" style="height:62.9%;--d:1700ms"></i><span class="shot__note"><b>A</b> · meniu de categorii</span></div>
+    <div class="shot shot--b"><img src="shots/ab/mucoff-b.jpg" alt="Varianta cu produsele direct sub banner"><i class="dim anim" data-k="fade" style="height:56.9%;--d:1700ms"></i><span class="shot__note"><b>B</b> · produsele întâi</span></div>
     <div class="ab__res">
       <span class="dp__n testing">+106%</span>
       <span class="h3" style="display:block;margin-top:12px">vânzări cu B</span>
